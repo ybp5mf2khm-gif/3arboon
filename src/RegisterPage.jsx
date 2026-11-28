@@ -162,7 +162,7 @@ export default function RegisterPage({ onCancel }) {
             <label style={labelStyle}>الاسم الكامل لصاحب المشروع *</label>
             <input
               type="text"
-              placeholder="مثال: حسام الطلحاوي"
+              placeholder="مثال: أحمد العلوي"
               className="input-modern"
               style={{ background: '#ffffff', marginBottom: 12 }}
               value={ownerName}
