@@ -17,7 +17,7 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
       title: 'التدقيق المالي بالذكاء الاصطناعي',
       desc: 'تحقق فوري من وصولات التحويل البنكي ومطابقة مبالغ العربون تلقائياً دون تدخل يدوي.',
       icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e5c158" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           <polyline points="9 12 11 14 15 10" />
         </svg>
@@ -27,7 +27,7 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
       title: 'تحليلات النمو وصياغة الإعلانات',
       desc: 'تقارير ذكية لزيادة الإيرادات مع توليد نصوص ترويجية احترافية جاهزة للنشر.',
       icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e5c158" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
           <polyline points="17 6 23 6 23 12" />
         </svg>
@@ -37,7 +37,7 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
       title: 'أتمتة المواعيد والتذكيرات',
       desc: 'استقبال حجوزات غير محدودة مع تذكيرات ذكية تقلل نسبة تغيّب الزبائن.',
       icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e5c158" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
           <line x1="16" y1="2" x2="16" y2="6" />
           <line x1="8" y1="2" x2="8" y2="6" />
@@ -59,7 +59,6 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
   }, [isPaused, features.length]);
 
   const currentFeature = features[activeIndex];
-
   return (
     <div
       className="arboon-pro-card-shell"
@@ -87,30 +86,26 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
             0% { opacity: 0; transform: translateY(5px); }
             100% { opacity: 1; transform: translateY(0); }
           }
-          @keyframes arboonBtnShine {
-            0% { left: -80%; }
-            35%, 100% { left: 130%; }
-          }
           .arboon-pro-card-shell {
-            padding: 1px;
-            border-radius: 16px;
-            background: linear-gradient(125deg, rgba(212,175,55,0.65), rgba(243,229,171,0.9), rgba(30,41,59,0.8), rgba(212,175,55,0.65));
+            padding: 1.5px;
+            border-radius: 18px;
+            background: linear-gradient(125deg, #6366f1, #10b981, #312e81, #6366f1);
             background-size: 250% 250%;
             animation: arboonBorderGradient 6s ease infinite;
-            box-shadow: 0 10px 28px -6px rgba(15, 23, 42, 0.22);
+            box-shadow: 0 10px 28px -6px rgba(79, 70, 229, 0.28);
           }
           .arboon-pro-card-body {
             position: relative;
             overflow: hidden;
-            background: #0b1120;
-            border-radius: 15px;
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #3730a3 100%);
+            border-radius: 16.5px;
             padding: 18px;
-            color: #f8fafc;
+            color: #ffffff;
           }
           .arboon-micro-grid {
             position: absolute;
             inset: 0;
-            background-image: radial-gradient(rgba(229, 193, 88, 0.14) 1px, transparent 1px);
+            background-image: radial-gradient(rgba(199, 210, 254, 0.16) 1px, transparent 1px);
             background-size: 16px 16px;
             opacity: 0.55;
             pointer-events: none;
@@ -122,7 +117,7 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
             width: 240px;
             height: 240px;
             border-radius: 50%;
-            background: radial-gradient(circle, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0) 70%);
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.25) 0%, rgba(16, 185, 129, 0) 70%);
             animation: arboonAuroraDrift 7s ease-in-out infinite;
             pointer-events: none;
           }
@@ -130,42 +125,13 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
             animation: arboonContentReveal 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
           }
           .arboon-progress-line {
-            height: 2px;
-            background: linear-gradient(90deg, #b8860b, #f3e5ab);
+            height: 2.5px;
+            background: linear-gradient(90deg, #10b981, #6ee7b7);
             animation: arboonProgressFill 5s linear forwards;
-          }
-          .arboon-gold-cta {
-            position: relative;
-            overflow: hidden;
-            width: 100%;
-            background: linear-gradient(135deg, #f5e6ad 0%, #d4af37 55%, #b89024 100%);
-            color: #090d16;
-            border: none;
-            border-radius: 10px;
-            padding: 10px 16px;
-            font-size: 13px;
-            font-weight: 800;
-            cursor: pointer;
-            font-family: inherit;
-            box-shadow: 0 4px 14px rgba(212, 175, 55, 0.25);
-            transition: transform 0.15s ease;
-          }
-          .arboon-gold-cta:active {
-            transform: scale(0.99);
-          }
-          .arboon-gold-cta::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -80%;
-            width: 45%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
-            transform: skewX(-25deg);
-            animation: arboonBtnShine 4s infinite ease-in-out;
           }
         `}
       </style>
+
       <div className="arboon-pro-card-body">
         <div className="arboon-micro-grid" />
         <div className="arboon-aurora-glow" />
@@ -173,10 +139,10 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
         {/* القسم العلوي: الحالة والعد التنازلي */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 14, position: 'relative', zIndex: 1 }}>
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(212, 175, 55, 0.12)', border: '1px solid rgba(212, 175, 55, 0.35)', padding: '3px 10px', borderRadius: 6, marginBottom: 6 }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#e5c158' }} />
-              <span style={{ fontSize: 10, fontWeight: 800, color: '#f3e5ab', letterSpacing: 0.5 }}>
-                {isPremiumActive ? 'العضوية الذهبية نشطة' : isExpired ? 'انتهت صلاحية الاشتراك' : 'ARBOON GOLD'}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(16, 185, 129, 0.16)', border: '1px solid rgba(110, 231, 183, 0.35)', padding: '3px 10px', borderRadius: 999, marginBottom: 6 }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#34d399' }} />
+              <span style={{ fontSize: 10, fontWeight: 800, color: '#6ee7b7', letterSpacing: 0.5 }}>
+                {isPremiumActive ? 'العضوية المميزة نشطة' : isExpired ? 'انتهت صلاحية الاشتراك' : 'ARBOON PRO'}
               </span>
             </div>
             <h4 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#ffffff', lineHeight: 1.4 }}>
@@ -187,9 +153,9 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
           </div>
 
           {daysLeft !== null && !isExpired && (
-            <div style={{ background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(212, 175, 55, 0.3)', borderRadius: 10, padding: '6px 11px', textAlign: 'center', flexShrink: 0 }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: '#f3e5ab', lineHeight: 1.1, fontFamily: 'monospace' }}>{daysLeft}</div>
-              <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 600, marginTop: 2 }}>يوم متبقي</div>
+            <div style={{ background: 'rgba(15, 23, 42, 0.45)', backdropFilter: 'blur(6px)', border: '1px solid rgba(199, 210, 254, 0.3)', borderRadius: 12, padding: '6px 11px', textAlign: 'center', flexShrink: 0 }}>
+              <div style={{ fontSize: 16, fontWeight: 900, color: '#6ee7b7', lineHeight: 1.1, fontFamily: 'monospace' }}>{daysLeft}</div>
+              <div style={{ fontSize: 10, color: '#e0e7ff', fontWeight: 600, marginTop: 2 }}>يوم متبقي</div>
             </div>
           )}
         </div>
@@ -201,30 +167,30 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
           style={{
             position: 'relative',
             zIndex: 1,
-            background: 'rgba(30, 41, 59, 0.55)',
-            backdropFilter: 'blur(6px)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: 12,
+            background: 'rgba(255, 255, 255, 0.08)',
+            backdropFilter: 'blur(8px)',
+            border: '1px solid rgba(255, 255, 255, 0.15)',
+            borderRadius: 13,
             overflow: 'hidden',
             marginBottom: 12
           }}
         >
           <div style={{ padding: '12px 14px', display: 'flex', alignItems: 'flex-start', gap: 11 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 9, background: 'rgba(212, 175, 55, 0.12)', border: '1px solid rgba(212, 175, 55, 0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 }}>
+            <div style={{ width: 34, height: 34, borderRadius: 10, background: 'rgba(16, 185, 129, 0.16)', border: '1px solid rgba(110, 231, 183, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 }}>
               {currentFeature.icon}
             </div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#f8fafc', marginBottom: 3 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#ffffff', marginBottom: 3 }}>
                 {currentFeature.title}
               </div>
-              <p style={{ margin: 0, fontSize: 11.5, color: '#cbd5e1', lineHeight: 1.55 }}>
+              <p style={{ margin: 0, fontSize: 11.5, color: '#e0e7ff', lineHeight: 1.55 }}>
                 {currentFeature.desc}
               </p>
             </div>
           </div>
 
           {/* شريط التقدم الزمني */}
-          <div style={{ width: '100%', height: 2, background: 'rgba(255,255,255,0.06)' }}>
+          <div style={{ width: '100%', height: 2.5, background: 'rgba(255,255,255,0.1)' }}>
             {!isPaused && <div key={activeIndex} className="arboon-progress-line" />}
           </div>
         </div>
@@ -244,14 +210,14 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
                   borderRadius: 999,
                   border: 'none',
                   padding: 0,
-                  background: activeIndex === idx ? '#d4af37' : 'rgba(255, 255, 255, 0.2)',
+                  background: activeIndex === idx ? '#34d399' : 'rgba(255, 255, 255, 0.25)',
                   transition: 'all 0.3s ease',
                   cursor: 'pointer'
                 }}
               />
             ))}
           </div>
-          <span style={{ fontSize: 10.5, color: '#94a3b8', fontFamily: 'monospace' }}>
+          <span style={{ fontSize: 10.5, color: '#c7d2fe', fontFamily: 'monospace' }}>
             0{activeIndex + 1} / 0{features.length}
           </span>
         </div>
@@ -261,10 +227,10 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
           <button
             type="button"
             onClick={onUpgradeClick}
-            className="arboon-gold-cta"
-            style={{ position: 'relative', zIndex: 1 }}
+            className="btn-modern-accent"
+            style={{ width: '100%', padding: '11px 16px', fontSize: 13.5, position: 'relative', zIndex: 1 }}
           >
-            {isExpired ? 'تجديد العضوية الذهبية' : 'الترقية إلى العضوية الذهبية'}
+            {isExpired ? 'تجديد العضوية المميزة' : 'الترقية إلى العضوية المميزة'}
           </button>
         )}
       </div>
