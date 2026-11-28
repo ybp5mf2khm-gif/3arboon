@@ -1,49 +1,284 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
-import { generateQrDataUrl } from './qrGenerator';
+import SubscriptionBanner from './SubscriptionBanner.jsx';
+import HolidaysSection from './HolidaysSection.jsx';
+import LocationPicker from './LocationPicker.jsx';
+import StatsTab from './StatsTab.jsx';
+import PremiumTab from './PremiumTab.jsx';
 
-export default function BookingPage({ provider = {}, services = [], reviews = [], onSuccess }) {
-  const defaultHours = (Array.isArray(provider.working_hours) && provider.working_hours.length > 0)
-    ? provider.working_hours
-    : ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
+export default function DashboardPage({ provider = {}, bookings = [], services = [], onRefresh }) {
+  const [tab, setTab] = useState('bookings');
+  const [bookingFilter, setBookingFilter] = useState('all');
+  const [selectedClientPhone, setSelectedClientPhone] = useState(null);
+  const [updatingId, setUpdatingId] = useState('');
 
-  const paymentList = (Array.isArray(provider.payment_methods) && provider.payment_methods.length > 0)
-    ? provider.payment_methods
-    : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
+  const [srvTitle, setSrvTitle] = useState('');
+  const [srvTotal, setSrvTotal] = useState('');
+  const [srvDeposit, setSrvDeposit] = useState('');
+  const [addingSrv, setAddingSrv] = useState(false);
 
-  const [serviceId, setServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [bookedTimes, setBookedTimes] = useState([]);
-  const [checkingSlots, setCheckingSlots] = useState(false);
+  const [bizName, setBizName] = useState(provider.business_name || '');
+  const [bio, setBio] = useState(provider.bio || '');
+  const [mapsUrl, setMapsUrl] = useState(provider.google_maps_url || '');
+  const [logoUrl, setLogoUrl] = useState(provider.logo_url || '');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
 
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [file, setFile] = useState(null);
-  const [msg, setMsg] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [bookedInfo, setBookedInfo] = useState(null);
-  const [qrImageUrl, setQrImageUrl] = useState('');
-  const [copiedAcc, setCopiedAcc] = useState('');
+  const [payments, setPayments] = useState(() => {
+    if (Array.isArray(provider.payment_methods) && provider.payment_methods.length > 0) {
+      return provider.payment_methods;
+    }
+    if (provider.rib) {
+      return [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }];
+    }
+    return [{ bank: 'CIH Bank', account: '' }];
+  });
 
-  const [showAssistant, setShowAssistant] = useState(false);
-  const [question, setQuestion] = useState('');
-  const [askingReceptionist, setAskingReceptionist] = useState(false);
-  const [receptionistReply, setReceptionistReply] = useState('');
+  const allSlots = [
+    '08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
+    '12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
+    '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30',
+    '20:00', '20:30', '21:00', '21:30', '22:00'
+  ];
 
-  const [clientNeed, setClientNeed] = useState('');
-  const [matchingService, setMatchingService] = useState(false);
-  const [serviceMatchReply, setServiceMatchReply] = useState('');
+  const [workingHours, setWorkingHours] = useState(() => {
+    if (Array.isArray(provider.working_hours) && provider.working_hours.length > 0) {
+      return provider.working_hours;
+    }
+    return ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
+  });
 
-  const [revName, setRevName] = useState('');
-  const [revRating, setRevRating] = useState(5);
-  const [revComment, setRevComment] = useState('');
-  const [sendingRev, setSendingRev] = useState(false);
-  const [summarizingReviews, setSummarizingReviews] = useState(false);
-  const [reviewsSummary, setReviewsSummary] = useState('');
+  const [weeklyOff, setWeeklyOff] = useState(Array.isArray(provider.weekly_off) ? provider.weekly_off : []);
+  const [closedDates, setClosedDates] = useState(Array.isArray(provider.closed_dates) ? provider.closed_dates : []);
 
-  const selectedSrv = services.find((s) => String(s.id) === String(serviceId));
-  const currentStep = (date && time) ? 3 : serviceId ? 2 : 1;
+  const [copied, setCopied] = useState(false);
+  const [showAdBox, setShowAdBox] = useState(false);
+  const [generatingAd, setGeneratingAd] = useState(false);
+  const [generatedAd, setGeneratedAd] = useState('');
+  const [copiedAd, setCopiedAd] = useState(false);
+
+  const [aiVerifyingId, setAiVerifyingId] = useState('');
+  const [aiVerifyResults, setAiVerifyResults] = useState({});
+
+  useEffect(() => {
+    setBizName(provider.business_name || '');
+    setBio(provider.bio || '');
+    setMapsUrl(provider.google_maps_url || '');
+    setLogoUrl(provider.logo_url || '');
+    setWeeklyOff(Array.isArray(provider.weekly_off) ? provider.weekly_off : []);
+    setClosedDates(Array.isArray(provider.closed_dates) ? provider.closed_dates : []);
+  }, [provider]);
+
+  const bookingLink = window.location.origin + '/?p=' + (provider.slug || '');
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(bookingLink);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  const handleShareWhatsApp = () => {
+    const text = 'مرحباً، يمكنكم حجز موعدكم في ' + (provider.business_name || '') + ' مباشرة عبر هذا الرابط:\n' + bookingLink;
+    window.open('https://wa.me' + encodeURIComponent(text), '_blank');
+  };
+  const handleGenerateAdAI = async () => {
+    setGeneratingAd(true);
+    try {
+      const srvSummary = services.length > 0
+        ? services.map((s) => s.title + ' (' + s.total_price + ' درهم)').join('، ')
+        : 'خدمات متنوعة';
+
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: {
+          action: 'generate_ad',
+          businessName: provider.business_name,
+          bio: provider.bio,
+          servicesList: srvSummary,
+          bookingLink
+        }
+      });
+
+      if (error) throw error;
+      if (data && data.error) throw new Error(data.error);
+      if (data && data.result) {
+        setGeneratedAd(data.result);
+      }
+    } catch (err) {
+      alert('تعذر توليد الإعلان حالياً: ' + err.message);
+    } finally {
+      setGeneratingAd(false);
+    }
+  };
+
+  const handleCopyAd = () => {
+    navigator.clipboard.writeText(generatedAd);
+    setCopiedAd(true);
+    setTimeout(() => setCopiedAd(false), 2500);
+  };
+
+  const handleVerifyReceiptAI = async (booking) => {
+    if (!booking.receipt_url) return alert('لا توجد صورة وصل لهذا الحجز.');
+    const srv = services.find((s) => String(s.id) === String(booking.service_id));
+    const expectedDeposit = srv ? srv.deposit_amount : 0;
+
+    setAiVerifyingId(booking.id);
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: {
+          action: 'verify_receipt',
+          receiptUrl: booking.receipt_url,
+          expectedAmount: expectedDeposit
+        }
+      });
+
+      if (error) throw error;
+      if (data && data.error) throw new Error(data.error);
+      if (data && data.result) {
+        setAiVerifyResults((prev) => ({ ...prev, [booking.id]: data.result }));
+      }
+    } catch (err) {
+      alert('تعذر فحص الوصل: ' + err.message);
+    } finally {
+      setAiVerifyingId('');
+    }
+  };
+
+  const buildClientWaLink = (clientPhone, messageText) => {
+    let raw = String(clientPhone || '').replace(/\D/g, '');
+    if (raw.startsWith('0')) raw = '212' + raw.slice(1);
+    else if (raw && !raw.startsWith('212')) raw = '212' + raw;
+    return 'https://wa.me' + raw + '?text=' + encodeURIComponent(messageText);
+  };
+
+  const getServiceTitle = (srvId) => {
+    const found = services.find((s) => String(s.id) === String(srvId));
+    return found ? found.title : 'خدمة محجوزة';
+  };
+
+  const handleStatusChange = async (booking, newStatus) => {
+    setUpdatingId(booking.id);
+    const { error } = await supabase.from('bookings').update({ status: newStatus }).eq('id', booking.id);
+    setUpdatingId('');
+    if (error) return alert('خطأ: ' + error.message);
+
+    if (onRefresh) onRefresh();
+
+    const srvName = getServiceTitle(booking.service_id);
+    const msg = newStatus === 'confirmed'
+      ? 'مرحباً ' + booking.client_name + '، تم تأكيد حجزك في ' + provider.business_name + ' (' + srvName + ') ليوم ' + booking.booking_date + ' الساعة ' + booking.booking_time + '. ننتظرك بكل سرور.'
+      : 'مرحباً ' + booking.client_name + '، نعتذر منك، لم نتمكن من تأكيد طلب حجزك في ' + provider.business_name + ' ليوم ' + booking.booking_date + ' الساعة ' + booking.booking_time + ' لعدم وضوح وصل التحويل. يرجى التواصل معنا.';
+
+    window.open(buildClientWaLink(booking.client_phone, msg), '_blank');
+  };
+
+  const handleSendReminder = async (booking) => {
+    setUpdatingId(booking.id);
+    await supabase.from('bookings').update({ reminder_sent: true }).eq('id', booking.id);
+    setUpdatingId('');
+    if (onRefresh) onRefresh();
+
+    const srvName = getServiceTitle(booking.service_id);
+    const msg = 'تذكير بموعدك اليوم في ' + provider.business_name + ':\nالخدمة: ' + srvName + '\nالساعة: ' + booking.booking_time + '\nنرحب بك في الموعد المحدد.';
+    window.open(buildClientWaLink(booking.client_phone, msg), '_blank');
+  };
+
+  const handleAddService = async (e) => {
+    e.preventDefault();
+    setAddingSrv(true);
+    const { error } = await supabase.from('services').insert([{
+      provider_id: provider.id,
+      title: srvTitle.trim(),
+      total_price: Number(srvTotal),
+      deposit_amount: Number(srvDeposit)
+    }]);
+    setAddingSrv(false);
+    if (error) return alert('خطأ: ' + error.message);
+
+    setSrvTitle('');
+    setSrvTotal('');
+    setSrvDeposit('');
+    if (onRefresh) onRefresh();
+  };
+
+  const handleDeleteService = async (id) => {
+    if (!window.confirm('هل أنت متأكد من حذف هذه الخدمة؟')) return;
+    await supabase.from('services').delete().eq('id', id);
+    if (onRefresh) onRefresh();
+  };
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files ? e.target.files.item(0) : null;
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const fileName = 'logos/' + provider.id + '_' + Date.now() + '.' + ext;
+      const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, file);
+      if (upErr) throw upErr;
+
+      const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
+      setLogoUrl(urlData.publicUrl);
+    } catch (err) {
+      alert('تعذر رفع الصورة: ' + err.message);
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const addPaymentMethod = () => setPayments([...payments, { bank: 'Attijariwafa Bank', account: '' }]);
+  const removePaymentMethod = (index) => setPayments(payments.filter((_, idx) => idx !== index));
+  const updatePaymentMethod = (index, field, val) => {
+    setPayments(payments.map((item, idx) => (idx === index ? { ...item, [field]: val } : item)));
+  };
+
+  const toggleHour = (hr) => {
+    if (workingHours.includes(hr)) {
+      setWorkingHours(workingHours.filter((h) => h !== hr));
+    } else {
+      setWorkingHours([...workingHours, hr].sort());
+    }
+  };
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    const validPayments = payments.filter((p) => String(p.account || '').trim() !== '');
+    const firstPay = validPayments.length > 0 ? validPayments.at(0) : { bank: '', account: '' };
+
+    const { error } = await supabase
+      .from('providers')
+      .update({
+        business_name: bizName.trim(),
+        bio: bio.trim(),
+        google_maps_url: mapsUrl.trim(),
+        logo_url: logoUrl,
+        payment_methods: validPayments,
+        bank_name: firstPay.bank,
+        rib: firstPay.account,
+        working_hours: workingHours,
+        weekly_off: weeklyOff,
+        closed_dates: closedDates
+      })
+      .eq('id', provider.id);
+
+    setSavingSettings(false);
+    if (error) return alert('خطأ أثناء الحفظ: ' + error.message);
+
+    alert('تم حفظ إعدادات المشروع بنجاح.');
+    if (onRefresh) onRefresh();
+  };
+
+  const upcomingReminders = bookings.filter((b) => {
+    if (b.status !== 'confirmed' || b.reminder_sent) return false;
+    const target = new Date(b.booking_date + 'T' + b.booking_time + ':00');
+    if (isNaN(target.getTime())) return false;
+    const diffMins = (target.getTime() - Date.now()) / 60000;
+    return diffMins > 0 && diffMins <= 120;
+  });
+
+  const filteredBookings = bookings.filter((b) => {
+    if (bookingFilter === 'all') return true;
+    return b.status === bookingFilter;
+  });
 
   const pageFont = {
     fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
@@ -51,1057 +286,581 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     color: '#0f172a'
   };
 
-  useEffect(() => {
-    if (!date || !provider.id) {
-      setBookedTimes([]);
-      return;
-    }
-
-    const fetchBookedSlots = async () => {
-      setCheckingSlots(true);
-      const { data, error } = await supabase
-        .from('bookings')
-        .select('booking_time, status')
-        .eq('provider_id', provider.id)
-        .eq('booking_date', date)
-        .neq('status', 'rejected');
-
-      setCheckingSlots(false);
-      if (!error && Array.isArray(data)) {
-        const taken = data.map((item) => item.booking_time);
-        setBookedTimes(taken);
-        if (taken.includes(time)) setTime('');
-      }
-    };
-
-    fetchBookedSlots();
-  }, [date, provider.id]);
-
-  useEffect(() => {
-    if (!bookedInfo) {
-      setQrImageUrl('');
-      return;
-    }
-    const payload = `3ARBOON | ${bookedInfo.ticketCode} | ${bookedInfo.clientName} | ${bookedInfo.date} ${bookedInfo.time}`;
-    generateQrDataUrl(payload).then((url) => setQrImageUrl(url)).catch(() => {});
-  }, [bookedInfo]);
-  const rawPhone = String(provider.phone || '').replace(/\D/g, '');
-  let providerWaPhone = rawPhone;
-  if (providerWaPhone.startsWith('0')) {
-    providerWaPhone = '212' + providerWaPhone.slice(1);
-  } else if (providerWaPhone && !providerWaPhone.startsWith('212')) {
-    providerWaPhone = '212' + providerWaPhone;
-  }
-
-  const buildWhatsAppUrl = (text) => 'https://wa.me' + providerWaPhone + '?text=' + encodeURIComponent(text);
-
-  const inquiryWaText =
-    'مرحبا ' + (provider.business_name || '') + '، أود الاستفسار بخصوص حجز موعد' +
-    (selectedSrv ? ' لخدمة: ' + selectedSrv.title : '') +
-    (date ? ' يوم ' + date : '') +
-    (time ? ' الساعة ' + time : '');
-
-  const copyAccount = (acc) => {
-    navigator.clipboard.writeText(acc);
-    setCopiedAcc(acc);
-    setTimeout(() => setCopiedAcc(''), 2500);
+  const sectionCard = {
+    background: '#f8faff',
+    border: '1px solid #e0e7ff',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 14
   };
 
-  const mapsUrl = provider.google_maps_url
-    ? provider.google_maps_url
-    : (provider.latitude && provider.longitude
-      ? 'https://google.com' + provider.latitude + ',' + provider.longitude
-      : null);
-
-  const servicesSummaryText = services.length > 0
-    ? services.map((s) => '- ' + s.title + ': الثمن ' + (s.total_price || s.price || 0) + ' درهم، العربون ' + s.deposit_amount + ' درهم').join('\n')
-    : 'لا توجد خدمات مسجلة حالياً';
-
-  const handleAskReceptionistAI = async (e) => {
-    e.preventDefault();
-    if (!question.trim()) return alert('اكتب سؤالك أولاً');
-    setAskingReceptionist(true);
-    try {
-      const contextInfo =
-        'اسم المحل: ' + (provider.business_name || '') + '\n' +
-        'معلومات المحل: ' + (provider.bio || 'غير متوفر') + '\n' +
-        'ساعات العمل المتاحة: ' + defaultHours.join(', ') + '\n' +
-        'طرق الدفع: ' + (paymentList.map((p) => p.bank).join('، ') || 'تحويل بنكي') + '\n' +
-        'الخدمات والأسعار:\n' + servicesSummaryText;
-
-      const { data, error } = await supabase.functions.invoke('ai-assistant', {
-        body: {
-          action: 'ask_receptionist',
-          businessName: provider.business_name,
-          providerContext: contextInfo,
-          question: question.trim()
-        }
-      });
-      if (error) throw error;
-      if (data && data.error) throw new Error(data.error);
-      if (data && data.result) setReceptionistReply(data.result);
-    } catch (err) {
-      alert('تعذر الرد حالياً: ' + err.message);
-    } finally {
-      setAskingReceptionist(false);
-    }
-  };
-
-  const handleMatchServiceAI = async (e) => {
-    e.preventDefault();
-    if (!clientNeed.trim()) return alert('اكتب ما تحتاجه ليقترح لك الذكاء الاصطناعي الخدمة الأنسب');
-    setMatchingService(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('ai-assistant', {
-        body: {
-          action: 'match_service',
-          businessName: provider.business_name,
-          clientNeed: clientNeed.trim(),
-          servicesList: servicesSummaryText
-        }
-      });
-      if (error) throw error;
-      if (data && data.error) throw new Error(data.error);
-      if (data && data.result) setServiceMatchReply(data.result);
-    } catch (err) {
-      alert('تعذر ترشيح الخدمة: ' + err.message);
-    } finally {
-      setMatchingService(false);
-    }
-  };
-
-  const handleSummarizeReviewsAI = async () => {
-    if (reviews.length === 0) return;
-    setSummarizingReviews(true);
-    try {
-      const revText = reviews
-        .map((r) => '(' + (r.rating || 5) + '/5) ' + (r.comment || 'تقييم بدون تعليق'))
-        .join(' | ');
-
-      const { data, error } = await supabase.functions.invoke('ai-assistant', {
-        body: {
-          action: 'summarize_reviews',
-          businessName: provider.business_name,
-          reviewsList: revText
-        }
-      });
-      if (error) throw error;
-      if (data && data.error) throw new Error(data.error);
-      if (data && data.result) setReviewsSummary(data.result);
-    } catch (err) {
-      alert('تعذر تلخيص التقييمات: ' + err.message);
-    } finally {
-      setSummarizingReviews(false);
-    }
-  };
-
-  const avgRating = reviews.length > 0
-    ? (reviews.reduce((sum, r) => sum + Number(r.rating || 5), 0) / reviews.length).toFixed(1)
-    : null;
-
-  const handleAddReview = async (e) => {
-    e.preventDefault();
-    if (!revName.trim()) return alert('يرجى كتابة اسمك');
-    setSendingRev(true);
-
-    const { error } = await supabase.from('reviews').insert([{
-      provider_id: provider.id,
-      client_name: revName.trim(),
-      rating: Number(revRating),
-      comment: revComment.trim()
-    }]);
-
-    setSendingRev(false);
-    if (error) return alert('تعذر إرسال التقييم: ' + error.message);
-
-    alert('شكراً لك! تم إضافة تقييمك بنجاح');
-    setRevName('');
-    setRevComment('');
-    setRevRating(5);
-    if (onSuccess) onSuccess();
-  };
-
-  const weeklyOff = Array.isArray(provider.weekly_off) ? provider.weekly_off : [];
-  const closedDates = Array.isArray(provider.closed_dates) ? provider.closed_dates : [];
-
-  const isSelectedDateClosed = (() => {
-    if (!date) return false;
-    if (closedDates.includes(date)) return true;
-    const dObj = new Date(date + 'T12:00:00');
-    if (!isNaN(dObj.getTime()) && weeklyOff.includes(dObj.getDay())) return true;
-    return false;
-  })();
-  const computeFileHash = async (targetFile) => {
-    try {
-      const buffer = await targetFile.arrayBuffer();
-      const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
-      return Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    } catch {
-      return '';
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!date) return alert('يرجى اختيار تاريخ الموعد');
-    if (isSelectedDateClosed) return alert('المحل مغلق في هذا اليوم (عطلة). اختر تاريخاً آخر.');
-    if (!time) return alert('يرجى اختيار ساعة الموعد المتاحة');
-    if (!file) return alert('يرجى إرفاق صورة الوصل');
-
-    setLoading(true);
-    setMsg('جاري التحقق من الموعد وصلاحية الوصل...');
-
-    try {
-      const fileHash = await computeFileHash(file);
-      if (fileHash) {
-        const { data: dupHash } = await supabase
-          .from('bookings')
-          .select('id')
-          .eq('receipt_hash', fileHash)
-          .neq('status', 'rejected')
-          .limit(1);
-
-        if (dupHash && dupHash.length > 0) {
-          setLoading(false);
-          setMsg('');
-          return alert('تنبيه: صورة هذا الوصل استُخدمت مسبقاً في حجز آخر. يرجى إرفاق وصل تحويل جديد.');
-        }
-      }
-
-      const { data: existing } = await supabase
-        .from('bookings')
-        .select('id')
-        .eq('provider_id', provider.id)
-        .eq('booking_date', date)
-        .eq('booking_time', time)
-        .neq('status', 'rejected');
-
-      if (existing && existing.length > 0) {
-        setBookedTimes((prev) => [...prev, time]);
-        setTime('');
-        setLoading(false);
-        setMsg('');
-        return alert('عذراً، هذا التوقيت تم حجزه للتو. يرجى اختيار ساعة أخرى متاحة.');
-      }
-
-      const ext = file.name.split('.').pop();
-      const fileName = Date.now() + '.' + ext;
-      const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, file);
-      if (upErr) throw upErr;
-
-      const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
-      const receiptPublicUrl = urlData.publicUrl;
-
-      const plan = String(provider.plan_type || 'trial').toLowerCase();
-      const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
-      const canAutoVerify = !isExpired && (plan === 'premium' || plan === 'trial');
-
-      let bookingStatus = 'pending';
-      let aiReportText = '';
-      let extractedRef = '';
-
-      if (canAutoVerify) {
-        setMsg('جاري التدقيق الآلي لوصل الدفع ورقم المرجع...');
-        try {
-          const { data: aiRes, error: aiErr } = await supabase.functions.invoke('ai-assistant', {
-            body: {
-              action: 'verify_receipt',
-              receiptUrl: receiptPublicUrl,
-              expectedAmount: selectedSrv ? selectedSrv.deposit_amount : 0
-            }
-          });
-          if (!aiErr && aiRes) {
-            aiReportText = aiRes.result || '';
-            extractedRef = String(aiRes.transaction_ref || '').trim();
-
-            let isDuplicateRef = false;
-            if (extractedRef && extractedRef.length >= 4) {
-              const { data: dupRef } = await supabase
-                .from('bookings')
-                .select('id')
-                .eq('transaction_ref', extractedRef)
-                .neq('status', 'rejected')
-                .limit(1);
-
-              if (dupRef && dupRef.length > 0) {
-                isDuplicateRef = true;
-                aiReportText = `تنبيه تكرار: رقم مرجع هذه العملية (${extractedRef}) استُخدم مسبقاً في حجز آخر.`;
-              }
-            }
-
-            if (aiRes.auto_approve === true && !isDuplicateRef) {
-              bookingStatus = 'confirmed';
-            }
-          }
-        } catch (aiCheckErr) {
-          console.warn('Auto AI verify fallback to pending:', aiCheckErr);
-        }
-      }
-
-      const { data: insertedBooking, error: insErr } = await supabase
-        .from('bookings')
-        .insert([{
-          provider_id: provider.id,
-          service_id: serviceId,
-          client_name: name,
-          client_phone: phone,
-          booking_date: date,
-          booking_time: time,
-          receipt_url: receiptPublicUrl,
-          status: bookingStatus,
-          ai_note: aiReportText || null,
-          receipt_hash: fileHash || null,
-          transaction_ref: extractedRef || null
-        }])
-        .select('id')
-        .single();
-      if (insErr) throw insErr;
-
-      const shortCode = insertedBooking && insertedBooking.id
-        ? String(insertedBooking.id).slice(0, 8).toUpperCase()
-        : String(Date.now()).slice(-6);
-
-      setBookedInfo({
-        ticketCode: '3RB-' + shortCode,
-        clientName: name,
-        clientPhone: phone,
-        serviceTitle: selectedSrv ? selectedSrv.title : '',
-        depositAmount: selectedSrv ? selectedSrv.deposit_amount : '',
-        date,
-        time,
-        autoConfirmed: bookingStatus === 'confirmed',
-        aiReport: typeof aiReportText === 'string' ? aiReportText : '',
-      });
-      setBookedTimes((prev) => [...prev, time]);
-      setMsg('');
-      setName('');
-      setPhone('');
-      setTime('');
-      setFile(null);
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      setMsg('خطأ: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const downloadTicketImage = async (info) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 720;
-    canvas.height = 1040;
-    const ctx = canvas.getContext('2d');
-
-    ctx.fillStyle = '#312e81';
-    ctx.fillRect(0, 0, 720, 1040);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.roundRect(32, 32, 656, 976, 28);
-    ctx.fill();
-
-    const grad = ctx.createLinearGradient(32, 32, 688, 217);
-    grad.addColorStop(0, '#312e81');
-    grad.addColorStop(1, '#4f46e5');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(32, 32, 656, 185,);
-    ctx.fill();
-
-    ctx.fillStyle = '#c7d2fe';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('منصة عربون • 3ARBOON', 360, 84);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 32px sans-serif';
-    ctx.fillText(provider.business_name || 'بطاقة حجز رقمية', 360, 136);
-
-    ctx.fillStyle = '#6ee7b7';
-    ctx.font = 'bold 22px monospace';
-    ctx.fillText('رقم التذكرة: ' + info.ticketCode, 360, 186);
-
-    ctx.fillStyle = info.autoConfirmed ? '#dcfce7' : '#fef3c7';
-    ctx.beginPath();
-    ctx.roundRect(140, 245, 440, 50, 14);
-    ctx.fill();
-
-    ctx.fillStyle = info.autoConfirmed ? '#065f46' : '#92400e';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText(
-      info.autoConfirmed ? 'موعد مؤكد ومدفوع العربون' : 'في انتظار مراجعة المحل',
-      360,
-      278
-    );
-
-    ctx.textAlign = 'right';
-    const rows = [
-      ['الزبون:', info.clientName],
-      ['الخدمة:', info.serviceTitle],
-      ['التاريخ:', info.date],
-      ['الساعة:', info.time],
-      ['العربون:', info.depositAmount + ' درهم مغربي']
-    ];
-
-    let yPos = 360;
-    rows.forEach(([label, val]) => {
-      ctx.fillStyle = '#64748b';
-      ctx.font = 'bold 23px sans-serif';
-      ctx.fillText(label, 630, yPos);
-
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 25px sans-serif';
-      ctx.fillText(String(val || ''), 480, yPos);
-
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(80, yPos + 24);
-      ctx.lineTo(640, yPos + 24);
-      ctx.stroke();
-
-      yPos += 72;
-    });
-
-    try {
-      const qrSrc = qrImageUrl || await generateQrDataUrl(
-        `3ARBOON | ${info.ticketCode} | ${info.clientName} | ${info.date} ${info.time}`
-      );
-      if (qrSrc) {
-        await new Promise((resolve) => {
-          const qrImg = new Image();
-          qrImg.onload = () => {
-            ctx.strokeStyle = '#c7d2fe';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.roundRect(265, 725, 190, 190, 16);
-            ctx.stroke();
-            ctx.drawImage(qrImg, 275, 735, 170, 170);
-            resolve();
-          };
-          qrImg.onerror = resolve;
-          qrImg.src = qrSrc;
-        });
-      }
-    } catch {}
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#475569';
-    ctx.font = '19px sans-serif';
-    ctx.fillText('يرجى إبراز هذه البطاقة أو مسح الرمز عند الوصول', 360, 950);
-    ctx.fillStyle = '#4f46e5';
-    ctx.font = 'bold 17px monospace';
-    ctx.fillText(info.ticketCode + ' • 3arboon.ma', 360, 982);
-
-    const link = document.createElement('a');
-    link.download = `3arboon-ticket-${info.ticketCode}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-  };
-  if (bookedInfo) {
-    const safeTicket = String(bookedInfo.ticketCode || '3RB-0000');
-    const safeClient = String(bookedInfo.clientName || '');
-    const safeService = String(bookedInfo.serviceTitle || '');
-    const safeDeposit = String(bookedInfo.depositAmount || '');
-    const safeDate = String(bookedInfo.date || '');
-    const safeTime = String(bookedInfo.time || '');
+  if (selectedClientPhone) {
+    const clientHistory = bookings.filter((b) => b.client_phone === selectedClientPhone);
+    const clientName = clientHistory.length > 0 ? clientHistory.at(0).client_name : 'زبون';
+    const confirmedVisits = clientHistory.filter((b) => b.status === 'confirmed').length;
 
     return (
       <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
-        <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '26px 20px', textAlign: 'center' }}>
-          <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, letterSpacing: 0.5 }}>
-            تذكرة موعد رقمية
-          </span>
-          <h3 style={{ margin: '10px 0 6px', fontSize: 21, fontWeight: 800 }}>
-            {bookedInfo.autoConfirmed ? 'تم تأكيد حجزك بنجاح' : 'تم إرسال طلب الحجز'}
-          </h3>
-          <div style={{ display: 'inline-block', background: 'rgba(16, 185, 129, 0.18)', border: '1px solid rgba(110, 231, 183, 0.45)', color: '#6ee7b7', padding: '5px 14px', borderRadius: 10, fontSize: 13.5, fontWeight: 800, fontFamily: 'monospace', marginTop: 4 }}>
-            {safeTicket}
+        <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '18px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>سجل الزبون: {clientName}</h3>
+            <small style={{ color: '#e0e7ff', fontSize: 12 }}>{selectedClientPhone}</small>
           </div>
+          <button
+            type="button"
+            onClick={() => setSelectedClientPhone(null)}
+            className="btn-modern-secondary"
+            style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)', padding: '7px 13px', fontSize: 12 }}
+          >
+            عودة
+          </button>
         </div>
 
-        <div style={{ padding: 20 }}>
-          <div style={{
-            padding: '11px 14px',
-            borderRadius: 12,
-            fontSize: 12.5,
-            fontWeight: 700,
-            textAlign: 'center',
-            marginBottom: 16,
-            background: bookedInfo.autoConfirmed ? '#ecfdf5' : '#fffbeb',
-            border: bookedInfo.autoConfirmed ? '1px solid #a7f3d0' : '1px solid #fde68a',
-            color: bookedInfo.autoConfirmed ? '#065f46' : '#92400e'
-          }}>
-            {bookedInfo.autoConfirmed
-              ? 'تم التحقق من وصل العربون وتأكيد الموعد تلقائياً.'
-              : 'طلبك قيد المراجعة وسيتم إشعارك فور تأكيد الوصل.'}
-          </div>
-
-          <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 16, fontSize: 13 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #e0e7ff' }}>
-              <span style={{ color: '#64748b' }}>الزبون:</span>
-              <strong style={{ color: '#0f172a' }}>{safeClient}</strong>
+        <div style={{ padding: 18 }}>
+          <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
+            <div style={{ flex: 1, background: '#eef2ff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 12, textAlign: 'center' }}>
+              <div style={{ fontSize: 18, fontWeight: 900, color: '#4f46e5' }}>{clientHistory.length}</div>
+              <div style={{ fontSize: 11.5, color: '#312e81', fontWeight: 700 }}>إجمالي الحجوزات</div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #e0e7ff' }}>
-              <span style={{ color: '#64748b' }}>الخدمة:</span>
-              <strong style={{ color: '#0f172a' }}>{safeService}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #e0e7ff' }}>
-              <span style={{ color: '#64748b' }}>التاريخ والوقت:</span>
-              <strong style={{ color: '#0f172a' }}>{safeDate} | {safeTime}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0' }}>
-              <span style={{ color: '#64748b' }}>مبلغ العربون:</span>
-              <strong style={{ color: '#059669' }}>{safeDeposit} درهم</strong>
+            <div style={{ flex: 1, background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 14, padding: 12, textAlign: 'center' }}>
+              <div style={{ fontSize: 18, fontWeight: 900, color: '#059669' }}>{confirmedVisits}</div>
+              <div style={{ fontSize: 11.5, color: '#065f46', fontWeight: 700 }}>زيارات مؤكدة</div>
             </div>
           </div>
 
-          {qrImageUrl && (
-            <div style={{ textAlign: 'center', marginBottom: 16 }}>
-              <img
-                src={qrImageUrl}
-                alt="QR Code"
-                style={{ width: 150, height: 150, margin: '0 auto 8px', display: 'block', borderRadius: 16, border: '2px solid #e0e7ff', padding: 8, background: '#ffffff', boxShadow: '0 6px 16px rgba(79,70,229,0.08)' }}
-              />
-              <span style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>يُرجى إبراز هذا الرمز عند الوصول للمحل</span>
+          {clientHistory.map((h) => (
+            <div key={h.id} className="card-modern" style={{ padding: 13, marginBottom: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 13.5, color: '#0f172a' }}>{getServiceTitle(h.service_id)}</strong>
+                <span style={{
+                  fontSize: 11,
+                  fontWeight: 800,
+                  padding: '3px 9px',
+                  borderRadius: 7,
+                  background: h.status === 'confirmed' ? '#ecfdf5' : h.status === 'rejected' ? '#fef2f2' : '#fffbeb',
+                  color: h.status === 'confirmed' ? '#065f46' : h.status === 'rejected' ? '#991b1b' : '#92400e'
+                }}>
+                  {h.status === 'confirmed' ? 'مؤكد' : h.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>
+                التاريخ: {h.booking_date} | الساعة: {h.booking_time}
+              </div>
             </div>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-            <button
-              type="button"
-              onClick={() => downloadTicketImage(bookedInfo)}
-              className="btn-modern-primary"
-              style={{ width: '100%' }}
-            >
-              تحميل التذكرة كصورة (PNG)
-            </button>
-
-            {providerWaPhone && (
-              <a
-                href={buildWhatsAppUrl(`مرحبا ${provider.business_name || ''}، قمت بحجز موعد (${safeTicket}) ليوم ${safeDate} الساعة ${safeTime}.`)}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-modern-secondary"
-                style={{ textAlign: 'center', textDecoration: 'none' }}
-              >
-                إرسال التذكرة عبر واتساب
-              </a>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setBookedInfo(null)}
-              style={{ background: 'none', border: 'none', color: '#4f46e5', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', padding: 8, fontFamily: 'inherit' }}
-            >
-              حجز موعد جديد
-            </button>
-          </div>
+          ))}
         </div>
       </div>
     );
   }
   return (
     <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
-      {/* ترويسة هوية المحل بتدرج النيلي الملكي */}
-      <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '24px 20px 20px', textAlign: 'center' }}>
-        <div style={{ position: 'absolute', top: -40, right: -40, width: 150, height: 150, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
-
-        {provider.logo_url ? (
-          <img
-            src={provider.logo_url}
-            alt={provider.business_name}
-            style={{ width: 74, height: 74, borderRadius: '50%', objectFit: 'cover', border: '3px solid rgba(255,255,255,0.85)', boxShadow: '0 8px 20px rgba(15,23,42,0.2)', marginBottom: 10 }}
-          />
+      {/* ترويسة لوحة التحكم بتدرج النيلي الملكي */}
+      <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 65%, #6366f1 100%)', color: '#ffffff', padding: '22px 20px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ position: 'absolute', top: -35, left: -35, width: 130, height: 130, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'relative', zIndex: 1 }}>
+          <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#e0e7ff', marginBottom: 4 }}>
+            لوحة إدارة الأعمال
+          </span>
+          <h3 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: '#ffffff' }}>
+            {provider.business_name}
+          </h3>
+        </div>
+        {logoUrl ? (
+          <img src={logoUrl} alt="Logo" style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2.5px solid rgba(255,255,255,0.85)', position: 'relative', zIndex: 1 }} />
         ) : (
-          <div style={{ width: 66, height: 66, borderRadius: 20, background: 'rgba(255,255,255,0.16)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.3)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, fontWeight: 900, margin: '0 auto 10px' }}>
+          <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.3)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, fontWeight: 900, position: 'relative', zIndex: 1 }}>
             {String(provider.business_name || 'ع').charAt(0)}
           </div>
         )}
-
-        <h2 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 900 }}>
-          {provider.business_name || 'صفحة الحجز'}
-        </h2>
-
-        {provider.bio && (
-          <p style={{ margin: '6px auto 10px', fontSize: 12.5, color: '#e0e7ff', maxWidth: 360, lineHeight: 1.6 }}>
-            {provider.bio}
-          </p>
-        )}
-
-        {/* البطاقات الزجاجية الثلاث تحت اسم المحل */}
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${1 + (avgRating ? 1 : 0) + (mapsUrl ? 1 : 0)}, 1fr)`, gap: 8, marginTop: 14 }}>
-          {avgRating && (
-            <button
-              type="button"
-              onClick={() => {
-                const el = document.getElementById('arboon-reviews-section');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="btn-modern-secondary"
-              style={{
-                background: 'rgba(255, 255, 255, 0.14)',
-                backdropFilter: 'blur(8px)',
-                border: '1px solid rgba(255, 255, 255, 0.25)',
-                color: '#ffffff',
-                padding: '8px 6px',
-                borderRadius: 12,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 2
-              }}
-            >
-              <span style={{ fontSize: 13, fontWeight: 900, color: '#fde047' }}>{avgRating} / 5</span>
-              <span style={{ fontSize: 10.5, color: '#e0e7ff', fontWeight: 600 }}>التقييمات ({reviews.length})</span>
-            </button>
-          )}
-
-          {mapsUrl && (
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-modern-secondary"
-              style={{
-                background: 'rgba(255, 255, 255, 0.14)',
-                backdropFilter: 'blur(8px)',
-                border: '1px solid rgba(255, 255, 255, 0.25)',
-                color: '#ffffff',
-                padding: '8px 6px',
-                borderRadius: 12,
-                textDecoration: 'none',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 2
-              }}
-            >
-              <span style={{ fontSize: 12.5, fontWeight: 800 }}>الموقع ↗</span>
-              <span style={{ fontSize: 10.5, color: '#e0e7ff', fontWeight: 600 }}>خرائط جوجل</span>
-            </a>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowAssistant(!showAssistant)}
-            className="btn-modern-secondary"
-            style={{
-              background: showAssistant ? '#ffffff' : 'rgba(255, 255, 255, 0.14)',
-              backdropFilter: 'blur(8px)',
-              border: '1px solid rgba(255, 255, 255, 0.35)',
-              color: showAssistant ? '#4f46e5' : '#ffffff',
-              padding: '8px 6px',
-              borderRadius: 12,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 2
-            }}
-          >
-            <span style={{ fontSize: 12.5, fontWeight: 800 }}>
-              {showAssistant ? 'إغلاق المساعد' : 'المساعد الذكي'}
-            </span>
-            <span style={{ fontSize: 10.5, color: showAssistant ? '#6366f1' : '#e0e7ff', fontWeight: 600 }}>
-              استفسار وترشيح
-            </span>
-          </button>
-        </div>
       </div>
 
       <div style={{ padding: 18 }}>
-        {/* المساعد الذكي القابل للطي */}
-        {showAssistant && (
-          <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 16 }}>
-            <div style={{ marginBottom: 12 }}>
-              <strong style={{ display: 'block', fontSize: 12.5, color: '#312e81', marginBottom: 6 }}>
-                اسأل موظف الاستقبال الذكي
-              </strong>
-              <form onSubmit={handleAskReceptionistAI} style={{ display: 'flex', gap: 6 }}>
-                <input
-                  type="text"
-                  placeholder="مثال: ما هي أوقات العمل أو الأسعار؟"
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  className="input-modern"
-                  style={{ flex: 1, padding: '10px 12px', background: '#ffffff' }}
-                />
-                <button type="submit" disabled={askingReceptionist} className="btn-modern-primary" style={{ padding: '0 16px', fontSize: 12 }}>
-                  {askingReceptionist ? '...' : 'اسأل'}
-                </button>
-              </form>
-              {receptionistReply && (
-                <div style={{ marginTop: 8, background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 12, padding: 10, fontSize: 12.5, color: '#1e293b', lineHeight: 1.6 }}>
-                  {receptionistReply}
-                </div>
-              )}
-            </div>
+        <SubscriptionBanner provider={provider} onUpgradeClick={() => setTab('premium')} />
 
-            <div style={{ borderTop: '1px solid #e0e7ff', paddingTop: 12 }}>
-              <strong style={{ display: 'block', fontSize: 12.5, color: '#312e81', marginBottom: 6 }}>
-                ترشيح الخدمة الأنسب لك
-              </strong>
-              <form onSubmit={handleMatchServiceAI} style={{ display: 'flex', gap: 6 }}>
-                <input
-                  type="text"
-                  placeholder="صف ما تحتاجه وسنرشح لك الخدمة..."
-                  value={clientNeed}
-                  onChange={(e) => setClientNeed(e.target.value)}
-                  className="input-modern"
-                  style={{ flex: 1, padding: '10px 12px', background: '#ffffff' }}
-                />
-                <button type="submit" disabled={matchingService} className="btn-modern-primary" style={{ padding: '0 16px', fontSize: 12 }}>
-                  {matchingService ? '...' : 'رشّح'}
-                </button>
-              </form>
-              {serviceMatchReply && (
-                <div style={{ marginTop: 8, background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 12, padding: 10, fontSize: 12.5, color: '#1e293b', lineHeight: 1.6 }}>
-                  {serviceMatchReply}
-                </div>
-              )}
+        {/* تنبيهات المواعيد القادمة */}
+        {upcomingReminders.length > 0 && (
+          <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#92400e', marginBottom: 8 }}>
+              مواعيد قريبة (خلال ساعتين)
             </div>
+            {upcomingReminders.map((rem) => (
+              <div key={rem.id} style={{ background: '#ffffff', border: '1px solid #fef3c7', borderRadius: 10, padding: 10, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div style={{ fontSize: 13 }}>
+                  <strong style={{ color: '#0f172a' }}>{rem.client_name}</strong>
+                  <div style={{ color: '#64748b', fontSize: 12 }}>الساعة: {rem.booking_time}</div>
+                </div>
+                <button
+                  type="button"
+                  disabled={updatingId === rem.id}
+                  onClick={() => handleSendReminder(rem)}
+                  className="btn-modern-primary"
+                  style={{ padding: '7px 12px', fontSize: 12 }}
+                >
+                  {updatingId === rem.id ? 'جاري الإرسال...' : 'إرسال تذكير'}
+                </button>
+              </div>
+            ))}
           </div>
         )}
 
-        {/* مؤشر الخطوات الثلاث */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, background: '#f8faff', padding: '10px 16px', borderRadius: 14, border: '1px solid #e0e7ff' }}>
+        {/* بطاقة رابط الحجز */}
+        <div style={sectionCard}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span style={{ fontSize: 12.5, color: '#312e81', fontWeight: 800 }}>رابط صفحة الحجز</span>
+            <button
+              type="button"
+              onClick={() => setShowAdBox(!showAdBox)}
+              style={{ background: 'none', border: 'none', color: '#4f46e5', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}
+            >
+              {showAdBox ? 'إخفاء أداة الإعلان' : 'إنشاء نص ترويجي'}
+            </button>
+          </div>
+
+          <div style={{ background: '#ffffff', border: '1px solid #c7d2fe', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#334155', direction: 'ltr', textAlign: 'left', overflowX: 'auto', whiteSpace: 'nowrap', marginBottom: 10, fontFamily: 'monospace' }}>
+            {bookingLink}
+          </div>
+
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className={copied ? 'btn-modern-accent' : 'btn-modern-primary'}
+              style={{ flex: 1, padding: '10px 12px', fontSize: 12.5 }}
+            >
+              {copied ? 'تم نسخ الرابط' : 'نسخ الرابط'}
+            </button>
+            <button
+              type="button"
+              onClick={handleShareWhatsApp}
+              className="btn-modern-secondary"
+              style={{ flex: 1, padding: '10px 12px', fontSize: 12.5 }}
+            >
+              مشاركة الرابط
+            </button>
+          </div>
+
+          {showAdBox && (
+            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #e0e7ff' }}>
+              <button
+                type="button"
+                disabled={generatingAd}
+                onClick={handleGenerateAdAI}
+                className="btn-modern-secondary"
+                style={{ width: '100%' }}
+              >
+                {generatingAd ? 'جاري صياغة الإعلان...' : 'توليد نص إعلاني بالذكاء الاصطناعي'}
+              </button>
+
+              {generatedAd && (
+                <div style={{ marginTop: 10, background: '#ffffff', border: '1px solid #c7d2fe', borderRadius: 12, padding: 12 }}>
+                  <div style={{ fontSize: 13, color: '#1e293b', whiteSpace: 'pre-line', lineHeight: 1.6, marginBottom: 10 }}>
+                    {generatedAd}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={handleCopyAd}
+                      className={copiedAd ? 'btn-modern-accent' : 'btn-modern-primary'}
+                      style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
+                    >
+                      {copiedAd ? 'تم النسخ' : 'نسخ النص'}
+                    </button>
+                    <a
+                      href={'https://wa.me' + encodeURIComponent(generatedAd)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-modern-secondary"
+                      style={{ flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 12 }}
+                    >
+                      نشر عبر واتساب
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* شريط التبويبات الموحد */}
+        <div style={{ display: 'flex', gap: 4, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
           {[
-            { num: 1, label: 'الخدمة' },
-            { num: 2, label: 'الموعد' },
-            { num: 3, label: 'التأكيد' }
-          ].map((step) => {
-            const active = currentStep >= step.num;
+            { id: 'bookings', label: `الحجوزات (${bookings.length})` },
+            { id: 'services', label: `الخدمات (${services.length})` },
+            { id: 'stats', label: 'التقارير' },
+            { id: 'premium', label: 'الاشتراك' },
+            { id: 'settings', label: 'الإعدادات' }
+          ].map((item) => {
+            const isActive = tab === item.id;
             return (
-              <div key={step.num} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <span style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  background: active ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : '#e2e8f0',
-                  color: active ? '#ffffff' : '#64748b',
-                  fontSize: 11.5,
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                style={{
+                  flex: 1,
+                  padding: '9px 4px',
+                  borderRadius: 10,
+                  border: 'none',
                   fontWeight: 800,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: active ? '0 4px 10px rgba(79,70,229,0.3)' : 'none'
-                }}>
-                  {step.num}
-                </span>
-                <span style={{ fontSize: 12.5, fontWeight: active ? 800 : 600, color: active ? '#312e81' : '#64748b' }}>
-                  {step.label}
-                </span>
-              </div>
+                  fontSize: 11.5,
+                  background: isActive ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent',
+                  color: isActive ? '#ffffff' : '#64748b',
+                  boxShadow: isActive ? '0 4px 10px rgba(79,70,229,0.28)' : 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                {item.label}
+              </button>
             );
           })}
         </div>
-        <form onSubmit={handleSubmit}>
-          {/* الخطوة 1: اختيار الخدمة */}
-          <div style={{ marginBottom: 18 }}>
-            <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
-              1. اختر الخدمة المطلوبة
-            </label>
-            {services.length === 0 ? (
-              <div style={{ padding: 14, background: '#f8fafc', borderRadius: 12, fontSize: 13, color: '#64748b', textAlign: 'center', border: '1px solid #e2e8f0' }}>
-                لا توجد خدمات متاحة حالياً.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {services.map((srv) => {
-                  const isSelected = String(srv.id) === String(serviceId);
-                  return (
-                    <div
-                      key={srv.id}
-                      onClick={() => setServiceId(srv.id)}
-                      className="card-modern-hover"
-                      style={{
-                        padding: '13px 15px',
-                        borderRadius: 14,
-                        border: isSelected ? '2px solid #4f46e5' : '1px solid #e2e8f0',
-                        background: isSelected ? '#f8faff' : '#ffffff',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        transition: 'all 0.2s ease'
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a' }}>{srv.title}</div>
-                        <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                          الثمن الإجمالي: {srv.total_price || srv.price || 0} درهم
-                        </div>
-                      </div>
-                      <div style={{ textAlign: 'left' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          background: isSelected ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : '#eef2ff',
-                          color: isSelected ? '#ffffff' : '#4f46e5',
-                          padding: '5px 11px',
-                          borderRadius: 9,
-                          fontSize: 12,
-                          fontWeight: 800
-                        }}>
-                          العربون: {srv.deposit_amount} درهم
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+        {tab === 'premium' && <PremiumTab provider={provider} bookings={bookings} services={services} />}
+        {tab === 'stats' && <StatsTab bookings={bookings} services={services} />}
 
-          {/* الخطوة 2: اختيار التاريخ والوقت */}
-          <div style={{ marginBottom: 18 }}>
-            <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
-              2. اختر التاريخ والساعة
-            </label>
-            <input
-              type="date"
-              min={new Date().toISOString().split('T').at(0)}
-              value={date}
-              onChange={(e) => {
-                setDate(e.target.value);
-                setTime('');
-              }}
-              className="input-modern"
-              style={{ marginBottom: 12 }}
-              required
-            />
-
-            {date && isSelectedDateClosed && (
-              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', padding: 12, borderRadius: 12, fontSize: 12.5, fontWeight: 700, marginBottom: 10 }}>
-                المحل مغلق في هذا اليوم (عطلة). يرجى اختيار تاريخ آخر.
-              </div>
-            )}
-
-            {date && !isSelectedDateClosed && (
-              <div>
-                <div style={{ fontSize: 12, color: '#64748b', marginBottom: 8, fontWeight: 700 }}>
-                  {checkingSlots ? 'جاري التحقق من الأوقات المتاحة...' : 'اختر الساعة المناسبة:'}
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7, direction: 'ltr' }}>
-                  {defaultHours.map((hr) => {
-                    const isBooked = bookedTimes.includes(hr);
-                    const isPicked = time === hr;
-                    return (
-                      <button
-                        key={hr}
-                        type="button"
-                        disabled={isBooked}
-                        onClick={() => setTime(hr)}
-                        className={isPicked ? 'btn-modern-primary' : 'btn-modern-secondary'}
-                        style={{
-                          padding: '9px 4px',
-                          borderRadius: 10,
-                          fontSize: 13,
-                          opacity: isBooked ? 0.45 : 1,
-                          textDecoration: isBooked ? 'line-through' : 'none',
-                          cursor: isBooked ? 'not-allowed' : 'pointer'
-                        }}
-                      >
-                        {hr}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-          {/* الخطوة 3: بيانات الزبون وتحويل العربون */}
-          <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
-            <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
-              3. البيانات الشخصية وتحويل العربون
-            </strong>
-
-            <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>الاسم الكامل</label>
-            <input
-              type="text"
-              placeholder="أدخل اسمك الكامل"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              required
-            />
-
-            <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>رقم الهاتف (واتساب)</label>
-            <input
-              type="tel"
-              placeholder="06XXXXXXXX"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              required
-            />
-
-            {paymentList.length > 0 && (
-              <div style={{ marginTop: 6, marginBottom: 14 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
-                  حسابات تحويل العربون (<span style={{ color: '#059669' }}>{selectedSrv ? selectedSrv.deposit_amount : 0} درهم</span>):
-                </div>
-                {paymentList.map((pm, idx) => (
-                  <div
-                    key={idx}
+        {tab === 'bookings' && (
+          <div>
+            <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
+              {[
+                { id: 'all', label: 'الكل' },
+                { id: 'pending', label: 'قيد المراجعة' },
+                { id: 'confirmed', label: 'مؤكدة' },
+                { id: 'rejected', label: 'مرفوضة' }
+              ].map((f) => {
+                const isSelected = bookingFilter === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setBookingFilter(f.id)}
+                    className={isSelected ? 'btn-modern-primary' : 'btn-modern-secondary'}
                     style={{
-                      background: '#ffffff',
-                      border: '1px solid #cbd5e1',
-                      borderRadius: 12,
-                      padding: '10px 12px',
-                      marginBottom: 6,
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8
+                      padding: '6px 13px',
+                      borderRadius: 999,
+                      fontSize: 12,
+                      color: isSelected ? '#ffffff' : '#475569'
                     }}
                   >
-                    <div style={{ fontSize: 12 }}>
-                      <strong style={{ display: 'block', color: '#0f172a' }}>{pm.bank}</strong>
-                      <span style={{ color: '#475569', fontFamily: 'monospace', direction: 'ltr', display: 'inline-block' }}>
-                        {pm.account}
-                      </span>
-                    </div>
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {filteredBookings.length === 0 ? (
+              <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13.5, padding: 28, background: '#f8fafc', borderRadius: 14, border: '1px solid #e2e8f0' }}>
+                لا توجد حجوزات في هذا القسم حالياً.
+              </div>
+            ) : (
+              filteredBookings.map((b) => (
+                <div key={b.id} className="card-modern" style={{ padding: 15, marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <button
                       type="button"
-                      onClick={() => copyAccount(pm.account)}
-                      className={copiedAcc === pm.account ? 'btn-modern-accent' : 'btn-modern-secondary'}
-                      style={{ padding: '6px 12px', fontSize: 11.5, borderRadius: 9 }}
+                      onClick={() => setSelectedClientPhone(b.client_phone)}
+                      style={{ background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 800, color: '#4f46e5', cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}
                     >
-                      {copiedAcc === pm.account ? 'تم النسخ' : 'نسخ'}
+                      {b.client_name}
                     </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>
-              إرفاق صورة وصل التحويل
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => setFile(e.target.files ? e.target.files.item(0) : null)}
-              className="input-modern"
-              style={{ padding: 9, background: '#ffffff', marginBottom: 14 }}
-              required
-            />
-
-            {msg && (
-              <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', color: '#3730a3', padding: 10, borderRadius: 12, fontSize: 12, fontWeight: 700, marginBottom: 12, textAlign: 'center' }}>
-                {msg}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading || isSelectedDateClosed}
-              className="btn-modern-accent"
-              style={{ width: '100%', padding: 14, fontSize: 14.5 }}
-            >
-              {loading ? 'جاري إرسال الحجز...' : 'تأكيد الحجز وإرسال الوصل'}
-            </button>
-
-            {providerWaPhone && (
-              <a
-                href={buildWhatsAppUrl(inquiryWaText)}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-modern-secondary"
-                style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 9, padding: 11 }}
-              >
-                تواصل مع المحل للاستفسار
-              </a>
-            )}
-          </div>
-        </form>
-
-        {/* قسم تقييمات الزبائن */}
-        <div id="arboon-reviews-section" style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <strong style={{ fontSize: 14.5, color: '#0f172a' }}>
-              آراء وتقييمات الزبائن ({reviews.length})
-            </strong>
-            {reviews.length > 1 && (
-              <button
-                type="button"
-                disabled={summarizingReviews}
-                onClick={handleSummarizeReviewsAI}
-                className="btn-modern-secondary"
-                style={{ padding: '5px 11px', fontSize: 11.5 }}
-              >
-                {summarizingReviews ? 'جاري التلخيص...' : 'ملخص الآراء'}
-              </button>
-            )}
-          </div>
-
-          {reviewsSummary && (
-            <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 12, padding: 12, fontSize: 12.5, color: '#1e293b', lineHeight: 1.6, marginBottom: 12 }}>
-              {reviewsSummary}
-            </div>
-          )}
-
-          {reviews.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-              {reviews.slice(0, 5).map((r) => (
-                <div key={r.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: 11 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                    <strong style={{ fontSize: 13, color: '#0f172a' }}>{r.client_name}</strong>
-                    <span style={{ fontSize: 11, fontWeight: 800, color: '#4f46e5', background: '#eef2ff', border: '1px solid #c7d2fe', padding: '2px 8px', borderRadius: 7 }}>
-                      {r.rating} / 5
+                    <span style={{
+                      padding: '4px 10px',
+                      borderRadius: 8,
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      background: b.status === 'confirmed' ? '#ecfdf5' : b.status === 'rejected' ? '#fef2f2' : '#fffbeb',
+                      border: b.status === 'confirmed' ? '1px solid #a7f3d0' : b.status === 'rejected' ? '1px solid #fecaca' : '1px solid #fde68a',
+                      color: b.status === 'confirmed' ? '#065f46' : b.status === 'rejected' ? '#991b1b' : '#92400e'
+                    }}>
+                      {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
                     </span>
                   </div>
-                  {r.comment && (
-                    <p style={{ margin: 0, fontSize: 12.5, color: '#475569', lineHeight: 1.5 }}>{r.comment}</p>
+
+                  <div style={{ fontSize: 12.5, color: '#475569', marginTop: 8, lineHeight: 1.7 }}>
+                    <div><strong>الهاتف:</strong> {b.client_phone}</div>
+                    <div><strong>الخدمة:</strong> {getServiceTitle(b.service_id)}</div>
+                    <div><strong>الموعد:</strong> <span style={{ color: '#4f46e5', fontWeight: 700 }}>{b.booking_date}</span> | الساعة <span style={{ color: '#4f46e5', fontWeight: 700 }}>{b.booking_time}</span></div>
+                  </div>
+
+                  {b.receipt_url && (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                      <a
+                        href={b.receipt_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-modern-secondary"
+                        style={{ flex: 1, textAlign: 'center', textDecoration: 'none', color: '#4f46e5', borderColor: '#c7d2fe', background: '#f8faff', padding: '8px 10px', fontSize: 12 }}
+                      >
+                        معاينة وصل الدفع ↗
+                      </a>
+                      <button
+                        type="button"
+                        disabled={aiVerifyingId === b.id}
+                        onClick={() => handleVerifyReceiptAI(b)}
+                        className="btn-modern-secondary"
+                        style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
+                      >
+                        {aiVerifyingId === b.id ? 'جاري الفحص...' : 'التحقق من الوصل'}
+                      </button>
+                    </div>
                   )}
+
+                  {(aiVerifyResults[b.id] || b.ai_note) && (
+                    <div style={{ marginTop: 10, background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 11, padding: 10, fontSize: 12, color: '#1e293b', lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                      {aiVerifyResults[b.id] || b.ai_note}
+                    </div>
+                  )}
+
+                  {b.status === 'pending' && (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                      <button
+                        type="button"
+                        disabled={updatingId === b.id}
+                        onClick={() => handleStatusChange(b, 'confirmed')}
+                        className="btn-modern-accent"
+                        style={{ flex: 1, padding: '10px 12px', fontSize: 12.5 }}
+                      >
+                        تأكيد الحجز
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingId === b.id}
+                        onClick={() => handleStatusChange(b, 'rejected')}
+                        className="btn-modern-secondary"
+                        style={{ flex: 1, background: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', padding: '10px 12px', fontSize: 12.5 }}
+                      >
+                        رفض الطلب
+                      </button>
+                    </div>
+                  )}
+
+                  {b.status === 'confirmed' && (
+                    <button
+                      type="button"
+                      disabled={updatingId === b.id}
+                      onClick={() => handleSendReminder(b)}
+                      className="btn-modern-secondary"
+                      style={{ width: '100%', marginTop: 10, padding: '9px 12px', fontSize: 12 }}
+                    >
+                      إرسال تذكير بالموعد عبر واتساب
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+        {tab === 'services' && (
+          <div>
+            <form onSubmit={handleAddService} style={sectionCard}>
+              <strong style={{ display: 'block', fontSize: 14, color: '#312e81', marginBottom: 10 }}>
+                إضافة خدمة جديدة
+              </strong>
+              <input
+                type="text"
+                placeholder="اسم الخدمة (مثال: حلاقة وتصفيف)"
+                value={srvTitle}
+                onChange={(e) => setSrvTitle(e.target.value)}
+                className="input-modern"
+                style={{ background: '#ffffff', marginBottom: 10 }}
+                required
+              />
+              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                <input
+                  type="number"
+                  placeholder="الثمن الإجمالي (درهم)"
+                  value={srvTotal}
+                  onChange={(e) => setSrvTotal(e.target.value)}
+                  className="input-modern"
+                  style={{ flex: 1, background: '#ffffff' }}
+                  required
+                />
+                <input
+                  type="number"
+                  placeholder="مبلغ العربون (درهم)"
+                  value={srvDeposit}
+                  onChange={(e) => setSrvDeposit(e.target.value)}
+                  className="input-modern"
+                  style={{ flex: 1, background: '#ffffff' }}
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={addingSrv}
+                className="btn-modern-accent"
+                style={{ width: '100%', padding: 12 }}
+              >
+                {addingSrv ? 'جاري الإضافة...' : 'حفظ الخدمة الجديدة'}
+              </button>
+            </form>
+
+            {services.length === 0 ? (
+              <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13.5, padding: 24, background: '#f8fafc', borderRadius: 14, border: '1px solid #e2e8f0' }}>
+                لم تقم بإضافة أي خدمات بعد.
+              </div>
+            ) : (
+              services.map((s) => (
+                <div key={s.id} className="card-modern" style={{ padding: 14, marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <strong style={{ display: 'block', fontSize: 14, color: '#0f172a' }}>{s.title}</strong>
+                    <span style={{ fontSize: 12.5, color: '#059669', fontWeight: 700 }}>
+                      الثمن: {s.total_price} درهم • العربون: {s.deposit_amount} درهم
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteService(s.id)}
+                    className="btn-modern-secondary"
+                    style={{ background: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', padding: '7px 12px', fontSize: 12 }}
+                  >
+                    حذف
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {tab === 'settings' && (
+          <form onSubmit={handleSaveSettings}>
+            <div style={sectionCard}>
+              <strong style={{ display: 'block', fontSize: 14, color: '#312e81', marginBottom: 12 }}>
+                الهوية والبيانات الأساسية
+              </strong>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, background: '#ffffff', padding: 12, borderRadius: 14, border: '1px solid #cbd5e1' }}>
+                {logoUrl ? (
+                  <img src={logoUrl} alt="Logo" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', border: '2px solid #4f46e5', flexShrink: 0 }} />
+                ) : (
+                  <div style={{ width: 56, height: 56, borderRadius: 16, background: '#eef2ff', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>
+                    شعار
+                  </div>
+                )}
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 5 }}>
+                    {uploadingLogo ? 'جاري رفع الصورة...' : 'تغيير شعار المحل:'}
+                  </label>
+                  <input type="file" accept="image/*" onChange={handleLogoUpload} disabled={uploadingLogo} style={{ fontSize: 12, width: '100%' }} />
+                </div>
+              </div>
+
+              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>اسم المحل التجاري</label>
+              <input
+                type="text"
+                value={bizName}
+                onChange={(e) => setBizName(e.target.value)}
+                className="input-modern"
+                style={{ background: '#ffffff', marginBottom: 12 }}
+                required
+              />
+
+              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>نبذة تعريفية عن المحل والخدمات</label>
+              <textarea
+                rows="3"
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                className="input-modern"
+                style={{ background: '#ffffff', resize: 'vertical', marginBottom: 12 }}
+              />
+
+              <LocationPicker value={mapsUrl} onChange={setMapsUrl} />
+            </div>
+
+            <div style={sectionCard}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <strong style={{ fontSize: 14, color: '#312e81' }}>حسابات استقبال العربون</strong>
+                <button
+                  type="button"
+                  onClick={addPaymentMethod}
+                  className="btn-modern-secondary"
+                  style={{ padding: '6px 11px', fontSize: 11.5, color: '#4f46e5', borderColor: '#c7d2fe', background: '#ffffff' }}
+                >
+                  + إضافة حساب
+                </button>
+              </div>
+
+              {payments.map((pm, idx) => (
+                <div key={idx} style={{ background: '#ffffff', padding: 12, borderRadius: 12, border: '1px solid #cbd5e1', marginBottom: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#64748b' }}>حساب رقم {idx + 1}</span>
+                    {payments.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removePaymentMethod(idx)}
+                        style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+                      >
+                        حذف
+                      </button>
+                    )}
+                  </div>
+                  <select
+                    value={pm.bank}
+                    onChange={(e) => updatePaymentMethod(idx, 'bank', e.target.value)}
+                    className="input-modern"
+                    style={{ marginBottom: 8, background: '#f8fafc' }}
+                  >
+                    <option value="CIH Bank">CIH Bank</option>
+                    <option value="Attijariwafa Bank">التجاري وفا بنك</option>
+                    <option value="Banque Populaire">البنك الشعبي</option>
+                    <option value="CashPlus / Wafacash">كاش بلوس / وفاكاش</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="رقم الحساب (RIB) أو رقم الهاتف"
+                    value={pm.account}
+                    onChange={(e) => updatePaymentMethod(idx, 'account', e.target.value)}
+                    className="input-modern"
+                    style={{ direction: 'ltr', textAlign: 'left', background: '#f8fafc' }}
+                  />
                 </div>
               ))}
             </div>
-          )}
 
-          <form onSubmit={handleAddReview} style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 14 }}>
-            <strong style={{ display: 'block', fontSize: 13, color: '#312e81', marginBottom: 10 }}>
-              أضف تقييمك
-            </strong>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                type="text"
-                placeholder="اسمك"
-                value={revName}
-                onChange={(e) => setRevName(e.target.value)}
-                className="input-modern"
-                style={{ flex: 2, background: '#ffffff' }}
-                required
-              />
-              <select
-                value={revRating}
-                onChange={(e) => setRevRating(Number(e.target.value))}
-                className="input-modern"
-                style={{ flex: 1, background: '#ffffff' }}
-              >
-                <option value="5">5 / 5</option>
-                <option value="4">4 / 5</option>
-                <option value="3">3 / 5</option>
-                <option value="2">2 / 5</option>
-                <option value="1">1 / 5</option>
-              </select>
+            <div style={sectionCard}>
+              <strong style={{ display: 'block', fontSize: 14, color: '#312e81', marginBottom: 10 }}>
+                ساعات العمل المتاحة للحجز
+              </strong>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, direction: 'ltr' }}>
+                {allSlots.map((hr) => {
+                  const active = workingHours.includes(hr);
+                  return (
+                    <button
+                      key={hr}
+                      type="button"
+                      onClick={() => toggleHour(hr)}
+                      className={active ? 'btn-modern-primary' : 'btn-modern-secondary'}
+                      style={{
+                        padding: '8px 4px',
+                        borderRadius: 9,
+                        fontSize: 12,
+                        color: active ? '#ffffff' : '#64748b'
+                      }}
+                    >
+                      {hr}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <input
-              type="text"
-              placeholder="اكتب تعليقك باختصار (اختياري)"
-              value={revComment}
-              onChange={(e) => setRevComment(e.target.value)}
-              className="input-modern"
-              style={{ marginTop: 8, marginBottom: 10, background: '#ffffff' }}
+
+            <HolidaysSection
+              weeklyOff={weeklyOff}
+              setWeeklyOff={setWeeklyOff}
+              closedDates={closedDates}
+              setClosedDates={setClosedDates}
             />
-            <button type="submit" disabled={sendingRev} className="btn-modern-secondary" style={{ width: '100%', padding: 10 }}>
-              {sendingRev ? 'جاري الإرسال...' : 'نشر التقييم'}
+
+            <button
+              type="submit"
+              disabled={savingSettings}
+              className="btn-modern-accent"
+              style={{ width: '100%', padding: 14, fontSize: 14.5 }}
+            >
+              {savingSettings ? 'جاري حفظ الإعدادات...' : 'حفظ جميع الإعدادات'}
             </button>
           </form>
-        </div>
+        )}
       </div>
     </div>
   );
