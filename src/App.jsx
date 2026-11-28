@@ -611,7 +611,7 @@ export default function App() {
               </div>
             </>
                    ) : (
-            <>
+                    <>
               {!isUnlocked ? (
                 <div className="card-modern" style={{ maxWidth: 470, margin: '0 auto', overflow: 'hidden', textAlign: 'center', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
                   <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '26px 20px 22px' }}>
