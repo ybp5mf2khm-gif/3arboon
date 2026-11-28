@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { supabase } from './supabaseClient';
 
 export default function ClientPage({ onBack }) {
@@ -16,13 +16,6 @@ export default function ClientPage({ onBack }) {
   const [aiOfferReply, setAiOfferReply] = useState('');
   const [searchingOffers, setSearchingOffers] = useState(false);
 
-  useEffect(() => {
-    const link = document.createElement('link');
-    link.href = 'https://googleapis.com';
-    link.rel = 'stylesheet';
-    document.head.appendChild(link);
-  }, []);
-
   const loadClientData = async (clientPhone) => {
     const cleanPhone = String(clientPhone || '').replace(/\s+/g, '');
 
@@ -39,6 +32,7 @@ export default function ClientPage({ onBack }) {
       .eq('is_active', true);
     setOffers(activeProvs || []);
   };
+
   const handleRegister = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -125,7 +119,7 @@ export default function ClientPage({ onBack }) {
       if (data && data.result) {
         setAiOfferReply(data.result);
       }
-    } catch (err) {
+    } catch {
       setAiOfferReply('تصفح العروض المتاحة بالأسفل واختر الأنسب لك.');
     } finally {
       setSearchingOffers(false);
@@ -146,100 +140,126 @@ export default function ClientPage({ onBack }) {
 
   const getMapsLink = (p) => {
     const raw = String(p.google_maps_url || '').trim();
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
     const coords = raw.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
     if (coords) return 'https://google.com' + coords.at(1) + ',' + coords.at(2);
     if (p.latitude && p.longitude) return 'https://google.com' + p.latitude + ',' + p.longitude;
     return null;
   };
-  const pageFont = { fontFamily: "'Cairo', sans-serif", direction: 'rtl' };
 
-  const inputStyle = {
-    width: '100%',
-    padding: '11px 12px',
-    margin: '6px 0 14px',
-    borderRadius: 10,
-    border: '1px solid #cbd5e1',
-    background: '#fff',
-    color: '#0f172a',
-    boxSizing: 'border-box',
-    fontFamily: 'inherit',
-    fontSize: 14
+  const pageFont = {
+    fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
+    direction: 'rtl',
+    color: '#0f172a'
   };
-
   if (client) {
     const confirmedCount = myBookings.filter((b) => b.status === 'confirmed').length;
 
     return (
-      <div style={{ ...pageFont, maxWidth: 460, margin: '12px auto', background: '#fff', borderRadius: 22, overflow: 'hidden', boxShadow: '0 10px 25px rgba(0,0,0,0.06)' }}>
-        <div style={{ background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)', color: '#fff', padding: '22px 20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+        <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '24px 20px 20px' }}>
+          <div style={{ position: 'absolute', top: -35, left: -35, width: 130, height: 130, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 1 }}>
             <div>
-              <span style={{ background: 'rgba(255,255,255,0.18)', padding: '2px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>
-                فضاء الزبائن • عربون
+              <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#e0e7ff', marginBottom: 4 }}>
+                فضاء الزبائن
               </span>
-              <h3 style={{ margin: '6px 0 2px', fontSize: 19, fontWeight: 800 }}>مرحباً، {client.full_name} 👋</h3>
-              <small style={{ color: '#dbeafe', fontSize: 12 }}>رقم الهاتف: {client.phone}</small>
+              <h3 style={{ margin: '0 0 2px', fontSize: 19.5, fontWeight: 900 }}>مرحباً، {client.full_name}</h3>
+              <small style={{ color: '#e0e7ff', fontSize: 12 }}>رقم الهاتف: {client.phone}</small>
             </div>
             <button
+              type="button"
               onClick={() => { setClient(null); setPinCode(''); }}
-              style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: '1px solid rgba(255,255,255,0.35)', padding: '7px 14px', borderRadius: 10, fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
+              className="btn-modern-secondary"
+              style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)', padding: '7px 14px', fontSize: 12 }}
             >
-              خروج
+              تسجيل الخروج
             </button>
           </div>
 
-          <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-            <div style={{ flex: 1, background: 'rgba(255,255,255,0.14)', borderRadius: 12, padding: '8px 10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 16, fontWeight: 800 }}>{myBookings.length}</div>
-              <div style={{ fontSize: 11, color: '#dbeafe' }}>إجمالي الحجوزات</div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 16, position: 'relative', zIndex: 1 }}>
+            <div style={{ flex: 1, background: 'rgba(255,255,255,0.14)', backdropFilter: 'blur(6px)', border: '1px solid rgba(255,255,255,0.22)', borderRadius: 14, padding: '10px', textAlign: 'center' }}>
+              <div style={{ fontSize: 18, fontWeight: 900 }}>{myBookings.length}</div>
+              <div style={{ fontSize: 11, color: '#e0e7ff' }}>إجمالي الحجوزات</div>
             </div>
-            <div style={{ flex: 1, background: 'rgba(255,255,255,0.14)', borderRadius: 12, padding: '8px 10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 16, fontWeight: 800 }}>{confirmedCount}</div>
-              <div style={{ fontSize: 11, color: '#dbeafe' }}>مواعيد مؤكدة ✅</div>
+            <div style={{ flex: 1, background: 'rgba(16,185,129,0.22)', backdropFilter: 'blur(6px)', border: '1px solid rgba(110,231,183,0.35)', borderRadius: 14, padding: '10px', textAlign: 'center' }}>
+              <div style={{ fontSize: 18, fontWeight: 900, color: '#6ee7b7' }}>{confirmedCount}</div>
+              <div style={{ fontSize: 11, color: '#ecfdf5' }}>مواعيد مؤكدة</div>
             </div>
           </div>
         </div>
 
         <div style={{ padding: 20 }}>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14 }}>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
             <button
+              type="button"
               onClick={() => setActiveTab('offers')}
-              style={{ flex: 1, padding: '10px 8px', borderRadius: 10, border: 'none', fontWeight: 800, fontSize: 13, background: activeTab === 'offers' ? '#2563eb' : 'transparent', color: activeTab === 'offers' ? '#fff' : '#475569', cursor: 'pointer', fontFamily: 'inherit' }}
+              style={{
+                flex: 1,
+                padding: '10px 8px',
+                borderRadius: 10,
+                border: 'none',
+                fontWeight: 800,
+                fontSize: 13,
+                background: activeTab === 'offers' ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent',
+                color: activeTab === 'offers' ? '#ffffff' : '#64748b',
+                boxShadow: activeTab === 'offers' ? '0 4px 10px rgba(79,70,229,0.28)' : 'none',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                transition: 'all 0.2s ease'
+              }}
             >
-              🏪 العروض المتاحة ({offers.length})
+              العروض المتاحة ({offers.length})
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('bookings')}
-              style={{ flex: 1, padding: '10px 8px', borderRadius: 10, border: 'none', fontWeight: 800, fontSize: 13, background: activeTab === 'bookings' ? '#2563eb' : 'transparent', color: activeTab === 'bookings' ? '#fff' : '#475569', cursor: 'pointer', fontFamily: 'inherit' }}
+              style={{
+                flex: 1,
+                padding: '10px 8px',
+                borderRadius: 10,
+                border: 'none',
+                fontWeight: 800,
+                fontSize: 13,
+                background: activeTab === 'bookings' ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent',
+                color: activeTab === 'bookings' ? '#ffffff' : '#64748b',
+                boxShadow: activeTab === 'bookings' ? '0 4px 10px rgba(79,70,229,0.28)' : 'none',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                transition: 'all 0.2s ease'
+              }}
             >
-              📅 حجوزاتي ({myBookings.length})
+              حجوزاتي ({myBookings.length})
             </button>
           </div>
           {activeTab === 'offers' ? (
             <div>
               {offers.length > 0 && (
-                <div style={{ background: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: 14, padding: 12, marginBottom: 16 }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#5b21b6', marginBottom: 6 }}>
-                    ✨ مستشار العروض الذكي (اكتب الخدمة التي تبحث عنها):
+                <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 16 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
+                    مستشار العروض الذكي (اكتب الخدمة التي تبحث عنها):
                   </div>
                   <form onSubmit={handleSmartOfferSearch} style={{ display: 'flex', gap: 6 }}>
                     <input
                       type="text"
-                      placeholder="مثال: تنظيف بشرة، تسويق، مكياج..."
+                      placeholder="مثال: تنظيف بشرة، حلاقة، مكياج..."
                       value={offerQuery}
                       onChange={(e) => setOfferQuery(e.target.value)}
-                      style={{ ...inputStyle, margin: 0, flex: 2, padding: '8px 10px', fontSize: 12 }}
+                      className="input-modern"
+                      style={{ flex: 2, padding: '9px 12px', fontSize: 12.5, background: '#ffffff' }}
                     />
                     <button
                       type="submit"
                       disabled={searchingOffers}
-                      style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: 10, padding: '0 12px', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+                      className="btn-modern-primary"
+                      style={{ padding: '0 14px', borderRadius: 11, fontSize: 12.5, whiteSpace: 'nowrap' }}
                     >
-                      {searchingOffers ? 'جاري...' : 'رشّح لي ✨'}
+                      {searchingOffers ? 'جاري...' : 'رشّح لي'}
                     </button>
                   </form>
                   {aiOfferReply && (
-                    <div style={{ marginTop: 8, background: '#fff', border: '1px solid #e9d5ff', borderRadius: 8, padding: 9, fontSize: 12, color: '#1e293b', lineHeight: 1.6 }}>
+                    <div style={{ marginTop: 10, background: '#ffffff', border: '1px solid #c7d2fe', borderRadius: 11, padding: 10, fontSize: 12.5, color: '#1e293b', lineHeight: 1.6 }}>
                       {aiOfferReply}
                     </div>
                   )}
@@ -247,7 +267,7 @@ export default function ClientPage({ onBack }) {
               )}
 
               {offers.length === 0 ? (
-                <div style={{ textAlign: 'center', color: '#64748b', fontSize: 14, padding: 28, background: '#f8fafc', borderRadius: 14 }}>
+                <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13.5, padding: 28, background: '#f8fafc', borderRadius: 14, border: '1px solid #e2e8f0' }}>
                   لا توجد مشاريع أو عروض مفعّلة حالياً.
                 </div>
               ) : (
@@ -256,17 +276,17 @@ export default function ClientPage({ onBack }) {
                   const firstLetter = String(prov.business_name || 'ع').trim().charAt(0);
 
                   return (
-                    <div key={prov.id} style={{ border: '1px solid #e2e8f0', borderRadius: 16, padding: 15, marginBottom: 14, background: '#f8fafc' }}>
+                    <div key={prov.id} className="card-modern card-modern-hover" style={{ padding: 15, marginBottom: 14 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           {prov.logo_url ? (
                             <img
                               src={prov.logo_url}
                               alt={prov.business_name}
-                              style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'cover', border: '2px solid #2563eb', background: '#fff' }}
+                              style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2px solid #e0e7ff', background: '#ffffff' }}
                             />
                           ) : (
-                            <div style={{ width: 46, height: 46, borderRadius: '50%', background: '#2563eb', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 18, flexShrink: 0 }}>
+                            <div style={{ width: 48, height: 48, borderRadius: 15, background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 18, flexShrink: 0 }}>
                               {firstLetter}
                             </div>
                           )}
@@ -277,29 +297,31 @@ export default function ClientPage({ onBack }) {
                                 href={mapsUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                style={{ display: 'inline-block', marginTop: 3, fontSize: 11, fontWeight: 700, color: '#1d4ed8', textDecoration: 'none' }}
+                                style={{ display: 'inline-block', marginTop: 3, fontSize: 11.5, fontWeight: 700, color: '#4f46e5', textDecoration: 'none' }}
                               >
-                                📍 الموقع على الخريطة ↗
+                                الموقع على الخريطة ↗
                               </a>
                             )}
                           </div>
                         </div>
 
                         <button
+                          type="button"
                           onClick={() => { window.location.href = '/?p=' + prov.slug; }}
-                          style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+                          className="btn-modern-accent"
+                          style={{ padding: '8px 14px', fontSize: 12.5, whiteSpace: 'nowrap' }}
                         >
-                          احجز الآن ←
+                          احجز الآن
                         </button>
                       </div>
 
                       {prov.services && prov.services.length > 0 ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: 8 }}>
                           {prov.services.map((srv) => (
-                            <div key={srv.id} style={{ background: '#fff', padding: '10px 12px', borderRadius: 10, border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-                              <span style={{ fontWeight: 700, color: '#1e293b' }}>✨ {srv.title}</span>
-                              <span style={{ color: '#16a34a', fontWeight: 700, fontSize: 12 }}>
-                                {srv.total_price} درهم (عربون: {srv.deposit_amount} درهم)
+                            <div key={srv.id} style={{ background: '#f8faff', padding: '9px 12px', borderRadius: 10, border: '1px solid #eef2ff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
+                              <span style={{ fontWeight: 700, color: '#0f172a' }}>{srv.title}</span>
+                              <span style={{ color: '#059669', fontWeight: 700, fontSize: 12 }}>
+                                {srv.total_price} درهم (عربون: {srv.deposit_amount})
                               </span>
                             </div>
                           ))}
@@ -315,7 +337,7 @@ export default function ClientPage({ onBack }) {
           ) : (
             <div>
               {myBookings.length === 0 ? (
-                <div style={{ textAlign: 'center', color: '#64748b', fontSize: 14, padding: 28, background: '#f8fafc', borderRadius: 14 }}>
+                <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13.5, padding: 28, background: '#f8fafc', borderRadius: 14, border: '1px solid #e2e8f0' }}>
                   لا توجد لديك حجوزات مسجلة بهذا الرقم بعد.
                 </div>
               ) : (
@@ -324,7 +346,7 @@ export default function ClientPage({ onBack }) {
                   const provSlug = b.providers ? b.providers.slug : null;
 
                   return (
-                    <div key={b.id} style={{ border: '1px solid #e2e8f0', borderRadius: 14, padding: 14, marginBottom: 12, background: '#f8fafc' }}>
+                    <div key={b.id} className="card-modern" style={{ padding: 15, marginBottom: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <strong style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>
                           {b.providers ? b.providers.business_name : 'مشروع'}
@@ -332,44 +354,49 @@ export default function ClientPage({ onBack }) {
                         <span style={{
                           padding: '4px 10px',
                           borderRadius: 8,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          background: b.status === 'confirmed' ? '#dcfce7' : b.status === 'rejected' ? '#fee2e2' : '#fef9c3',
-                          color: b.status === 'confirmed' ? '#166534' : b.status === 'rejected' ? '#991b1b' : '#854d0e'
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          background: b.status === 'confirmed' ? '#ecfdf5' : b.status === 'rejected' ? '#fef2f2' : '#fffbeb',
+                          border: b.status === 'confirmed' ? '1px solid #a7f3d0' : b.status === 'rejected' ? '1px solid #fecaca' : '1px solid #fde68a',
+                          color: b.status === 'confirmed' ? '#065f46' : b.status === 'rejected' ? '#991b1b' : '#92400e'
                         }}>
-                          {b.status === 'confirmed' ? 'مؤكد ✅' : b.status === 'rejected' ? 'مرفوض ❌' : 'قيد المراجعة ⏳'}
+                          {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
                         </span>
                       </div>
 
                       <div style={{ fontSize: 13, color: '#475569', marginTop: 8 }}>
-                        <strong>الخدمة:</strong> {b.services ? b.services.title : '-'} | <strong>العربون:</strong> {b.services ? b.services.deposit_amount : '-'} درهم
+                        <strong>الخدمة:</strong> {b.services ? b.services.title : '-'} | <strong>العربون:</strong> <span style={{ color: '#059669', fontWeight: 700 }}>{b.services ? b.services.deposit_amount : '-'} درهم</span>
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, fontSize: 13 }}>
-                        <span style={{ color: '#2563eb', fontWeight: 700 }}>
-                          📅 {b.booking_date} • ⏰ {b.booking_time}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, fontSize: 12.5 }}>
+                        <span style={{ color: '#4f46e5', fontWeight: 700 }}>
+                          {b.booking_date} • {b.booking_time}
                         </span>
-                        <span style={{ fontSize: 11, color: '#64748b', background: '#fff', padding: '2px 8px', borderRadius: 6, border: '1px solid #e2e8f0' }}>
-                          مرجع #{String(b.id).slice(0, 6)}
+                        <span style={{ fontSize: 11, color: '#64748b', background: '#f8fafc', padding: '2px 8px', borderRadius: 6, border: '1px solid #e2e8f0', fontFamily: 'monospace' }}>
+                          #{String(b.id).slice(0, 6).toUpperCase()}
                         </span>
                       </div>
 
-                      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                         {waUrl && (
                           <a
                             href={waUrl}
-                            style={{ flex: 1, textAlign: 'center', textDecoration: 'none', background: '#25D366', color: '#fff', padding: '8px 10px', borderRadius: 8, fontWeight: 700, fontSize: 12 }}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-modern-accent"
+                            style={{ flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 12 }}
                           >
-                            مراسلة المحل 💬
+                            مراسلة المحل
                           </a>
                         )}
                         {provSlug && (
                           <button
                             type="button"
                             onClick={() => { window.location.href = '/?p=' + provSlug; }}
-                            style={{ flex: 1, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '8px 10px', borderRadius: 8, fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
+                            className="btn-modern-secondary"
+                            style={{ flex: 1, color: '#4f46e5', borderColor: '#c7d2fe', background: '#f8faff', padding: '8px 10px', fontSize: 12 }}
                           >
-                            إعادة الحجز 🔄
+                            إعادة الحجز
                           </button>
                         )}
                       </div>
@@ -381,70 +408,132 @@ export default function ClientPage({ onBack }) {
           )}
 
           <button
+            type="button"
             onClick={onBack}
-            style={{ width: '100%', marginTop: 14, background: '#f1f5f9', color: '#334155', border: 'none', padding: 13, borderRadius: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+            className="btn-modern-secondary"
+            style={{ width: '100%', marginTop: 14, padding: 12 }}
           >
-            → العودة للصفحة الرئيسية
+            العودة للصفحة الرئيسية
           </button>
         </div>
       </div>
     );
   }
   return (
-    <div style={{ ...pageFont, maxWidth: 440, margin: '12px auto', background: '#fff', borderRadius: 22, overflow: 'hidden', boxShadow: '0 10px 25px rgba(0,0,0,0.06)' }}>
-      <div style={{ background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)', color: '#fff', padding: '26px 20px', textAlign: 'center' }}>
-        <span style={{ background: 'rgba(255,255,255,0.18)', padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>
-          عربون • 3arboon
+    <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+      <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '26px 20px 22px', textAlign: 'center' }}>
+        <div style={{ position: 'absolute', top: -40, right: -40, width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
+          فضاء الزبائن
         </span>
-        <h2 style={{ margin: '10px 0 4px', fontSize: 22, fontWeight: 800 }}>فضاء الزبائن 👤</h2>
-        <p style={{ margin: 0, color: '#dbeafe', fontSize: 13 }}>سجّل دخولك لتصفح العروض وتتبع حجوزاتك</p>
+        <h2 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 900 }}>تتبع الحجوزات والعروض</h2>
+        <p style={{ margin: 0, color: '#e0e7ff', fontSize: 13 }}>سجّل دخولك لتصفح العروض وتتبع حالة مواعيدك</p>
       </div>
 
       <div style={{ padding: 22 }}>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 20, background: '#f1f5f9', padding: 5, borderRadius: 14 }}>
+        <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
           <button
             type="button"
             onClick={() => setMode('login')}
-            style={{ flex: 1, padding: '10px 8px', borderRadius: 10, border: 'none', fontWeight: 800, fontSize: 14, background: mode === 'login' ? '#2563eb' : 'transparent', color: mode === 'login' ? '#fff' : '#475569', cursor: 'pointer', fontFamily: 'inherit' }}
+            style={{
+              flex: 1,
+              padding: '10px 8px',
+              borderRadius: 10,
+              border: 'none',
+              fontWeight: 800,
+              fontSize: 13.5,
+              background: mode === 'login' ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent',
+              color: mode === 'login' ? '#ffffff' : '#64748b',
+              boxShadow: mode === 'login' ? '0 4px 10px rgba(79,70,229,0.28)' : 'none',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              transition: 'all 0.2s ease'
+            }}
           >
             تسجيل الدخول
           </button>
           <button
             type="button"
             onClick={() => setMode('register')}
-            style={{ flex: 1, padding: '10px 8px', borderRadius: 10, border: 'none', fontWeight: 800, fontSize: 14, background: mode === 'register' ? '#2563eb' : 'transparent', color: mode === 'register' ? '#fff' : '#475569', cursor: 'pointer', fontFamily: 'inherit' }}
+            style={{
+              flex: 1,
+              padding: '10px 8px',
+              borderRadius: 10,
+              border: 'none',
+              fontWeight: 800,
+              fontSize: 13.5,
+              background: mode === 'register' ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent',
+              color: mode === 'register' ? '#ffffff' : '#64748b',
+              boxShadow: mode === 'register' ? '0 4px 10px rgba(79,70,229,0.28)' : 'none',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              transition: 'all 0.2s ease'
+            }}
           >
             حساب جديد
           </button>
         </div>
 
-        <form onSubmit={mode === 'login' ? handleLogin : handleRegister}>
+        <form onSubmit={mode === 'login' ? handleLogin : handleRegister} autoComplete="off">
           {mode === 'register' && (
             <div>
-              <label style={{ fontWeight: 700, fontSize: 13 }}>الاسم الكامل *</label>
-              <input type="text" placeholder="أدخل اسمك الكامل" style={inputStyle} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+              <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>الاسم الكامل *</label>
+              <input
+                type="text"
+                placeholder="أدخل اسمك الكامل"
+                className="input-modern"
+                style={{ background: '#ffffff', marginBottom: 12 }}
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                required
+              />
             </div>
           )}
 
-          <label style={{ fontWeight: 700, fontSize: 13 }}>رقم الهاتف (واتساب) *</label>
-          <input type="tel" placeholder="06XXXXXXXX" style={inputStyle} value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>رقم الهاتف (واتساب) *</label>
+          <input
+            type="tel"
+            name="arboon_client_phone"
+            autoComplete="off"
+            placeholder="06XXXXXXXX"
+            className="input-modern"
+            style={{ background: '#ffffff', marginBottom: 12 }}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            required
+          />
 
-          <label style={{ fontWeight: 700, fontSize: 13 }}>الرمز السري (4 أرقام) *</label>
-          <input type="password" maxLength="6" placeholder="****" style={{ ...inputStyle, textAlign: 'center', letterSpacing: 6, fontSize: 18 }} value={pinCode} onChange={(e) => setPinCode(e.target.value)} required />
+          <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>الرمز السري *</label>
+          <input
+            type="password"
+            name="arboon_client_pin"
+            autoComplete="new-password"
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="••••••"
+            className="input-modern"
+            style={{ background: '#ffffff', textAlign: 'center', letterSpacing: 6, fontSize: 18, fontWeight: 800, marginBottom: 16 }}
+            value={pinCode}
+            onChange={(e) => setPinCode(e.target.value)}
+            required
+          />
+
           <button
             type="submit"
             disabled={loading}
-            style={{ width: '100%', background: '#16a34a', color: '#fff', border: 'none', padding: 14, borderRadius: 12, fontWeight: 800, fontSize: 15, cursor: 'pointer', marginTop: 4, fontFamily: 'inherit', boxShadow: '0 4px 12px rgba(22,163,74,0.25)' }}
+            className="btn-modern-accent"
+            style={{ width: '100%', padding: 14, fontSize: 14.5 }}
           >
-            {loading ? 'جاري التحقق...' : mode === 'login' ? 'دخول لحسابي ✓' : 'إنشاء حساب زبون ✓'}
+            {loading ? 'جاري التحقق...' : mode === 'login' ? 'دخول لحسابي' : 'إنشاء حساب زبون'}
           </button>
 
           <button
             type="button"
             onClick={onBack}
-            style={{ width: '100%', background: '#f1f5f9', border: 'none', color: '#475569', padding: 12, borderRadius: 12, marginTop: 12, cursor: 'pointer', fontSize: 14, fontWeight: 700, fontFamily: 'inherit' }}
+            className="btn-modern-secondary"
+            style={{ width: '100%', padding: 12, marginTop: 10, fontSize: 13.5 }}
           >
-            → العودة للرئيسية
+            العودة للرئيسية
           </button>
         </form>
       </div>
