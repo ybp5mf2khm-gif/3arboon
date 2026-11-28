@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import SubscriptionBanner from './SubscriptionBanner.jsx';
 import HolidaysSection from './HolidaysSection.jsx';
-import LocationPicker from './LocationPicker.jsx';
+import LocationPicker from './LocationPicker.js';
 import StatsTab from './StatsTab.jsx';
 import PremiumTab from './PremiumTab.jsx';
 
