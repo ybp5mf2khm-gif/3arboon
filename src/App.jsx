@@ -229,11 +229,11 @@ export default function App() {
 
   return (
     <div style={appFont}>
-                               {(slug || view !== 'booking') && (
+            {(slug || view !== 'booking') && (
         <div style={{
           maxWidth: 470,
-          margin: '10px auto 0',
-          padding: '10px 18px',
+          margin: '12px auto 0',
+          padding: '10px 16px',
           background: '#ffffff',
           borderTopLeftRadius: 20,
           borderTopRightRadius: 20,
@@ -255,15 +255,42 @@ export default function App() {
               }
             }}
           />
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: '#4f46e5', background: '#f8faff', padding: '5px 12px', borderRadius: 999, border: '1px solid #e0e7ff' }}>
-            <span className="live-dot-wrap">
-              <span className="live-dot-ring" />
-              <span className="live-dot-core" />
-            </span>
-            <span>حجز فوري ومؤكد</span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {view === 'dashboard' && isUnlocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsUnlocked(false);
+                  setLoginIdentifier('');
+                  setPinInput('');
+                }}
+                className="btn-modern-secondary"
+                style={{ padding: '7px 12px', fontSize: 12, borderColor: '#fecaca', background: '#fef2f2', color: '#b91c1c' }}
+              >
+                تسجيل الخروج
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (slug && view === 'booking') {
+                  window.location.href = '/';
+                } else {
+                  setIsUnlocked(false);
+                  setView('booking');
+                }
+              }}
+              className="btn-modern-secondary"
+              style={{ padding: '7px 13px', fontSize: 12, color: '#4f46e5', background: '#f8faff', borderColor: '#e0e7ff' }}
+            >
+              {slug && view === 'dashboard' ? 'صفحة الحجز' : 'الرئيسية'}
+            </button>
           </div>
         </div>
       )}
+
 
 
 
@@ -583,35 +610,64 @@ export default function App() {
                 </button>
               </div>
             </>
-          ) : (
+                   ) : (
             <>
-              <div style={{ maxWidth: 490, margin: '0 auto 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsUnlocked(false);
-                    setView('booking');
-                  }}
-                  className="btn-modern-secondary"
-                  style={{ padding: '8px 14px', fontSize: 12.5 }}
-                >
-                  {slug ? 'العودة لصفحة الحجز' : 'العودة للرئيسية'}
-                </button>
-                {isUnlocked && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsUnlocked(false);
-                      setLoginIdentifier('');
-                      setPinInput('');
-                    }}
-                    className="btn-modern-secondary"
-                    style={{ padding: '8px 14px', fontSize: 12.5, borderColor: '#fecaca', background: '#fef2f2', color: '#b91c1c' }}
-                  >
-                    تسجيل الخروج
-                  </button>
-                )}
-              </div>
+              {!isUnlocked ? (
+                <div className="card-modern" style={{ maxWidth: 470, margin: '0 auto', overflow: 'hidden', textAlign: 'center', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+                  <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '26px 20px 22px' }}>
+                    <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '3px 12px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
+                      بوابة أصحاب المشاريع
+                    </span>
+                    <h3 style={{ margin: '0 0 4px', fontWeight: 800, fontSize: 20 }}>تسجيل الدخول</h3>
+                    <p style={{ fontSize: 12.5, color: '#e0e7ff', margin: 0 }}>أدخل البريد الإلكتروني أو الهاتف والرمز السري</p>
+                  </div>
+                  <form onSubmit={handleProviderLogin} autoComplete="off" style={{ padding: 22 }}>
+                    <input
+                      type="text"
+                      name="arboon_user_id"
+                      autoComplete="off"
+                      placeholder="البريد الإلكتروني أو رقم الهاتف"
+                      value={loginIdentifier}
+                      onChange={(e) => setLoginIdentifier(e.target.value)}
+                      className="input-modern"
+                      style={{ textAlign: 'center', marginBottom: 12 }}
+                      required
+                    />
+                    <input
+                      type="password"
+                      name="arboon_secret_pin"
+                      autoComplete="new-password"
+                      inputMode="numeric"
+                      maxLength={8}
+                      placeholder="••••••"
+                      value={pinInput}
+                      onChange={(e) => setPinInput(e.target.value)}
+                      className="input-modern"
+                      style={{ fontSize: 20, textAlign: 'center', letterSpacing: 8, marginBottom: 16 }}
+                      required
+                    />
+                    <button
+                      type="submit"
+                      disabled={loginLoading}
+                      className="btn-modern-primary"
+                      style={{ width: '100%', padding: 13 }}
+                    >
+                      {loginLoading ? 'جاري التحقق...' : 'دخول إلى لوحة التحكم'}
+                    </button>
+                  </form>
+                </div>
+              ) : (
+                <DashboardPage
+                  provider={provider}
+                  bookings={bookings}
+                  services={services}
+                  onRefresh={() => loadProviderDetails(provider)}
+                />
+              )}
+            </>
+          )}
+
+              
 
               {!isUnlocked ? (
                 <div className="card-modern" style={{ maxWidth: 410, margin: '20px auto', overflow: 'hidden', textAlign: 'center' }}>
