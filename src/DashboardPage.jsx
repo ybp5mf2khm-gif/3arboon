@@ -1,209 +1,387 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
-import SubscriptionBanner from './SubscriptionBanner.jsx';
-import HolidaysSection from './HolidaysSection.jsx';
-import LocationPicker from './LocationPicker.js';
-import StatsTab from './StatsTab.jsx';
-import PremiumTab from './PremiumTab.jsx';
+import StatsTab from './StatsTab';
+import HolidaysSection from './HolidaysSection';
+import jsQR from 'jsqr';
+import PremiumTab from './PremiumTab';
+import SubscriptionBanner from './SubscriptionBanner';
 
-export default function DashboardPage({ provider = {}, bookings = [], services = [], onRefresh }) {
+const ALL_HALF_HOURS = [];
+for (let h = 8; h <= 23; h++) {
+  const hh = String(h).padStart(2, '0');
+  ALL_HALF_HOURS.push(hh + ':00');
+  ALL_HALF_HOURS.push(hh + ':30');
+}
+
+export default function DashboardPage({ provider, bookings, services, onRefresh }) {
   const [tab, setTab] = useState('bookings');
-  const [bookingFilter, setBookingFilter] = useState('all');
+  const [title, setTitle] = useState('');
+  const [price, setPrice] = useState('');
+  const [deposit, setDeposit] = useState('');
+  const [saving, setSaving] = useState(false);
   const [selectedClientPhone, setSelectedClientPhone] = useState(null);
-  const [updatingId, setUpdatingId] = useState('');
-
-  const [srvTitle, setSrvTitle] = useState('');
-  const [srvTotal, setSrvTotal] = useState('');
-  const [srvDeposit, setSrvDeposit] = useState('');
-  const [addingSrv, setAddingSrv] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
+  const [showAdBox, setShowAdBox] = useState(false);
 
   const [bizName, setBizName] = useState(provider.business_name || '');
-  const [bio, setBio] = useState(provider.bio || '');
-  const [mapsUrl, setMapsUrl] = useState(provider.google_maps_url || '');
+  const [ownerName, setOwnerName] = useState(provider.owner_name || '');
+  const [phone, setPhone] = useState(provider.phone || '');
+  const [email, setEmail] = useState(provider.email || '');
+  const [pinCode, setPinCode] = useState(provider.pin_code || '');
+
   const [logoUrl, setLogoUrl] = useState(provider.logo_url || '');
   const [uploadingLogo, setUploadingLogo] = useState(false);
-  const [savingSettings, setSavingSettings] = useState(false);
+  const [googleMapsUrl, setGoogleMapsUrl] = useState(
+    provider.google_maps_url ||
+    (provider.latitude && provider.longitude
+      ? 'https://google.com' + provider.latitude + ',' + provider.longitude
+      : '')
+  );
+  const [locating, setLocating] = useState(false);
+  const [bio, setBio] = useState(provider.bio || '');
+  const [improvingBio, setImprovingBio] = useState(false);
+  const [checkingReceiptId, setCheckingReceiptId] = useState(null);
+  const [receiptReports, setReceiptReports] = useState({});
 
-  const [payments, setPayments] = useState(() => {
-    if (Array.isArray(provider.payment_methods) && provider.payment_methods.length > 0) {
-      return provider.payment_methods;
-    }
-    if (provider.rib) {
-      return [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }];
-    }
-    return [{ bank: 'CIH Bank', account: '' }];
-  });
-
-  const allSlots = [
-    '08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-    '12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
-    '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30',
-    '20:00', '20:30', '21:00', '21:30', '22:00'
-  ];
-
-  const [workingHours, setWorkingHours] = useState(() => {
-    if (Array.isArray(provider.working_hours) && provider.working_hours.length > 0) {
-      return provider.working_hours;
-    }
-    return ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
-  });
-
-  const [weeklyOff, setWeeklyOff] = useState(Array.isArray(provider.weekly_off) ? provider.weekly_off : []);
-  const [closedDates, setClosedDates] = useState(Array.isArray(provider.closed_dates) ? provider.closed_dates : []);
-
-  const [copied, setCopied] = useState(false);
-  const [showAdBox, setShowAdBox] = useState(false);
   const [generatingAd, setGeneratingAd] = useState(false);
   const [generatedAd, setGeneratedAd] = useState('');
   const [copiedAd, setCopiedAd] = useState(false);
 
-  const [aiVerifyingId, setAiVerifyingId] = useState('');
-  const [aiVerifyResults, setAiVerifyResults] = useState({});
+  const [serviceCategory, setServiceCategory] = useState('');
+  const [suggestingServices, setSuggestingServices] = useState(false);
+  const [suggestedServices, setSuggestedServices] = useState([]);
+  const [addingSuggestedIdx, setAddingSuggestedIdx] = useState(null);
+
+  const [analyzingStats, setAnalyzingStats] = useState(false);
+  const [statsAdvice, setStatsAdvice] = useState('');
+  const [generatingRetentionPhone, setGeneratingRetentionPhone] = useState(null);
+
+  const initialPayments = (Array.isArray(provider.payment_methods) && provider.payment_methods.length > 0)
+    ? provider.payment_methods
+    : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
+  const [paymentMethods, setPaymentMethods] = useState(initialPayments);
+  const [newBank, setNewBank] = useState('CIH Bank');
+  const [newAccount, setNewAccount] = useState('');
+
+  const initialHours = (Array.isArray(provider.working_hours) && provider.working_hours.length > 0)
+    ? provider.working_hours
+    : ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
+  const [workingHours, setWorkingHours] = useState(initialHours);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  const [showScanner, setShowScanner] = useState(false);
+  const [ticketQuery, setTicketQuery] = useState('');
+  const [scannedBooking, setScannedBooking] = useState(null);
+  const [scanError, setScanError] = useState('');
+  const [scanningCamera, setScanningCamera] = useState(false);
+  const videoRef = React.useRef(null);
+  const streamRef = React.useRef(null);
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setScanningCamera(false);
+  };
+
+  const findBookingByText = (rawText) => {
+    const clean = String(rawText || '').trim();
+    if (!clean) return;
+    setTicketQuery(clean);
+    setScanError('');
+
+    const upper = clean.toUpperCase();
+    const codeMatch = upper.match(/3RB-([A-Z0-9]+)/);
+    const shortCode = codeMatch ? codeMatch.at(1) : upper.replace(/^3RB-/, '');
+
+    const found = bookings.find((b) => {
+      const idUpper = String(b.id || '').toUpperCase();
+      const clientPhone = String(b.client_phone || '');
+      const clientName = String(b.client_name || '').toLowerCase();
+      return (
+        (shortCode.length >= 4 && idUpper.startsWith(shortCode)) ||
+        (idUpper.length >= 8 && upper.includes(idUpper.slice(0, 8))) ||
+        (clean.length >= 4 && clientPhone.includes(clean)) ||
+        (clean.length >= 2 && clientName.includes(clean.toLowerCase()))
+      );
+    });
+
+    if (found) {
+      setScannedBooking(found);
+      stopCamera();
+    } else {
+      setScannedBooking(null);
+      setScanError('لم يتم العثور على حجز مطابق للبيانات المدخلة.');
+    }
+  };
+
+  const startCameraScan = async () => {
+    setScanError('');
+    setScannedBooking(null);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setScanError('المتصفح لا يدعم الوصول المباشر للكاميرا.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } }
+      });
+      streamRef.current = stream;
+      setScanningCamera(true);
+
+      setTimeout(async () => {
+        if (!videoRef.current) return;
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        const scanLoop = () => {
+          if (!streamRef.current || !videoRef.current) return;
+          const video = videoRef.current;
+          if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+              inversionAttempts: 'dontInvert'
+            });
+            if (code && code.data) {
+              findBookingByText(code.data);
+              return;
+            }
+          }
+          requestAnimationFrame(scanLoop);
+        };
+        requestAnimationFrame(scanLoop);
+      }, 200);
+    } catch {
+      setScanError('تعذر تشغيل الكاميرا. يرجى التحقق من أذونات المتصفح.');
+      stopCamera();
+    }
+  };
+  const handleQrImageUpload = (e) => {
+    const file = e.target.files ? e.target.files.item(0) : null;
+    if (!file) return;
+    setScanError('');
+    setScannedBooking(null);
+
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: 'attemptBoth'
+      });
+      if (code && code.data) {
+        findBookingByText(code.data);
+      } else {
+        setScanError('لم يتم العثور على رمز QR صالح في الصورة.');
+      }
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => {
+      setScanError('تعذر قراءة ملف الصورة.');
+    };
+    img.src = URL.createObjectURL(file);
+    e.target.value = '';
+  };
 
   useEffect(() => {
-    setBizName(provider.business_name || '');
-    setBio(provider.bio || '');
-    setMapsUrl(provider.google_maps_url || '');
-    setLogoUrl(provider.logo_url || '');
-    setWeeklyOff(Array.isArray(provider.weekly_off) ? provider.weekly_off : []);
-    setClosedDates(Array.isArray(provider.closed_dates) ? provider.closed_dates : []);
-  }, [provider]);
+    return () => stopCamera();
+  }, []);
 
-  const bookingLink = window.location.origin + '/?p=' + (provider.slug || '');
+  const bookingLink = window.location.origin + '/?p=' + provider.slug;
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(bookingLink);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+  const formatMoroccanPhone = (rawPhone) => {
+    let ph = String(rawPhone || '').replace(/\D/g, '');
+    if (ph.startsWith('0')) {
+      ph = '212' + ph.slice(1);
+    } else if (ph && !ph.startsWith('212')) {
+      ph = '212' + ph;
+    }
+    return ph;
   };
 
-  const handleShareWhatsApp = () => {
-    const text = 'مرحباً، يمكنكم حجز موعدكم في ' + (provider.business_name || '') + ' مباشرة عبر هذا الرابط:\n' + bookingLink;
-    window.open('https://wa.me' + encodeURIComponent(text), '_blank');
+  const getWhatsAppUrl = (b, customMsg) => {
+    const ph = formatMoroccanPhone(b.client_phone);
+    const defaultMsg = 'مرحبا ' + b.client_name + '، تم تأكيد موعدك في ' + provider.business_name + ' يوم ' + b.booking_date + ' الساعة ' + b.booking_time;
+    return 'https://wa.me' + ph + '?text=' + encodeURIComponent(customMsg || defaultMsg);
   };
+
+  const handleImproveBioAI = async () => {
+    setImprovingBio(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: { action: 'improve_bio', businessName: bizName, bio: bio }
+      });
+      if (error) throw error;
+      if (data && data.error) throw new Error(data.error);
+      if (data && data.result) setBio(data.result);
+    } catch (err) {
+      alert('تعذر تحسين الوصف: ' + err.message);
+    } finally {
+      setImprovingBio(false);
+    }
+  };
+  const handleVerifyReceiptAI = async (b) => {
+    if (!b.receipt_url) return;
+    setCheckingReceiptId(b.id);
+    try {
+      const srv = services.find((s) => String(s.id) === String(b.service_id));
+      const expectedAmount = srv ? srv.deposit_amount : 'غير محدد';
+
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: { action: 'verify_receipt', receiptUrl: b.receipt_url, expectedAmount }
+      });
+      if (error) throw error;
+      if (data && data.error) throw new Error(data.error);
+      if (data && data.result) {
+        setReceiptReports((prev) => ({ ...prev, [b.id]: data.result }));
+        const updates = { ai_note: data.result };
+        if (data.auto_approve === true) updates.status = 'confirmed';
+        await supabase.from('bookings').update(updates).eq('id', b.id);
+        if (onRefresh) onRefresh();
+      }
+    } catch (err) {
+      alert('تعذر فحص الوصل: ' + err.message);
+    } finally {
+      setCheckingReceiptId(null);
+    }
+  };
+
   const handleGenerateAdAI = async () => {
     setGeneratingAd(true);
     try {
-      const srvSummary = services.length > 0
+      const servicesText = services.length > 0
         ? services.map((s) => s.title + ' (' + s.total_price + ' درهم)').join('، ')
-        : 'خدمات متنوعة';
+        : 'خدمات متنوعة واحترافية';
 
       const { data, error } = await supabase.functions.invoke('ai-assistant', {
         body: {
           action: 'generate_ad',
           businessName: provider.business_name,
-          bio: provider.bio,
-          servicesList: srvSummary,
-          bookingLink
+          bio: provider.bio || '',
+          servicesList: servicesText,
+          bookingLink: bookingLink
         }
       });
-
       if (error) throw error;
       if (data && data.error) throw new Error(data.error);
-      if (data && data.result) {
-        setGeneratedAd(data.result);
-      }
+      if (data && data.result) setGeneratedAd(data.result);
     } catch (err) {
-      alert('تعذر توليد الإعلان حالياً: ' + err.message);
+      alert('تعذر توليد الإعلان: ' + err.message);
     } finally {
       setGeneratingAd(false);
     }
   };
 
   const handleCopyAd = () => {
+    if (!generatedAd) return;
     navigator.clipboard.writeText(generatedAd);
     setCopiedAd(true);
     setTimeout(() => setCopiedAd(false), 2500);
   };
 
-  const handleVerifyReceiptAI = async (booking) => {
-    if (!booking.receipt_url) return alert('لا توجد صورة وصل لهذا الحجز.');
-    const srv = services.find((s) => String(s.id) === String(booking.service_id));
-    const expectedDeposit = srv ? srv.deposit_amount : 0;
-
-    setAiVerifyingId(booking.id);
+  const handleSuggestServicesAI = async () => {
+    if (!serviceCategory.trim()) return alert('يرجى إدخال نوع النشاط أولاً.');
+    setSuggestingServices(true);
+    setSuggestedServices([]);
     try {
       const { data, error } = await supabase.functions.invoke('ai-assistant', {
-        body: {
-          action: 'verify_receipt',
-          receiptUrl: booking.receipt_url,
-          expectedAmount: expectedDeposit
-        }
+        body: { action: 'suggest_services', businessCategory: serviceCategory.trim() }
       });
-
       if (error) throw error;
       if (data && data.error) throw new Error(data.error);
       if (data && data.result) {
-        setAiVerifyResults((prev) => ({ ...prev, [booking.id]: data.result }));
+        const cleanJson = data.result.replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(cleanJson);
+        if (Array.isArray(parsed)) setSuggestedServices(parsed);
       }
     } catch (err) {
-      alert('تعذر فحص الوصل: ' + err.message);
+      alert('تعذر اقتراح الخدمات: ' + err.message);
     } finally {
-      setAiVerifyingId('');
+      setSuggestingServices(false);
+    }
+  };
+  const handleAddSuggestedService = async (srv, idx) => {
+    setAddingSuggestedIdx(idx);
+    const { error } = await supabase.from('services').insert([{
+      provider_id: provider.id,
+      title: srv.title,
+      total_price: Number(srv.total_price) || 100,
+      deposit_amount: Number(srv.deposit_amount) || 30
+    }]);
+    setAddingSuggestedIdx(null);
+    if (error) return alert('خطأ في الإضافة: ' + error.message);
+    setSuggestedServices((prev) => prev.filter((_, i) => i !== idx));
+    onRefresh();
+  };
+
+  const handleAnalyzeStatsAI = async () => {
+    setAnalyzingStats(true);
+    try {
+      const confirmedBookings = bookings.filter((b) => b.status === 'confirmed');
+      const rejectedBookings = bookings.filter((b) => b.status === 'rejected');
+      const pendingBookings = bookings.filter((b) => b.status === 'pending');
+
+      const totalRevenue = confirmedBookings.reduce((sum, b) => {
+        const srv = services.find((s) => String(s.id) === String(b.service_id));
+        return sum + (srv ? Number(srv.total_price || 0) : 0);
+      }, 0);
+
+      const summary =
+        'إجمالي الحجوزات: ' + bookings.length +
+        ' | المؤكدة: ' + confirmedBookings.length +
+        ' | المعلقة: ' + pendingBookings.length +
+        ' | المرفوضة: ' + rejectedBookings.length +
+        ' | الأرباح المؤكدة: ' + totalRevenue + ' درهم' +
+        ' | عدد الخدمات: ' + services.length;
+
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: { action: 'analyze_stats', businessName: provider.business_name, statsSummary: summary }
+      });
+      if (error) throw error;
+      if (data && data.error) throw new Error(data.error);
+      if (data && data.result) setStatsAdvice(data.result);
+    } catch (err) {
+      alert('تعذر تحليل الإحصائيات: ' + err.message);
+    } finally {
+      setAnalyzingStats(false);
     }
   };
 
-  const buildClientWaLink = (clientPhone, messageText) => {
-    let raw = String(clientPhone || '').replace(/\D/g, '');
-    if (raw.startsWith('0')) raw = '212' + raw.slice(1);
-    else if (raw && !raw.startsWith('212')) raw = '212' + raw;
-    return 'https://wa.me' + raw + '?text=' + encodeURIComponent(messageText);
-  };
+  const handleSendRetentionAI = async (client) => {
+    setGeneratingRetentionPhone(client.phone);
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: {
+          action: 'retention_message',
+          businessName: provider.business_name,
+          clientName: client.name,
+          lastVisitDate: client.lastDate,
+          bookingLink: bookingLink
+        }
+      });
+      if (error) throw error;
+      const finalMsg = (data && data.result)
+        ? data.result
+        : ('مرحبا ' + client.name + '، يسعدنا استقبالك مجدداً في ' + provider.business_name + '. احجز موعدك عبر: ' + bookingLink);
 
-  const getServiceTitle = (srvId) => {
-    const found = services.find((s) => String(s.id) === String(srvId));
-    return found ? found.title : 'خدمة محجوزة';
-  };
-
-  const handleStatusChange = async (booking, newStatus) => {
-    setUpdatingId(booking.id);
-    const { error } = await supabase.from('bookings').update({ status: newStatus }).eq('id', booking.id);
-    setUpdatingId('');
-    if (error) return alert('خطأ: ' + error.message);
-
-    if (onRefresh) onRefresh();
-
-    const srvName = getServiceTitle(booking.service_id);
-    const msg = newStatus === 'confirmed'
-      ? 'مرحباً ' + booking.client_name + '، تم تأكيد حجزك في ' + provider.business_name + ' (' + srvName + ') ليوم ' + booking.booking_date + ' الساعة ' + booking.booking_time + '. ننتظرك بكل سرور.'
-      : 'مرحباً ' + booking.client_name + '، نعتذر منك، لم نتمكن من تأكيد طلب حجزك في ' + provider.business_name + ' ليوم ' + booking.booking_date + ' الساعة ' + booking.booking_time + ' لعدم وضوح وصل التحويل. يرجى التواصل معنا.';
-
-    window.open(buildClientWaLink(booking.client_phone, msg), '_blank');
-  };
-
-  const handleSendReminder = async (booking) => {
-    setUpdatingId(booking.id);
-    await supabase.from('bookings').update({ reminder_sent: true }).eq('id', booking.id);
-    setUpdatingId('');
-    if (onRefresh) onRefresh();
-
-    const srvName = getServiceTitle(booking.service_id);
-    const msg = 'تذكير بموعدك اليوم في ' + provider.business_name + ':\nالخدمة: ' + srvName + '\nالساعة: ' + booking.booking_time + '\nنرحب بك في الموعد المحدد.';
-    window.open(buildClientWaLink(booking.client_phone, msg), '_blank');
-  };
-
-  const handleAddService = async (e) => {
-    e.preventDefault();
-    setAddingSrv(true);
-    const { error } = await supabase.from('services').insert([{
-      provider_id: provider.id,
-      title: srvTitle.trim(),
-      total_price: Number(srvTotal),
-      deposit_amount: Number(srvDeposit)
-    }]);
-    setAddingSrv(false);
-    if (error) return alert('خطأ: ' + error.message);
-
-    setSrvTitle('');
-    setSrvTotal('');
-    setSrvDeposit('');
-    if (onRefresh) onRefresh();
-  };
-
-  const handleDeleteService = async (id) => {
-    if (!window.confirm('هل أنت متأكد من حذف هذه الخدمة؟')) return;
-    await supabase.from('services').delete().eq('id', id);
-    if (onRefresh) onRefresh();
+      const ph = formatMoroccanPhone(client.phone);
+      window.open('https://wa.me' + ph + '?text=' + encodeURIComponent(finalMsg), '_blank');
+    } catch (err) {
+      alert('تعذر توليد الرسالة: ' + err.message);
+    } finally {
+      setGeneratingRetentionPhone(null);
+    }
   };
   const handleLogoUpload = async (e) => {
     const file = e.target.files ? e.target.files.item(0) : null;
@@ -214,76 +392,233 @@ export default function DashboardPage({ provider = {}, bookings = [], services =
       const fileName = 'logos/' + provider.id + '_' + Date.now() + '.' + ext;
       const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, file);
       if (upErr) throw upErr;
-
       const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
       setLogoUrl(urlData.publicUrl);
+      alert('تم رفع الشعار بنجاح. يرجى الضغط على "حفظ الإعدادات" بالأسفل لتأكيده.');
     } catch (err) {
-      alert('تعذر رفع الصورة: ' + err.message);
+      alert('خطأ أثناء رفع الشعار: ' + err.message);
     } finally {
       setUploadingLogo(false);
     }
   };
 
-  const addPaymentMethod = () => setPayments([...payments, { bank: 'Attijariwafa Bank', account: '' }]);
-  const removePaymentMethod = (index) => setPayments(payments.filter((_, idx) => idx !== index));
-  const updatePaymentMethod = (index, field, val) => {
-    setPayments(payments.map((item, idx) => (idx === index ? { ...item, [field]: val } : item)));
+  const handleGenerateGpsLink = () => {
+    if (!navigator.geolocation) {
+      return alert('المتصفح لا يدعم تحديد الموقع التلقائي.');
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false);
+        const lat = Number(position.coords.latitude).toFixed(6);
+        const lng = Number(position.coords.longitude).toFixed(6);
+        const link = 'https://google.com' + lat + ',' + lng;
+        setGoogleMapsUrl(link);
+        alert('تم إنشاء رابط خرائط جوجل لموقعك الحالي بنجاح.');
+      },
+      () => {
+        setLocating(false);
+        alert('يرجى تفعيل خدمة الموقع (GPS) والسماح للمتصفح بالوصول.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
-  const toggleHour = (hr) => {
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(bookingLink);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  const handleShareWhatsApp = async () => {
+    const textMsg = 'يمكنك حجز موعدك في ' + provider.business_name + ' مباشرة عبر الرابط التالي:\n' + bookingLink;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: provider.business_name, text: textMsg, url: bookingLink });
+        return;
+      } catch {}
+    }
+    window.open('https://wa.me' + encodeURIComponent(textMsg), '_blank');
+  };
+
+  const upcomingReminders = bookings.filter((b) => {
+    if (b.status !== 'confirmed' || b.reminder_sent) return false;
+    if (!b.booking_date || !b.booking_time) return false;
+    const apptTime = new Date(b.booking_date + 'T' + b.booking_time + ':00');
+    if (isNaN(apptTime.getTime())) return false;
+    const now = new Date();
+    const diffHours = (apptTime.getTime() - now.getTime()) / (1000 * 60 * 60);
+    return diffHours <= 2 && diffHours >= -1;
+  });
+
+  const inactiveClients = (() => {
+    const map = {};
+    const now = new Date();
+    bookings.forEach((b) => {
+      if (b.status !== 'confirmed' || !b.client_phone || !b.booking_date) return;
+      const ph = formatMoroccanPhone(b.client_phone);
+      if (!ph) return;
+      if (!map[ph] || b.booking_date > map[ph].lastDate) {
+        map[ph] = {
+          name: b.client_name || 'زبوننا الكريم',
+          phone: b.client_phone,
+          lastDate: b.booking_date
+        };
+      }
+    });
+    return Object.values(map).filter((c) => {
+      const last = new Date(c.lastDate + 'T00:00:00');
+      if (isNaN(last.getTime())) return false;
+      const daysDiff = (now.getTime() - last.getTime()) / (1000 * 60 * 60 * 24);
+      return daysDiff >= 30;
+    });
+  })();
+  const handleSendReminder = async (b) => {
+    setUpdatingId(b.id);
+    const { data, error } = await supabase
+      .from('bookings')
+      .update({ reminder_sent: true })
+      .eq('id', b.id)
+      .select();
+
+    setUpdatingId(null);
+
+    if (error) return alert('خطأ في قاعدة البيانات: ' + error.message);
+    if (!data || data.length === 0) {
+      return alert('تعذر التحديث: تأكد من تفعيل صلاحية UPDATE في إعدادات Supabase.');
+    }
+
+    if (onRefresh) await onRefresh();
+
+    const msg = 'مرحبا ' + b.client_name + '، نذكرك بموعدك اليوم في ' + provider.business_name + ' على الساعة ' + b.booking_time + '.';
+    window.open(getWhatsAppUrl(b, msg), '_blank');
+  };
+
+  const updateStatus = async (b, newStatus) => {
+    setUpdatingId(b.id);
+    const { data, error } = await supabase
+      .from('bookings')
+      .update({ status: newStatus })
+      .eq('id', b.id)
+      .select();
+
+    setUpdatingId(null);
+
+    if (error) return alert('خطأ: ' + error.message);
+    if (!data || data.length === 0) {
+      return alert('لم يتم حفظ التغيير. تأكد من صلاحيات التحديث.');
+    }
+
+    if (onRefresh) await onRefresh();
+
+    if (newStatus === 'confirmed') {
+      window.open(getWhatsAppUrl(b), '_blank');
+    } else {
+      alert('تم رفض الحجز.');
+    }
+  };
+
+  const handleAddService = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    const { error } = await supabase.from('services').insert([{
+      provider_id: provider.id,
+      title: title,
+      total_price: Number(price),
+      deposit_amount: Number(deposit)
+    }]);
+    setSaving(false);
+
+    if (error) return alert('خطأ في الإضافة: ' + error.message);
+    setTitle('');
+    setPrice('');
+    setDeposit('');
+    onRefresh();
+  };
+
+  const handleDeleteService = async (serviceId) => {
+    if (!window.confirm('هل أنت متأكد من حذف هذه الخدمة؟')) return;
+    const { error } = await supabase.from('services').delete().eq('id', serviceId);
+    if (error) return alert('خطأ في الحذف: ' + error.message);
+    onRefresh();
+  };
+
+  const addPaymentMethod = () => {
+    if (!newAccount.trim()) return alert('أدخل رقم الحساب البنكي (RIB) أو رقم الهاتف.');
+    setPaymentMethods([...paymentMethods, { bank: newBank, account: newAccount.trim() }]);
+    setNewAccount('');
+  };
+
+  const removePaymentMethod = (idx) => {
+    setPaymentMethods(paymentMethods.filter((_, i) => i !== idx));
+  };
+
+  const toggleWorkingHour = (hr) => {
     if (workingHours.includes(hr)) {
+      if (workingHours.length <= 1) return alert('يجب ترك وقت عمل واحد على الأقل.');
       setWorkingHours(workingHours.filter((h) => h !== hr));
     } else {
       setWorkingHours([...workingHours, hr].sort());
     }
   };
 
+  const selectPresetHours = (preset) => {
+    if (preset === 'day') {
+      setWorkingHours(ALL_HALF_HOURS.filter((h) => h >= '09:00' && h <= '19:30'));
+    } else if (preset === 'evening') {
+      setWorkingHours(ALL_HALF_HOURS.filter((h) => h >= '14:00' && h <= '23:00'));
+    } else if (preset === 'all') {
+      setWorkingHours([...ALL_HALF_HOURS]);
+    }
+  };
+
   const handleSaveSettings = async (e) => {
     e.preventDefault();
+    if (paymentMethods.length === 0) return alert('يجب إضافة طريقة دفع واحدة على الأقل.');
+    if (workingHours.length === 0) return alert('يجب اختيار وقت عمل واحد على الأقل.');
     setSavingSettings(true);
-    const validPayments = payments.filter((p) => String(p.account || '').trim() !== '');
-    const firstPay = validPayments.length > 0 ? validPayments.at(0) : { bank: '', account: '' };
 
+    const firstPay = paymentMethods.at(0);
     const { error } = await supabase
       .from('providers')
       .update({
         business_name: bizName.trim(),
-        bio: bio.trim(),
-        google_maps_url: mapsUrl.trim(),
-        logo_url: logoUrl,
-        payment_methods: validPayments,
+        owner_name: ownerName.trim(),
+        phone: phone.trim(),
+        email: email.trim().toLowerCase(),
+        pin_code: pinCode.trim(),
         bank_name: firstPay.bank,
         rib: firstPay.account,
+        payment_methods: paymentMethods,
         working_hours: workingHours,
-        weekly_off: weeklyOff,
-        closed_dates: closedDates
+        logo_url: logoUrl.trim() || null,
+        google_maps_url: googleMapsUrl.trim() || null,
+        bio: bio.trim() || null
       })
       .eq('id', provider.id);
 
     setSavingSettings(false);
     if (error) return alert('خطأ أثناء الحفظ: ' + error.message);
-
-    alert('تم حفظ إعدادات المشروع بنجاح.');
-    if (onRefresh) onRefresh();
+    alert('تم حفظ الإعدادات بنجاح.');
+    onRefresh();
   };
-
-  const upcomingReminders = bookings.filter((b) => {
-    if (b.status !== 'confirmed' || b.reminder_sent) return false;
-    const target = new Date(b.booking_date + 'T' + b.booking_time + ':00');
-    if (isNaN(target.getTime())) return false;
-    const diffMins = (target.getTime() - Date.now()) / 60000;
-    return diffMins > 0 && diffMins <= 120;
-  });
-
-  const filteredBookings = bookings.filter((b) => {
-    if (bookingFilter === 'all') return true;
-    return b.status === bookingFilter;
-  });
-
   const pageFont = {
     fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
     direction: 'rtl',
     color: '#0f172a'
+  };
+
+  const inputStyle = {
+    width: '100%',
+    padding: '10px 12px',
+    margin: '6px 0 12px',
+    borderRadius: 12,
+    border: '1.5px solid #e2e8f0',
+    background: '#f8fafc',
+    color: '#0f172a',
+    boxSizing: 'border-box',
+    fontFamily: 'inherit',
+    fontSize: 13
   };
 
   const sectionCard = {
@@ -294,60 +629,189 @@ export default function DashboardPage({ provider = {}, bookings = [], services =
     marginBottom: 14
   };
 
+  const primaryBtn = {
+    background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: 12,
+    padding: '10px 14px',
+    fontWeight: 800,
+    fontSize: 13,
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    boxShadow: '0 4px 12px rgba(79, 70, 229, 0.28)',
+    transition: 'transform 0.16s ease, box-shadow 0.16s ease'
+  };
+
+  const secondaryBtn = {
+    background: '#ffffff',
+    color: '#1e293b',
+    border: '1.5px solid #e2e8f0',
+    borderRadius: 12,
+    padding: '8px 12px',
+    fontWeight: 700,
+    fontSize: 12,
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    transition: 'transform 0.16s ease, border-color 0.16s ease'
+  };
+
   if (selectedClientPhone) {
-    const clientHistory = bookings.filter((b) => b.client_phone === selectedClientPhone);
-    const clientName = clientHistory.length > 0 ? clientHistory.at(0).client_name : 'زبون';
-    const confirmedVisits = clientHistory.filter((b) => b.status === 'confirmed').length;
+    const targetNorm = formatMoroccanPhone(selectedClientPhone);
+    const clientBookings = bookings
+      .filter((b) => formatMoroccanPhone(b.client_phone) === targetNorm || String(b.client_phone) === String(selectedClientPhone))
+      .sort((a, b) => String(b.booking_date + b.booking_time).localeCompare(String(a.booking_date + a.booking_time)));
+
+    const latestRecord = clientBookings.at(0) || {};
+    const displayName = latestRecord.client_name || 'زبون';
+    const displayPhone = latestRecord.client_phone || selectedClientPhone;
+
+    const confirmedList = clientBookings.filter((b) => b.status === 'confirmed');
+    const totalSpent = confirmedList.reduce((sum, b) => {
+      const srv = services.find((s) => String(s.id) === String(b.service_id));
+      return sum + (srv ? Number(srv.total_price || 0) : 0);
+    }, 0);
+
+    const commitmentRate = clientBookings.length > 0
+      ? Math.round((confirmedList.length / clientBookings.length) * 100)
+      : 0;
+
+    const serviceCounts = {};
+    clientBookings.forEach((b) => {
+      const srv = services.find((s) => String(s.id) === String(b.service_id));
+      const srvName = srv ? srv.title : 'خدمة عامة';
+      serviceCounts[srvName] = (serviceCounts[srvName] || 0) + 1;
+    });
+    const favoriteService = Object.entries(serviceCounts).sort((a, b) => b.at(1) - a.at(1)).at(0)?.at(0) || '—';
+
+    const timeCounts = {};
+    clientBookings.forEach((b) => {
+      if (b.booking_time) timeCounts[b.booking_time] = (timeCounts[b.booking_time] || 0) + 1;
+    });
+    const favoriteTime = Object.entries(timeCounts).sort((a, b) => b.at(1) - a.at(1)).at(0)?.at(0) || '—';
+
+    const tier = confirmedList.length >= 5
+      ? { label: 'فئة بلاتينية', badgeBg: '#e0e7ff', badgeColor: '#312e81' }
+      : confirmedList.length >= 3
+      ? { label: 'فئة ذهبية', badgeBg: '#fef3c7', badgeColor: '#92400e' }
+      : confirmedList.length >= 1
+      ? { label: 'زبون منتظم', badgeBg: '#ecfdf5', badgeColor: '#065f46' }
+      : { label: 'زبون جديد', badgeBg: '#f1f5f9', badgeColor: '#475569' };
 
     return (
       <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
-        <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '18px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>سجل الزبون: {clientName}</h3>
-            <small style={{ color: '#e0e7ff', fontSize: 12 }}>{selectedClientPhone}</small>
-          </div>
+        <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '18px 20px 22px' }}>
           <button
             type="button"
             onClick={() => setSelectedClientPhone(null)}
             className="btn-modern-secondary"
-            style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)', padding: '7px 13px', fontSize: 12 }}
+            style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.28)', borderRadius: 10, padding: '6px 12px', fontSize: 12, marginBottom: 16 }}
           >
-            عودة
+            العودة إلى لوحة التحكم
           </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 900, border: '2px solid rgba(255,255,255,0.4)' }}>
+              {String(displayName).charAt(0)}
+            </div>
+            <div>
+              <span style={{ background: tier.badgeBg, color: tier.badgeColor, padding: '3px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800 }}>
+                {tier.label}
+              </span>
+              <h3 style={{ margin: '6px 0 2px', fontSize: 19, fontWeight: 800 }}>{displayName}</h3>
+              <div style={{ fontSize: 13, color: '#e0e7ff', direction: 'ltr', textAlign: 'right', fontFamily: 'monospace' }}>
+                {displayPhone}
+              </div>
+            </div>
+          </div>
         </div>
 
         <div style={{ padding: 18 }}>
-          <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
-            <div style={{ flex: 1, background: '#eef2ff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 12, textAlign: 'center' }}>
-              <div style={{ fontSize: 18, fontWeight: 900, color: '#4f46e5' }}>{clientHistory.length}</div>
-              <div style={{ fontSize: 11.5, color: '#312e81', fontWeight: 700 }}>إجمالي الحجوزات</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 18 }}>
+            <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
+              <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>الحجوزات المؤكدة</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: '#4f46e5', marginTop: 4 }}>
+                {confirmedList.length} <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>من {clientBookings.length}</span>
+              </div>
             </div>
-            <div style={{ flex: 1, background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 14, padding: 12, textAlign: 'center' }}>
-              <div style={{ fontSize: 18, fontWeight: 900, color: '#059669' }}>{confirmedVisits}</div>
-              <div style={{ fontSize: 11.5, color: '#065f46', fontWeight: 700 }}>زيارات مؤكدة</div>
+
+            <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 14, padding: 12 }}>
+              <div style={{ fontSize: 11, color: '#065f46', fontWeight: 700 }}>إجمالي التعاملات</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: '#059669', marginTop: 4 }}>
+                {totalSpent} <span style={{ fontSize: 12, fontWeight: 700 }}>درهم</span>
+              </div>
+            </div>
+
+            <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
+              <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>الخدمة الأكثر طلباً</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{favoriteService}</div>
+            </div>
+
+            <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
+              <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>نسبة الالتزام والتوقيت</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
+                {commitmentRate}% — {favoriteTime}
+              </div>
             </div>
           </div>
 
-          {clientHistory.map((h) => (
-            <div key={h.id} className="card-modern" style={{ padding: 13, marginBottom: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: 13.5, color: '#0f172a' }}>{getServiceTitle(h.service_id)}</strong>
-                <span style={{
-                  fontSize: 11,
-                  fontWeight: 800,
-                  padding: '3px 9px',
-                  borderRadius: 7,
-                  background: h.status === 'confirmed' ? '#ecfdf5' : h.status === 'rejected' ? '#fef2f2' : '#fffbeb',
-                  color: h.status === 'confirmed' ? '#065f46' : h.status === 'rejected' ? '#991b1b' : '#92400e'
-                }}>
-                  {h.status === 'confirmed' ? 'مؤكد' : h.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
-                </span>
+          <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', marginBottom: 10, borderBottom: '1px solid #e2e8f0', paddingBottom: 8 }}>
+            سجل المواعيد ({clientBookings.length})
+          </div>
+
+          {clientBookings.map((item) => {
+            const srv = services.find((s) => String(s.id) === String(item.service_id));
+            const ticketCode = '3RB-' + String(item.id || '').slice(0, 8).toUpperCase();
+            return (
+              <div key={item.id} className="card-modern" style={{ borderRight: '3px solid ' + (item.status === 'confirmed' ? '#10b981' : item.status === 'rejected' ? '#dc2626' : '#f59e0b'), padding: 12, marginBottom: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontFamily: 'monospace', fontSize: 12, fontWeight: 700, color: '#4f46e5', background: '#eef2ff', padding: '2px 8px', borderRadius: 6, border: '1px solid #c7d2fe' }}>
+                    {ticketCode}
+                  </span>
+                  <span style={{
+                    padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700,
+                    background: item.status === 'confirmed' ? '#ecfdf5' : item.status === 'rejected' ? '#fef2f2' : '#fffbeb',
+                    color: item.status === 'confirmed' ? '#065f46' : item.status === 'rejected' ? '#991b1b' : '#92400e'
+                  }}>
+                    {item.status === 'confirmed' ? 'مؤكد' : item.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                  </span>
+                </div>
+
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a' }}>
+                  {srv ? srv.title : 'خدمة محجوزة'}
+                </div>
+                <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
+                  التاريخ: {item.booking_date} | الساعة: {item.booking_time}
+                  {srv ? ` | القيمة: ${srv.total_price} درهم` : ''}
+                </div>
+
+                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  {item.receipt_url && (
+                    <a
+                      href={item.receipt_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-modern-secondary"
+                      style={{ textDecoration: 'none', padding: '5px 10px', fontSize: 11 }}
+                    >
+                      عرض الوصل
+                    </a>
+                  )}
+                  {item.status !== 'confirmed' && (
+                    <button
+                      type="button"
+                      disabled={updatingId === item.id}
+                      onClick={() => updateStatus(item, 'confirmed')}
+                      className="btn-modern-accent"
+                      style={{ padding: '5px 12px', fontSize: 11 }}
+                    >
+                      تأكيد الموعد
+                    </button>
+                  )}
+                </div>
               </div>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>
-                التاريخ: {h.booking_date} | الساعة: {h.booking_time}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -393,8 +857,7 @@ export default function DashboardPage({ provider = {}, bookings = [], services =
                   type="button"
                   disabled={updatingId === rem.id}
                   onClick={() => handleSendReminder(rem)}
-                  className="btn-modern-primary"
-                  style={{ padding: '7px 12px', fontSize: 12 }}
+                  style={{ ...primaryBtn, padding: '7px 12px', fontSize: 12 }}
                 >
                   {updatingId === rem.id ? 'جاري الإرسال...' : 'إرسال تذكير'}
                 </button>
@@ -480,7 +943,6 @@ export default function DashboardPage({ provider = {}, bookings = [], services =
             </div>
           )}
         </div>
-
         {/* شريط التبويبات الموحد */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
           {[
@@ -516,122 +978,295 @@ export default function DashboardPage({ provider = {}, bookings = [], services =
             );
           })}
         </div>
-        {tab === 'premium' && <PremiumTab provider={provider} bookings={bookings} services={services} />}
-        {tab === 'stats' && <StatsTab bookings={bookings} services={services} />}
 
-        {tab === 'bookings' && (
+        {tab === 'premium' && <PremiumTab provider={provider} bookings={bookings} services={services} />}
+
+        {tab === 'stats' && (
           <div>
-            <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-              {[
-                { id: 'all', label: 'الكل' },
-                { id: 'pending', label: 'قيد المراجعة' },
-                { id: 'confirmed', label: 'مؤكدة' },
-                { id: 'rejected', label: 'مرفوضة' }
-              ].map((f) => {
-                const isSelected = bookingFilter === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setBookingFilter(f.id)}
-                    className={isSelected ? 'btn-modern-primary' : 'btn-modern-secondary'}
-                    style={{
-                      padding: '6px 13px',
-                      borderRadius: 999,
-                      fontSize: 12,
-                      color: isSelected ? '#ffffff' : '#475569'
-                    }}
-                  >
-                    {f.label}
-                  </button>
-                );
-              })}
+            <StatsTab bookings={bookings} services={services} />
+
+            <div style={{ ...sectionCard, marginTop: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <strong style={{ fontSize: 13, color: '#312e81' }}>تحليل الأداء والتوصيات</strong>
+                <button
+                  type="button"
+                  disabled={analyzingStats}
+                  onClick={handleAnalyzeStatsAI}
+                  style={{ ...primaryBtn, padding: '6px 12px', fontSize: 11 }}
+                >
+                  {analyzingStats ? 'جاري التحليل...' : 'توليد تقرير ذكي'}
+                </button>
+              </div>
+              {statsAdvice ? (
+                <div style={{ background: '#ffffff', padding: 12, borderRadius: 10, fontSize: 13, color: '#1e293b', lineHeight: 1.7, whiteSpace: 'pre-line', border: '1px solid #c7d2fe' }}>
+                  {statsAdvice}
+                </div>
+              ) : (
+                <p style={{ margin: 0, fontSize: 12, color: '#64748b' }}>
+                  اضغط للحصول على توصيات عملية لتحسين الإيرادات وتنظيم المواعيد بناءً على بياناتك.
+                </p>
+              )}
             </div>
 
-            {filteredBookings.length === 0 ? (
-              <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13.5, padding: 28, background: '#f8fafc', borderRadius: 14, border: '1px solid #e2e8f0' }}>
-                لا توجد حجوزات في هذا القسم حالياً.
-              </div>
-            ) : (
-              filteredBookings.map((b) => (
-                <div key={b.id} className="card-modern" style={{ padding: 15, marginBottom: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            {inactiveClients.length > 0 && (
+              <div style={sectionCard}>
+                <strong style={{ display: 'block', fontSize: 13, color: '#312e81', marginBottom: 4 }}>
+                  الزبائن الغائبون (أكثر من 30 يوماً)
+                </strong>
+                <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 10px' }}>
+                  إرسال دعوة متابعة مخصصة عبر واتساب لتشجيعهم على الحجز مجدداً:
+                </p>
+                {inactiveClients.map((cl, idx) => (
+                  <div key={idx} style={{ background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 10, padding: 10, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <div style={{ fontSize: 12 }}>
+                      <strong style={{ color: '#0f172a', fontSize: 13 }}>{cl.name}</strong>
+                      <div style={{ color: '#64748b' }}>آخر زيارة: {cl.lastDate}</div>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => setSelectedClientPhone(b.client_phone)}
-                      style={{ background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 800, color: '#4f46e5', cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}
+                      disabled={generatingRetentionPhone === cl.phone}
+                      onClick={() => handleSendRetentionAI(cl)}
+                      style={{ ...secondaryBtn, padding: '6px 10px', fontSize: 11, whiteSpace: 'nowrap' }}
                     >
-                      {b.client_name}
+                      {generatingRetentionPhone === cl.phone ? 'جاري الصياغة...' : 'إرسال دعوة'}
                     </button>
-                    <span style={{
-                      padding: '4px 10px',
-                      borderRadius: 8,
-                      fontSize: 11.5,
-                      fontWeight: 800,
-                      background: b.status === 'confirmed' ? '#ecfdf5' : b.status === 'rejected' ? '#fef2f2' : '#fffbeb',
-                      border: b.status === 'confirmed' ? '1px solid #a7f3d0' : b.status === 'rejected' ? '1px solid #fecaca' : '1px solid #fde68a',
-                      color: b.status === 'confirmed' ? '#065f46' : b.status === 'rejected' ? '#991b1b' : '#92400e'
-                    }}>
-                      {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
-                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {tab === 'bookings' && (
+          <div>
+            <div style={{ marginBottom: 14 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showScanner;
+                  setShowScanner(next);
+                  if (!next) stopCamera();
+                }}
+                style={{
+                  ...(showScanner ? secondaryBtn : primaryBtn),
+                  width: '100%',
+                  padding: '11px 14px',
+                  fontSize: 13
+                }}
+              >
+                {showScanner ? 'إغلاق التحقق من التذاكر' : 'التحقق من تذكرة (مسح QR أو بحث)'}
+              </button>
+
+              {showScanner && (
+                <div style={{ background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, marginTop: 10 }}>
+                  <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                    <input
+                      type="text"
+                      placeholder="رقم التذكرة (3RB-...) أو اسم الزبون أو الهاتف"
+                      value={ticketQuery}
+                      onChange={(e) => setTicketQuery(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && findBookingByText(ticketQuery)}
+                      style={{ ...inputStyle, margin: 0, flex: 1, fontSize: 13, background: '#ffffff' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => findBookingByText(ticketQuery)}
+                      style={{ ...primaryBtn, padding: '0 14px' }}
+                    >
+                      بحث
+                    </button>
                   </div>
 
-                  <div style={{ fontSize: 12.5, color: '#475569', marginTop: 8, lineHeight: 1.7 }}>
-                    <div><strong>الهاتف:</strong> {b.client_phone}</div>
-                    <div><strong>الخدمة:</strong> {getServiceTitle(b.service_id)}</div>
-                    <div><strong>الموعد:</strong> <span style={{ color: '#4f46e5', fontWeight: 700 }}>{b.booking_date}</span> | الساعة <span style={{ color: '#4f46e5', fontWeight: 700 }}>{b.booking_time}</span></div>
-                  </div>
-
-                  {b.receipt_url && (
-                    <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                      <a
-                        href={b.receipt_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn-modern-secondary"
-                        style={{ flex: 1, textAlign: 'center', textDecoration: 'none', color: '#4f46e5', borderColor: '#c7d2fe', background: '#f8faff', padding: '8px 10px', fontSize: 12 }}
-                      >
-                        معاينة وصل الدفع ↗
-                      </a>
+                  {!scanningCamera ? (
+                    <div style={{ display: 'flex', gap: 6 }}>
                       <button
                         type="button"
-                        disabled={aiVerifyingId === b.id}
-                        onClick={() => handleVerifyReceiptAI(b)}
-                        className="btn-modern-secondary"
-                        style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
+                        onClick={startCameraScan}
+                        style={{ ...secondaryBtn, flex: 1, padding: 9 }}
                       >
-                        {aiVerifyingId === b.id ? 'جاري الفحص...' : 'التحقق من الوصل'}
+                        فتح الكاميرا
+                      </button>
+                      <label
+                        style={{ ...secondaryBtn, flex: 1, padding: 9, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        رفع صورة التذكرة
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleQrImageUpload}
+                          style={{ display: 'none' }}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <div style={{ textAlign: 'center' }}>
+                      <video ref={videoRef} style={{ width: '100%', maxHeight: 240, borderRadius: 10, background: '#000' }} playsInline muted />
+                      <button
+                        type="button"
+                        onClick={stopCamera}
+                        style={{ marginTop: 8, background: '#dc2626', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+                      >
+                        إيقاف الكاميرا
                       </button>
                     </div>
                   )}
 
-                  {(aiVerifyResults[b.id] || b.ai_note) && (
-                    <div style={{ marginTop: 10, background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 11, padding: 10, fontSize: 12, color: '#1e293b', lineHeight: 1.6, whiteSpace: 'pre-line' }}>
-                      {aiVerifyResults[b.id] || b.ai_note}
+                  {scanError && (
+                    <div style={{ background: '#fef2f2', color: '#b91c1c', padding: 9, borderRadius: 8, fontSize: 12, fontWeight: 700, marginTop: 10, border: '1px solid #fecaca' }}>
+                      {scanError}
                     </div>
                   )}
 
-                  {b.status === 'pending' && (
-                    <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                      <button
-                        type="button"
-                        disabled={updatingId === b.id}
-                        onClick={() => handleStatusChange(b, 'confirmed')}
-                        className="btn-modern-accent"
-                        style={{ flex: 1, padding: '10px 12px', fontSize: 12.5 }}
-                      >
-                        تأكيد الحجز
-                      </button>
-                      <button
-                        type="button"
-                        disabled={updatingId === b.id}
-                        onClick={() => handleStatusChange(b, 'rejected')}
-                        className="btn-modern-secondary"
-                        style={{ flex: 1, background: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', padding: '10px 12px', fontSize: 12.5 }}
-                      >
-                        رفض الطلب
-                      </button>
+                  {scannedBooking && (
+                    <div style={{ background: '#ffffff', border: '1.5px solid #4f46e5', borderRadius: 12, padding: 12, marginTop: 10 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedClientPhone(scannedBooking.client_phone)}
+                          style={{ background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 800, color: '#4f46e5', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
+                        >
+                          {scannedBooking.client_name}
+                        </button>
+                        <span style={{
+                          padding: '3px 9px', borderRadius: 6, fontSize: 11, fontWeight: 700,
+                          background: scannedBooking.status === 'confirmed' ? '#ecfdf5' : scannedBooking.status === 'rejected' ? '#fef2f2' : '#fffbeb',
+                          color: scannedBooking.status === 'confirmed' ? '#065f46' : scannedBooking.status === 'rejected' ? '#991b1b' : '#92400e'
+                        }}>
+                          {scannedBooking.status === 'confirmed' ? 'مؤكد' : scannedBooking.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 12, color: '#334155', fontWeight: 600 }}>
+                        التاريخ: {scannedBooking.booking_date} | الساعة: {scannedBooking.booking_time}
+                      </div>
+                      <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, fontFamily: 'monospace' }}>
+                        {scannedBooking.client_phone}
+                      </div>
+                      {scannedBooking.status !== 'confirmed' && (
+                        <button
+                          type="button"
+                          onClick={() => updateStatus(scannedBooking, 'confirmed')}
+                          className="btn-modern-accent"
+                          style={{ width: '100%', marginTop: 10, padding: 9 }}
+                        >
+                          تأكيد الحجز
+                        </button>
+                      )}
                     </div>
+                  )}
+                </div>
+              )}
+            </div>
+            {bookings.length === 0 && (
+              <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13, padding: 28, background: '#f8fafc', borderRadius: 12, border: '1px solid #e2e8f0' }}>
+                لا توجد حجوزات مسجلة حالياً. شارك رابط الحجز لاستقبال أول موعد.
+              </div>
+            )}
+
+            {bookings.map((b) => (
+              <div key={b.id} className="card-modern" style={{ padding: 14, marginBottom: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedClientPhone(b.client_phone)}
+                    style={{ background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 800, color: '#4f46e5', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
+                  >
+                    {b.client_name}
+                  </button>
+
+                  <span style={{
+                    padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
+                    background: b.status === 'confirmed' ? '#ecfdf5' : b.status === 'rejected' ? '#fef2f2' : '#fffbeb',
+                    color: b.status === 'confirmed' ? '#065f46' : b.status === 'rejected' ? '#991b1b' : '#92400e'
+                  }}>
+                    {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                  </span>
+                </div>
+
+                <div style={{ fontSize: 13, color: '#334155', fontWeight: 600, marginTop: 6 }}>
+                  التاريخ: {b.booking_date} | الساعة: {b.booking_time}
+                </div>
+                <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, fontFamily: 'monospace' }}>
+                  {b.client_phone}
+                </div>
+
+                {(() => {
+                  const plan = String(provider.plan_type || 'trial').toLowerCase();
+                  const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
+                  const hasAiAccess = !isExpired && (plan === 'premium' || plan === 'trial');
+                  const aiSummary = receiptReports[b.id] || b.ai_note;
+                  const isAutoApproved = b.status === 'confirmed' && aiSummary && aiSummary.includes('✅');
+
+                  return (
+                    <>
+                      {b.receipt_url && (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+                          <a
+                            href={b.receipt_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ ...secondaryBtn, textDecoration: 'none', padding: '6px 10px', fontSize: 11 }}
+                          >
+                            عرض الوصل
+                          </a>
+
+                          {hasAiAccess && (
+                            <button
+                              type="button"
+                              disabled={checkingReceiptId === b.id}
+                              onClick={() => handleVerifyReceiptAI(b)}
+                              style={{ ...secondaryBtn, padding: '6px 10px', fontSize: 11 }}
+                            >
+                              {checkingReceiptId === b.id ? 'جاري الفحص...' : 'إعادة فحص الوصل'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {aiSummary && (
+                        <div
+                          style={{
+                            marginTop: 10,
+                            padding: '10px 12px',
+                            borderRadius: 10,
+                            fontSize: 12,
+                            lineHeight: 1.6,
+                            fontWeight: 600,
+                            background: isAutoApproved ? '#ecfdf5' : '#fef2f2',
+                            border: isAutoApproved ? '1px solid #a7f3d0' : '1px solid #fecaca',
+                            color: isAutoApproved ? '#065f46' : '#991b1b'
+                          }}
+                        >
+                          <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 2 }}>
+                            {isAutoApproved ? 'تم التحقق والتأكيد تلقائياً:' : 'ملاحظة التدقيق الآلي:'}
+                          </div>
+                          <div>{aiSummary}</div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+
+                <div style={{ display: 'flex', gap: 6, marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f5f9', flexWrap: 'wrap' }}>
+                  {b.status !== 'confirmed' && (
+                    <button
+                      type="button"
+                      disabled={updatingId === b.id}
+                      onClick={() => updateStatus(b, 'confirmed')}
+                      className="btn-modern-accent"
+                      style={{ flex: 1, padding: '8px 12px', fontSize: 12 }}
+                    >
+                      {updatingId === b.id ? 'جاري التنفيذ...' : 'قبول وتأكيد'}
+                    </button>
+                  )}
+
+                  {b.status === 'confirmed' && (
+                    <a
+                      href={getWhatsAppUrl(b)}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ ...secondaryBtn, flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 12 }}
+                    >
+                      مراسلة عبر واتساب
+                    </a>
                   )}
 
                   {b.status === 'confirmed' && (
@@ -639,227 +1274,277 @@ export default function DashboardPage({ provider = {}, bookings = [], services =
                       type="button"
                       disabled={updatingId === b.id}
                       onClick={() => handleSendReminder(b)}
-                      className="btn-modern-secondary"
-                      style={{ width: '100%', marginTop: 10, padding: '9px 12px', fontSize: 12 }}
+                      style={{ ...secondaryBtn, padding: '8px 10px', fontSize: 12, color: b.reminder_sent ? '#94a3b8' : '#0f172a' }}
                     >
-                      إرسال تذكير بالموعد عبر واتساب
+                      {b.reminder_sent ? 'تم التذكير' : 'تذكير'}
+                    </button>
+                  )}
+
+                  {b.status !== 'rejected' && (
+                    <button
+                      type="button"
+                      disabled={updatingId === b.id}
+                      onClick={() => updateStatus(b, 'rejected')}
+                      style={{ ...secondaryBtn, padding: '8px 10px', fontSize: 12, color: '#b91c1c', borderColor: '#fecaca' }}
+                    >
+                      رفض
                     </button>
                   )}
                 </div>
-              ))
-            )}
+              </div>
+            ))}
           </div>
         )}
         {tab === 'services' && (
           <div>
-            <form onSubmit={handleAddService} style={sectionCard}>
-              <strong style={{ display: 'block', fontSize: 14, color: '#312e81', marginBottom: 10 }}>
-                إضافة خدمة جديدة
-              </strong>
-              <input
-                type="text"
-                placeholder="اسم الخدمة (مثال: حلاقة وتصفيف)"
-                value={srvTitle}
-                onChange={(e) => setSrvTitle(e.target.value)}
-                className="input-modern"
-                style={{ background: '#ffffff', marginBottom: 10 }}
-                required
-              />
-              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                <input
-                  type="number"
-                  placeholder="الثمن الإجمالي (درهم)"
-                  value={srvTotal}
-                  onChange={(e) => setSrvTotal(e.target.value)}
-                  className="input-modern"
-                  style={{ flex: 1, background: '#ffffff' }}
-                  required
-                />
-                <input
-                  type="number"
-                  placeholder="مبلغ العربون (درهم)"
-                  value={srvDeposit}
-                  onChange={(e) => setSrvDeposit(e.target.value)}
-                  className="input-modern"
-                  style={{ flex: 1, background: '#ffffff' }}
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={addingSrv}
-                className="btn-modern-accent"
-                style={{ width: '100%', padding: 12 }}
-              >
-                {addingSrv ? 'جاري الإضافة...' : 'حفظ الخدمة الجديدة'}
-              </button>
-            </form>
-
-            {services.length === 0 ? (
-              <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13.5, padding: 24, background: '#f8fafc', borderRadius: 14, border: '1px solid #e2e8f0' }}>
-                لم تقم بإضافة أي خدمات بعد.
-              </div>
-            ) : (
-              services.map((s) => (
-                <div key={s.id} className="card-modern" style={{ padding: 14, marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <strong style={{ display: 'block', fontSize: 14, color: '#0f172a' }}>{s.title}</strong>
-                    <span style={{ fontSize: 12.5, color: '#059669', fontWeight: 700 }}>
-                      الثمن: {s.total_price} درهم • العربون: {s.deposit_amount} درهم
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteService(s.id)}
-                    className="btn-modern-secondary"
-                    style={{ background: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca', padding: '7px 12px', fontSize: 12 }}
-                  >
-                    حذف
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-
-        {tab === 'settings' && (
-          <form onSubmit={handleSaveSettings}>
             <div style={sectionCard}>
-              <strong style={{ display: 'block', fontSize: 14, color: '#312e81', marginBottom: 12 }}>
-                الهوية والبيانات الأساسية
+              <strong style={{ display: 'block', marginBottom: 4, fontSize: 13, color: '#312e81' }}>
+                اقتراح خدمات بالذكاء الاصطناعي
               </strong>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, background: '#ffffff', padding: 12, borderRadius: 14, border: '1px solid #cbd5e1' }}>
-                {logoUrl ? (
-                  <img src={logoUrl} alt="Logo" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', border: '2px solid #4f46e5', flexShrink: 0 }} />
-                ) : (
-                  <div style={{ width: 56, height: 56, borderRadius: 16, background: '#eef2ff', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>
-                    شعار
-                  </div>
-                )}
-                <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 5 }}>
-                    {uploadingLogo ? 'جاري رفع الصورة...' : 'تغيير شعار المحل:'}
-                  </label>
-                  <input type="file" accept="image/*" onChange={handleLogoUpload} disabled={uploadingLogo} style={{ fontSize: 12, width: '100%' }} />
-                </div>
-              </div>
-
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>اسم المحل التجاري</label>
-              <input
-                type="text"
-                value={bizName}
-                onChange={(e) => setBizName(e.target.value)}
-                className="input-modern"
-                style={{ background: '#ffffff', marginBottom: 12 }}
-                required
-              />
-
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>نبذة تعريفية عن المحل والخدمات</label>
-              <textarea
-                rows="3"
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                className="input-modern"
-                style={{ background: '#ffffff', resize: 'vertical', marginBottom: 12 }}
-              />
-
-              <LocationPicker value={mapsUrl} onChange={setMapsUrl} />
-            </div>
-
-            <div style={sectionCard}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <strong style={{ fontSize: 14, color: '#312e81' }}>حسابات استقبال العربون</strong>
+              <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 10px' }}>
+                أدخل مجال نشاطك لاقتراح قائمة خدمات وأسعار مناسبة:
+              </p>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input
+                  type="text"
+                  placeholder="مثال: صالون حلاقة، عناية بالبشرة..."
+                  style={{ ...inputStyle, margin: 0, flex: 2, background: '#ffffff' }}
+                  value={serviceCategory}
+                  onChange={(e) => setServiceCategory(e.target.value)}
+                />
                 <button
                   type="button"
-                  onClick={addPaymentMethod}
-                  className="btn-modern-secondary"
-                  style={{ padding: '6px 11px', fontSize: 11.5, color: '#4f46e5', borderColor: '#c7d2fe', background: '#ffffff' }}
+                  disabled={suggestingServices}
+                  onClick={handleSuggestServicesAI}
+                  style={{ ...primaryBtn, flex: 1, padding: '0 10px', fontSize: 12, whiteSpace: 'nowrap' }}
                 >
-                  + إضافة حساب
+                  {suggestingServices ? 'جاري...' : 'اقتراح'}
                 </button>
               </div>
 
-              {payments.map((pm, idx) => (
-                <div key={idx} style={{ background: '#ffffff', padding: 12, borderRadius: 12, border: '1px solid #cbd5e1', marginBottom: 10 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#64748b' }}>حساب رقم {idx + 1}</span>
-                    {payments.length > 1 && (
+              {suggestedServices.length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  {suggestedServices.map((srv, idx) => (
+                    <div key={idx} style={{ background: '#ffffff', border: '1px solid #c7d2fe', borderRadius: 10, padding: 10, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div style={{ fontSize: 12 }}>
+                        <strong style={{ display: 'block', color: '#0f172a', fontSize: 13 }}>{srv.title}</strong>
+                        <span style={{ color: '#64748b' }}>
+                          الثمن: {srv.total_price} درهم | العربون: <strong style={{ color: '#059669' }}>{srv.deposit_amount} درهم</strong>
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => removePaymentMethod(idx)}
-                        style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+                        disabled={addingSuggestedIdx === idx}
+                        onClick={() => handleAddSuggestedService(srv, idx)}
+                        className="btn-modern-accent"
+                        style={{ padding: '6px 10px', fontSize: 11, whiteSpace: 'nowrap' }}
                       >
-                        حذف
+                        {addingSuggestedIdx === idx ? 'جاري...' : 'إضافة'}
                       </button>
-                    )}
-                  </div>
-                  <select
-                    value={pm.bank}
-                    onChange={(e) => updatePaymentMethod(idx, 'bank', e.target.value)}
-                    className="input-modern"
-                    style={{ marginBottom: 8, background: '#f8fafc' }}
-                  >
-                    <option value="CIH Bank">CIH Bank</option>
-                    <option value="Attijariwafa Bank">التجاري وفا بنك</option>
-                    <option value="Banque Populaire">البنك الشعبي</option>
-                    <option value="CashPlus / Wafacash">كاش بلوس / وفاكاش</option>
-                  </select>
-                  <input
-                    type="text"
-                    placeholder="رقم الحساب (RIB) أو رقم الهاتف"
-                    value={pm.account}
-                    onChange={(e) => updatePaymentMethod(idx, 'account', e.target.value)}
-                    className="input-modern"
-                    style={{ direction: 'ltr', textAlign: 'left', background: '#f8fafc' }}
-                  />
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
 
-            <div style={sectionCard}>
-              <strong style={{ display: 'block', fontSize: 14, color: '#312e81', marginBottom: 10 }}>
-                ساعات العمل المتاحة للحجز
-              </strong>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, direction: 'ltr' }}>
-                {allSlots.map((hr) => {
-                  const active = workingHours.includes(hr);
-                  return (
-                    <button
-                      key={hr}
-                      type="button"
-                      onClick={() => toggleHour(hr)}
-                      className={active ? 'btn-modern-primary' : 'btn-modern-secondary'}
-                      style={{
-                        padding: '8px 4px',
-                        borderRadius: 9,
-                        fontSize: 12,
-                        color: active ? '#ffffff' : '#64748b'
-                      }}
-                    >
-                      {hr}
-                    </button>
-                  );
-                })}
+            <form onSubmit={handleAddService} style={sectionCard}>
+              <strong style={{ display: 'block', marginBottom: 10, fontSize: 13, color: '#312e81' }}>إضافة خدمة جديدة</strong>
+              <input type="text" placeholder="اسم الخدمة" style={{ ...inputStyle, background: '#ffffff' }} value={title} onChange={(e) => setTitle(e.target.value)} required />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input type="number" placeholder="الثمن الإجمالي (درهم)" style={{ ...inputStyle, background: '#ffffff' }} value={price} onChange={(e) => setPrice(e.target.value)} required />
+                <input type="number" placeholder="مبلغ العربون (درهم)" style={{ ...inputStyle, background: '#ffffff' }} value={deposit} onChange={(e) => setDeposit(e.target.value)} required />
               </div>
-            </div>
+              <button type="submit" disabled={saving} className="btn-modern-accent" style={{ width: '100%', padding: 11 }}>
+                {saving ? 'جاري الحفظ...' : 'حفظ الخدمة'}
+              </button>
+            </form>
 
-            <HolidaysSection
-              weeklyOff={weeklyOff}
-              setWeeklyOff={setWeeklyOff}
-              closedDates={closedDates}
-              setClosedDates={setClosedDates}
-            />
+            {services.map((s) => (
+              <div key={s.id} className="card-modern" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, marginBottom: 8 }}>
+                <div>
+                  <strong style={{ display: 'block', fontSize: 14, color: '#0f172a' }}>{s.title}</strong>
+                  <small style={{ color: '#64748b', fontSize: 12 }}>الثمن: {s.total_price} درهم | العربون: <strong style={{ color: '#059669' }}>{s.deposit_amount} درهم</strong></small>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteService(s.id)}
+                  style={{ ...secondaryBtn, padding: '6px 10px', fontSize: 11, color: '#b91c1c', borderColor: '#fecaca' }}
+                >
+                  حذف
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {tab === 'settings' && (
+          <>
+            <HolidaysSection provider={provider} onRefresh={onRefresh} />
+            <form onSubmit={handleSaveSettings}>
+              <div style={sectionCard}>
+                <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>
+                  هوية المشروع والموقع الجغرافي
+                </strong>
 
-            <button
-              type="submit"
-              disabled={savingSettings}
-              className="btn-modern-accent"
-              style={{ width: '100%', padding: 14, fontSize: 14.5 }}
-            >
-              {savingSettings ? 'جاري حفظ الإعدادات...' : 'حفظ جميع الإعدادات'}
-            </button>
-          </form>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, background: '#ffffff', padding: 10, borderRadius: 12, border: '1px solid #cbd5e1' }}>
+                  {logoUrl ? (
+                    <img src={logoUrl} alt="Logo" style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', border: '2px solid #4f46e5' }} />
+                  ) : (
+                    <div style={{ width: 52, height: 52, borderRadius: '50%', background: '#eef2ff', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 800 }}>
+                      {String(bizName || 'ع').charAt(0)}
+                    </div>
+                  )}
+                  <div style={{ flex: 1 }}>
+                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, color: '#334155' }}>
+                      {uploadingLogo ? 'جاري رفع الشعار...' : 'شعار المشروع'}
+                    </label>
+                    <input type="file" accept="image/*" onChange={handleLogoUpload} disabled={uploadingLogo} style={{ fontSize: 12, width: '100%' }} />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>رابط الموقع على خرائط جوجل</label>
+                  <button
+                    type="button"
+                    onClick={handleGenerateGpsLink}
+                    disabled={locating}
+                    className="btn-modern-accent"
+                    style={{ padding: '4px 10px', fontSize: 11, borderRadius: 8 }}
+                  >
+                    {locating ? 'جاري التحديد...' : 'تحديد تلقائي (GPS)'}
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  placeholder="https://google.com..."
+                  style={{ ...inputStyle, background: '#ffffff', direction: 'ltr', textAlign: 'left' }}
+                  value={googleMapsUrl}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const match = val.match(/https?:\/\/[^\s]+/);
+                    setGoogleMapsUrl(match ? match.at(0) : val);
+                  }}
+                />
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>نبذة تعريفية عن المحل</label>
+                  <button
+                    type="button"
+                    onClick={handleImproveBioAI}
+                    disabled={improvingBio}
+                    style={{ ...secondaryBtn, padding: '4px 10px', fontSize: 11, color: '#4f46e5', borderColor: '#c7d2fe' }}
+                  >
+                    {improvingBio ? 'جاري الصياغة...' : 'تحسين الصياغة'}
+                  </button>
+                </div>
+                <textarea
+                  rows="3"
+                  placeholder="مثال: صالون تجميل وحلاقة للنساء - حي جليز مراكش..."
+                  style={{ ...inputStyle, background: '#ffffff', resize: 'vertical' }}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                />
+              </div>
+              <div style={sectionCard}>
+                <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>الحسابات البنكية وطرق الدفع</strong>
+                {paymentMethods.map((pm, idx) => (
+                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '9px 12px', borderRadius: 10, border: '1px solid #cbd5e1', marginBottom: 8 }}>
+                    <div style={{ fontSize: 13 }}>
+                      <strong>{pm.bank}</strong>: <span style={{ direction: 'ltr', display: 'inline-block', fontFamily: 'monospace' }}>{pm.account}</span>
+                    </div>
+                    <button type="button" onClick={() => removePaymentMethod(idx)} style={{ ...secondaryBtn, padding: '4px 10px', fontSize: 11, color: '#b91c1c', borderColor: '#fecaca' }}>
+                      حذف
+                    </button>
+                  </div>
+                ))}
+
+                <select style={{ ...inputStyle, background: '#ffffff' }} value={newBank} onChange={(e) => setNewBank(e.target.value)}>
+                  <option value="CIH Bank">CIH Bank</option>
+                  <option value="التجاري وفا بنك">التجاري وفا بنك</option>
+                  <option value="البنك الشعبي">البنك الشعبي</option>
+                  <option value="Bank of Africa (BMCE)">Bank of Africa (BMCE)</option>
+                  <option value="البريد بنك">البريد بنك</option>
+                  <option value="CashPlus / Wafacash">كاش بلوس / وفاكاش</option>
+                  <option value="Orange Money / inwi money">أورنج موني / إنوي موني</option>
+                </select>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input type="text" placeholder="رقم RIB أو رقم الهاتف" style={{ ...inputStyle, margin: 0, flex: 2, background: '#ffffff' }} value={newAccount} onChange={(e) => setNewAccount(e.target.value)} />
+                  <button type="button" onClick={addPaymentMethod} style={{ ...primaryBtn, flex: 1 }}>
+                    إضافة
+                  </button>
+                </div>
+              </div>
+
+              <div style={sectionCard}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <strong style={{ fontSize: 13.5, color: '#312e81' }}>أوقات العمل (كل 30 دقيقة)</strong>
+                  <span style={{ fontSize: 12, color: '#4f46e5', fontWeight: 700 }}>{workingHours.length} فترة متاحة</span>
+                </div>
+                <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 10px' }}>
+                  اختر الفترات المتاحة لاستقبال المواعيد:
+                </p>
+
+                <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+                  <button type="button" onClick={() => selectPresetHours('day')} style={{ ...secondaryBtn, flex: 1, padding: '7px 4px', fontSize: 11 }}>
+                    نهاري (09-19:30)
+                  </button>
+                  <button type="button" onClick={() => selectPresetHours('evening')} style={{ ...secondaryBtn, flex: 1, padding: '7px 4px', fontSize: 11 }}>
+                    مسائي (14-23:00)
+                  </button>
+                  <button type="button" onClick={() => selectPresetHours('all')} style={{ ...secondaryBtn, flex: 1, padding: '7px 4px', fontSize: 11 }}>
+                    تحديد الكل
+                  </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, direction: 'ltr' }}>
+                  {ALL_HALF_HOURS.map((hr) => {
+                    const isSelected = workingHours.includes(hr);
+                    return (
+                      <button
+                        key={hr}
+                        type="button"
+                        onClick={() => toggleWorkingHour(hr)}
+                        style={{
+                          padding: '8px 4px',
+                          borderRadius: 9,
+                          border: isSelected ? '1px solid #4f46e5' : '1px solid #cbd5e1',
+                          background: isSelected ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : '#ffffff',
+                          color: isSelected ? '#ffffff' : '#64748b',
+                          fontWeight: 700,
+                          fontSize: 13,
+                          cursor: 'pointer',
+                          fontFamily: 'inherit'
+                        }}
+                      >
+                        {hr}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={sectionCard}>
+                <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>بيانات الحساب</strong>
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>اسم المشروع</label>
+                <input type="text" style={{ ...inputStyle, background: '#ffffff' }} value={bizName} onChange={(e) => setBizName(e.target.value)} required />
+
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>اسم المسؤول</label>
+                <input type="text" style={{ ...inputStyle, background: '#ffffff' }} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} required />
+
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>رقم الهاتف</label>
+                <input type="tel" style={{ ...inputStyle, background: '#ffffff' }} value={phone} onChange={(e) => setPhone(e.target.value)} required />
+
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>البريد الإلكتروني</label>
+                <input type="email" style={{ ...inputStyle, background: '#ffffff' }} value={email} onChange={(e) => setEmail(e.target.value)} />
+
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>رمز الدخول السري (PIN)</label>
+                <input type="password" maxLength={6} placeholder="••••••" style={{ ...inputStyle, background: '#ffffff', textAlign: 'center', letterSpacing: 6, fontWeight: 800 }} value={pinCode} onChange={(e) => setPinCode(e.target.value)} required />
+              </div>
+
+              <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ width: '100%', padding: 14, fontSize: 14.5 }}>
+                {savingSettings ? 'جاري الحفظ...' : 'حفظ الإعدادات'}
+              </button>
+            </form>
+          </>
         )}
       </div>
     </div>
