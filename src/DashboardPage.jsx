@@ -669,9 +669,6 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         logo_url: logoUrl.trim() || null,
         google_maps_url: googleMapsUrl.trim() || null,
         bio: bio.trim() || null
-                logo_url: logoUrl.trim() || null,
-        google_maps_url: googleMapsUrl.trim() || null,
-        bio: bio.trim() || null,
         portfolio_urls: portfolioUrls
       })
       .eq('id', provider.id);
