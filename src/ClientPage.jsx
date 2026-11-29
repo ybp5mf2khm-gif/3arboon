@@ -15,6 +15,11 @@ export default function ClientPage({ onBack }) {
   const [offerQuery, setOfferQuery] = useState('');
   const [aiOfferReply, setAiOfferReply] = useState('');
   const [searchingOffers, setSearchingOffers] = useState(false);
+    const [rescheduleId, setRescheduleId] = useState(null);
+  const [newBookingDate, setNewBookingDate] = useState('');
+  const [newBookingTime, setNewBookingTime] = useState('');
+  const [updatingBooking, setUpdatingBooking] = useState(false);
+
 
   const loadClientData = async (clientPhone) => {
     const cleanPhone = String(clientPhone || '').replace(/\s+/g, '');
@@ -123,6 +128,71 @@ export default function ClientPage({ onBack }) {
       setAiOfferReply('تصفح العروض المتاحة بالأسفل واختر الأنسب لك.');
     } finally {
       setSearchingOffers(false);
+    }
+  };
+  const handleRescheduleBooking = async (booking) => {
+    if (!newBookingDate || !newBookingTime) {
+      return alert('يرجى اختيار التاريخ والساعة الجديدة.');
+    }
+    setUpdatingBooking(true);
+    try {
+      const { data: conflicts } = await supabase
+        .from('bookings')
+        .select('id')
+        .eq('provider_id', booking.provider_id)
+        .eq('booking_date', newBookingDate)
+        .eq('booking_time', newBookingTime)
+        .neq('status', 'rejected')
+        .neq('id', booking.id);
+
+      if (conflicts && conflicts.length > 0) {
+        setUpdatingBooking(false);
+        return alert('عذراً، هذا التوقيت محجوز مسبقاً. يرجى اختيار ساعة أخرى.');
+      }
+
+      const { error } = await supabase
+        .from('bookings')
+        .update({
+          booking_date: newBookingDate,
+          booking_time: newBookingTime,
+          ai_note: `تم تعديل الموعد من طرف الزبون إلى ${newBookingDate} الساعة ${newBookingTime}`
+        })
+        .eq('id', booking.id);
+
+      if (error) throw error;
+
+      alert('تم تحديث موعدك بنجاح.');
+      setRescheduleId(null);
+      if (client) await loadClientData(client.phone);
+    } catch (err) {
+      alert('تعذر تعديل الموعد: ' + err.message);
+    } finally {
+      setUpdatingBooking(false);
+    }
+  };
+
+  const handleCancelBooking = async (booking) => {
+    if (!window.confirm('هل أنت متأكد من رغبتك في إلغاء هذا الموعد؟ سيتم تحرير التوقيت لزبون آخر.')) {
+      return;
+    }
+    setUpdatingBooking(true);
+    try {
+      const { error } = await supabase
+        .from('bookings')
+        .update({
+          status: 'rejected',
+          ai_note: 'تم إلغاء الموعد من طرف الزبون'
+        })
+        .eq('id', booking.id);
+
+      if (error) throw error;
+
+      alert('تم إلغاء الموعد وإتاحة التوقيت.');
+      if (client) await loadClientData(client.phone);
+    } catch (err) {
+      alert('تعذر إلغاء الموعد: ' + err.message);
+    } finally {
+      setUpdatingBooking(false);
     }
   };
 
@@ -377,7 +447,7 @@ export default function ClientPage({ onBack }) {
                         </span>
                       </div>
 
-                      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                                            <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
                         {waUrl && (
                           <a
                             href={waUrl}
@@ -389,17 +459,84 @@ export default function ClientPage({ onBack }) {
                             مراسلة المحل
                           </a>
                         )}
-                        {provSlug && (
+
+                        {b.status !== 'rejected' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (rescheduleId === b.id) {
+                                setRescheduleId(null);
+                              } else {
+                                setRescheduleId(b.id);
+                                setNewBookingDate(b.booking_date);
+                                setNewBookingTime(b.booking_time);
+                              }
+                            }}
+                            className="btn-modern-secondary"
+                            style={{ flex: 1, color: '#4f46e5', borderColor: '#c7d2fe', background: '#f8faff', padding: '8px 10px', fontSize: 12 }}
+                          >
+                            {rescheduleId === b.id ? 'إغلاق التعديل' : 'تعديل الموعد'}
+                          </button>
+                        )}
+
+                        {b.status !== 'rejected' && (
+                          <button
+                            type="button"
+                            disabled={updatingBooking}
+                            onClick={() => handleCancelBooking(b)}
+                            className="btn-modern-secondary"
+                            style={{ padding: '8px 10px', fontSize: 12, color: '#b91c1c', borderColor: '#fecaca', background: '#fef2f2' }}
+                          >
+                            إلغاء
+                          </button>
+                        )}
+
+                        {b.status === 'rejected' && provSlug && (
                           <button
                             type="button"
                             onClick={() => { window.location.href = '/?p=' + provSlug; }}
                             className="btn-modern-secondary"
                             style={{ flex: 1, color: '#4f46e5', borderColor: '#c7d2fe', background: '#f8faff', padding: '8px 10px', fontSize: 12 }}
                           >
-                            إعادة الحجز
+                            حجز موعد جديد
                           </button>
                         )}
                       </div>
+
+                      {rescheduleId === b.id && (
+                        <div style={{ marginTop: 10, padding: 12, background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 12 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
+                            اختر التاريخ والساعة الجديدة:
+                          </div>
+                          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                            <input
+                              type="date"
+                              min={new Date().toISOString().split('T').at(0)}
+                              value={newBookingDate}
+                              onChange={(e) => setNewBookingDate(e.target.value)}
+                              className="input-modern"
+                              style={{ flex: 1, background: '#ffffff', padding: 8, fontSize: 12.5 }}
+                            />
+                            <input
+                              type="time"
+                              value={newBookingTime}
+                              onChange={(e) => setNewBookingTime(e.target.value)}
+                              className="input-modern"
+                              style={{ flex: 1, background: '#ffffff', padding: 8, fontSize: 12.5, direction: 'ltr' }}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={updatingBooking}
+                            onClick={() => handleRescheduleBooking(b)}
+                            className="btn-modern-primary"
+                            style={{ width: '100%', padding: 9, fontSize: 12.5 }}
+                          >
+                            {updatingBooking ? 'جاري الحفظ...' : 'تأكيد الموعد الجديد'}
+                          </button>
+                        </div>
+                      )}
+
                     </div>
                   );
                 })
