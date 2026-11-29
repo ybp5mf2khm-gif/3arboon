@@ -1087,12 +1087,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                       </button>
                     )}
 
-                    {!timeNotice.suggested && timeNotice.type !== 'ok' && (
-                      <div style={{ marginTop: 4, fontSize: 11.5, color: '#b91c1c' }}>
-                        جميع مواعيد هذا اليوم ممتلئة بالكامل، يرجى اختيار يوم آخر.
-                      </div>
-                    )}
-                  </div>
                 )}
               </div>
             )}
