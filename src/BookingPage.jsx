@@ -883,10 +883,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   );
                 })}
               </div>
-            )}
+           
           </div>
 
-                         {/* الخطوة 2: اختيار التاريخ والوقت */}
+                     {/* الخطوة 2: اختيار التاريخ والوقت */}
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
               2. اختر التاريخ والساعة
@@ -1002,96 +1002,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </div>
             )}
           </div>
-
-                    {/* اختيار الدقيقة (00 أو 30) */}
-                    <div style={{ marginBottom: 14 }}>
-                      <div style={{ fontSize: 11, color: '#c7d2fe', fontWeight: 700, marginBottom: 6 }}>
-                        2. الدقيقة:
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, direction: 'ltr' }}>
-                        {['00', '30'].map((mm) => {
-                          const slotStr = `${clockHour}:${mm}`;
-                          const isBusy = bookedTimes.includes(slotStr);
-                          const isOut = !sortedWorkHours.includes(slotStr);
-                          const isSelectedM = clockMinute === mm && !isBusy && !isOut;
-                          return (
-                            <button
-                              key={mm}
-                              type="button"
-                              onClick={() => applyCustomClockTime(clockHour, mm)}
-                              style={{
-                                padding: '10px 8px',
-                                borderRadius: 11,
-                                border: isSelectedM ? '1.5px solid #34d399' : '1px solid rgba(255,255,255,0.16)',
-                                background: isSelectedM ? '#10b981' : isBusy ? 'rgba(239, 68, 68, 0.25)' : 'rgba(255,255,255,0.09)',
-                                color: '#ffffff',
-                                fontWeight: 800,
-                                fontSize: 13.5,
-                                fontFamily: 'monospace',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              :{mm} {isBusy ? '(ممتلئ)' : isOut ? '(مغلق)' : ''}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowClockModal(false)}
-                      className="btn-modern-accent"
-                      style={{ width: '100%', padding: '10px', fontSize: 13 }}
-                    >
-                      تأكيد الوقت ({clockHour}:{clockMinute})
-                    </button>
-                  </div>
-                )}
-
-                {/* إشعار حالة الوقت واقتراح أقرب موعد متاح */}
-                {timeNotice && (
-                  <div
-                    style={{
-                      marginTop: 10,
-                      padding: '10px 12px',
-                      borderRadius: 12,
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      background: timeNotice.type === 'ok' ? '#ecfdf5' : '#fffbeb',
-                      border: timeNotice.type === 'ok' ? '1px solid #a7f3d0' : '1px solid #fde68a',
-                      color: timeNotice.type === 'ok' ? '#065f46' : '#92400e'
-                    }}
-                  >
-                    <div>{timeNotice.text}</div>
-
-                    {timeNotice.suggested && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const [sH, sM] = timeNotice.suggested.split(':');
-                          setClockHour(sH);
-                          setClockMinute(sM);
-                          setTime(timeNotice.suggested);
-                          setTimeNotice({
-                            type: 'ok',
-                            text: `تم اختيار أقرب موعد متاح: ${timeNotice.suggested}`,
-                            suggested: null
-                          });
-                          setShowClockModal(false);
-                        }}
-                        className="btn-modern-accent"
-                        style={{ marginTop: 8, width: '100%', padding: '9px 12px', fontSize: 12.5 }}
-                      >
-                        اختيار أقرب وقت متاح ({timeNotice.suggested})
-                      </button>
-                    )}
-
-                )}
-              </div>
-            )}
-          </div>
-
+       
 
           {/* الخطوة 3: بيانات الزبون وتحويل العربون */}
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
