@@ -591,6 +591,28 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     link.href = canvas.toDataURL('image/png');
     link.click();
   };
+    const [previewPortfolioImg, setPreviewPortfolioImg] = useState('');
+  const portfolioList = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
+
+  const buildGoogleCalendarUrl = (info) => {
+    const cleanDate = String(info.date || '').replace(/-/g, '');
+    const [hh, mm] = String(info.time || '09:00').split(':').map((n) => Number(n) || 0);
+    const startH = String(hh).padStart(2, '0');
+    const startM = String(mm).padStart(2, '0');
+    const endTotalMins = hh * 60 + mm + 30;
+    const endH = String(Math.min(23, Math.floor(endTotalMins / 60))).padStart(2, '0');
+    const endM = String(endTotalMins % 60).padStart(2, '0');
+
+    const datesParam = `${cleanDate}T${startH}${startM}00/${cleanDate}T${endH}${endM}00`;
+    const title = encodeURIComponent(`موعد: ${info.serviceTitle} - ${provider.business_name || 'عربون'}`);
+    const details = encodeURIComponent(
+      `رقم التذكرة: ${info.ticketCode}\nالخدمة: ${info.serviceTitle}\nالعربون المدفوع: ${info.depositAmount} درهم\nتم الحجز عبر منصة عربون (3arboon)`
+    );
+    const location = encodeURIComponent(provider.business_name || '');
+
+    return `https://google.com{title}&dates=${datesParam}&details=${details}&location=${location}`;
+  };
+
   if (bookedInfo) {
     const safeTicket = String(bookedInfo.ticketCode || '3RB-0000');
     const safeClient = String(bookedInfo.clientName || '');
@@ -669,6 +691,15 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             >
               تحميل التذكرة كصورة (PNG)
             </button>
+            <a
+              href={buildGoogleCalendarUrl(bookedInfo)}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-modern-accent"
+              style={{ textAlign: 'center', textDecoration: 'none', padding: 12 }}
+            >
+              أضف الموعد إلى تقويم جوجل / الهاتف
+            </a>
 
             {providerWaPhone && (
               <a
@@ -851,6 +882,83 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   {serviceMatchReply}
                 </div>
               )}
+            </div>
+          </div>
+        )}
+        {/* معرض صور أعمال المحل / العيادة */}
+        {portfolioList.length > 0 && (
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
+              صور من أعمالنا والمكان
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(4, portfolioList.length)}, 1fr)`, gap: 8 }}>
+              {portfolioList.map((imgUrl, idx) => (
+                <div
+                  key={idx}
+                  onClick={() => setPreviewPortfolioImg(imgUrl)}
+                  style={{
+                    borderRadius: 12,
+                    overflow: 'hidden',
+                    border: '1.5px solid #e0e7ff',
+                    aspectRatio: '1 / 1',
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 10px rgba(79,70,229,0.08)'
+                  }}
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`صورة ${idx + 1}`}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* نافذة تكبير الصورة عند الضغط عليها */}
+        {previewPortfolioImg && (
+          <div
+            onClick={() => setPreviewPortfolioImg('')}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(15, 23, 42, 0.85)',
+              backdropFilter: 'blur(4px)',
+              zIndex: 9999,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16
+            }}
+          >
+            <div style={{ position: 'relative', maxWidth: 440, width: '100%' }}>
+              <img
+                src={previewPortfolioImg}
+                alt="معاينة"
+                style={{ width: '100%', borderRadius: 16, border: '2px solid #ffffff', boxShadow: '0 20px 40px rgba(0,0,0,0.4)' }}
+              />
+              <button
+                type="button"
+                onClick={() => setPreviewPortfolioImg('')}
+                style={{
+                  position: 'absolute',
+                  top: -12,
+                  right: -12,
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  background: '#ffffff',
+                  color: '#0f172a',
+                  border: 'none',
+                  fontWeight: 900,
+                  fontSize: 16,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.25)'
+                }}
+              >
+                ×
+              </button>
             </div>
           </div>
         )}
