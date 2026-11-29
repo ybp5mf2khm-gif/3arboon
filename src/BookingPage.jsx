@@ -68,7 +68,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
       setCheckingSlots(false);
       if (!error && Array.isArray(data)) {
-        const taken = data.map((item) => item.booking_time);
+        const taken = data.map((item) => String(item.booking_time).slice(0, 5));
         setBookedTimes(taken);
         if (taken.includes(time)) {
           setTime('');
@@ -95,7 +95,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     providerWaPhone = '212' + providerWaPhone;
   }
 
-  const buildWhatsAppUrl = (text) => 'https://wa.me' + providerWaPhone + '?text=' + encodeURIComponent(text);
+  const buildWhatsAppUrl = (text) => 'https://wa.me/' + providerWaPhone + '?text=' + encodeURIComponent(text);
 
   const inquiryWaText =
     'مرحبا ' + (provider.business_name || '') + '، أود الاستفسار بخصوص حجز موعد' +
@@ -112,7 +112,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const mapsUrl = provider.google_maps_url
     ? provider.google_maps_url
     : (provider.latitude && provider.longitude
-      ? 'https://google.com' + provider.latitude + ',' + provider.longitude
+      ? 'https://www.google.com/maps?q=' + provider.latitude + ',' + provider.longitude
       : null);
 
   const servicesSummaryText = services.length > 0
@@ -313,6 +313,36 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       text: `تم اختيار الموعد: ${candidate}`,
       suggested: null
     });
+  };
+
+
+  // اختيار ساعة + دقيقة (دقة 5 دقائق) مع التحقق من الدوام والحجوزات
+  const pickTime = (hh, mm) => {
+    const candidate = `${hh}:${mm}`;
+    const mins = timeToMinutes(candidate);
+
+    if (mins < timeToMinutes(workRangeStart) || mins > timeToMinutes(workRangeEnd)) {
+      setTime('');
+      setTimeNotice({
+        type: 'break',
+        text: `الساعة ${candidate} خارج أوقات الدوام (${workRangeStart} — ${workRangeEnd}).`,
+        suggested: findNearestAvailableSlot(candidate)
+      });
+      return;
+    }
+
+    if (bookedTimes.includes(candidate)) {
+      setTime('');
+      setTimeNotice({
+        type: 'busy',
+        text: `عذراً، الموعد في الساعة ${candidate} محجوز مسبقاً.`,
+        suggested: findNearestAvailableSlot(candidate)
+      });
+      return;
+    }
+
+    setTime(candidate);
+    setTimeNotice(null);
   };
 
 
@@ -966,49 +996,55 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   </span>
                 </div>
 
-                               {/* قائمة منسدلة واحدة لاختيار الساعة */}
-                <select
-                  value={time}
-                  onChange={(e) => {
-                    const chosen = e.target.value;
-                    if (!chosen) {
-                      setTime('');
-                      setTimeNotice(null);
-                      return;
-                    }
-                    if (bookedTimes.includes(chosen)) {
-                      const nearest = findNearestAvailableSlot(chosen);
-                      setTime('');
-                      setTimeNotice({
-                        type: 'busy',
-                        text: `عذراً، الموعد في الساعة ${chosen} محجوز مسبقاً.`,
-                        suggested: nearest
-                      });
-                    } else {
-                      setTime(chosen);
-                      setTimeNotice(null);
-                    }
-                  }}
-                  className="input-modern"
-                  style={{
-                    background: '#ffffff',
-                    fontSize: 15,
-                    fontWeight: 800,
-                    color: '#312e81',
-                    cursor: 'pointer'
-                  }}
-                  required
-                >
-                  <option value="">-- اختر الساعة --</option>
-                  {sortedWorkHours.map((hr) => {
-                    const isBusy = bookedTimes.includes(hr);
-                    return (
-                      <option key={hr} value={hr}>
-                        {hr} {isBusy ? '(محجوز)' : ''}
-                      </option>
-                    );
-                  })}
-                </select>
+                {/* اختيار الساعة والدقيقة بدقة بنظام 24 ساعة */}
+                <div style={{ display: 'flex', gap: 8, direction: 'ltr' }}>
+                  {/* قائمة الساعة */}
+                  <select
+                    value={time ? time.split(':').at(0) : ''}
+                    onChange={(e) => {
+                      const newH = e.target.value;
+                      if (!newH) {
+                        setTime('');
+                        setTimeNotice(null);
+                        return;
+                      }
+                      const currentM = time ? time.split(':').at(1) : '00';
+                      pickTime(newH, currentM);
+                    }}
+                    className="input-modern"
+                    style={{ flex: 1, background: '#ffffff', fontSize: 15, fontWeight: 800, color: '#312e81', textAlign: 'center', cursor: 'pointer' }}
+                    required
+                  >
+                    <option value="">الساعة</option>
+                    {availableHours24.map((hh) => (
+                      <option key={hh} value={hh}>{hh}</option>
+                    ))}
+                  </select>
+
+                  <span style={{ alignSelf: 'center', fontSize: 20, fontWeight: 900, color: '#4f46e5' }}>:</span>
+
+                  {/* قائمة الدقيقة */}
+                  <select
+                    value={time ? time.split(':').at(1) : '00'}
+                    disabled={!time}
+                    onChange={(e) => {
+                      const currentH = time.split(':').at(0);
+                      pickTime(currentH, e.target.value);
+                    }}
+                    className="input-modern"
+                    style={{ flex: 1, background: '#ffffff', fontSize: 15, fontWeight: 800, color: '#312e81', textAlign: 'center', cursor: 'pointer' }}
+                  >
+                    {['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map((mm) => {
+                      const hPart = time ? time.split(':').at(0) : '';
+                      const isBusy = hPart && bookedTimes.includes(`${hPart}:${mm}`);
+                      return (
+                        <option key={mm} value={mm}>
+                          {mm} {isBusy ? '(محجوز)' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
 
                 {/* إشعار حالة الوقت واقتراح أقرب موعد متاح */}
                 {timeNotice && (
