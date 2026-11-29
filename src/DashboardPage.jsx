@@ -74,6 +74,18 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [breakStart, setBreakStart] = useState('13:00');
   const [breakEnd, setBreakEnd] = useState('14:00');
   const [savingSettings, setSavingSettings] = useState(false);
+    const [bookingFilter, setBookingFilter] = useState('all');
+  const [showManualModal, setShowManualModal] = useState(false);
+  const [manualName, setManualName] = useState('');
+  const [manualPhone, setManualPhone] = useState('');
+  const [manualServiceId, setManualServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
+  const [manualDate, setManualDate] = useState(new Date().toISOString().split('T').at(0));
+  const [manualTime, setManualTime] = useState('');
+  const [savingManual, setSavingManual] = useState(false);
+
+  const initialPortfolio = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
+  const [portfolioUrls, setPortfolioUrls] = useState(initialPortfolio);
+  const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
 
 
   const [showScanner, setShowScanner] = useState(false);
@@ -572,6 +584,67 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     }
     return result.length > 0 ? result : [workStart, workEnd];
   };
+  const handleAddManualBooking = async (e) => {
+    e.preventDefault();
+    if (!manualName.trim() || !manualPhone.trim() || !manualDate || !manualTime) {
+      return alert('يرجى إدخال الاسم والهاتف والتاريخ والساعة.');
+    }
+
+    const conflict = bookings.find(
+      (b) => b.booking_date === manualDate && b.booking_time === manualTime && b.status !== 'rejected'
+    );
+    if (conflict) {
+      return alert(`تنبيه: هذا التوقيت (${manualTime}) محجوز مسبقاً للزبون ${conflict.client_name}.`);
+    }
+
+    setSavingManual(true);
+    const { error } = await supabase.from('bookings').insert([{
+      provider_id: provider.id,
+      service_id: manualServiceId || (services.at(0) ? services.at(0).id : null),
+      client_name: manualName.trim(),
+      client_phone: manualPhone.trim(),
+      booking_date: manualDate,
+      booking_time: manualTime,
+      status: 'confirmed',
+      ai_note: 'حجز يدوي مباشر من لوحة صاحب المشروع'
+    }]);
+    setSavingManual(false);
+
+    if (error) return alert('خطأ أثناء تسجيل الموعد: ' + error.message);
+
+    alert('تم تسجيل الموعد اليدوي وتأكيده بنجاح.');
+    setManualName('');
+    setManualPhone('');
+    setManualTime('');
+    setShowManualModal(false);
+    if (onRefresh) onRefresh();
+  };
+
+  const handlePortfolioUpload = async (e) => {
+    const file = e.target.files ? e.target.files.item(0) : null;
+    if (!file) return;
+    if (portfolioUrls.length >= 4) {
+      return alert('الحد الأقصى هو 4 صور لمعرض الأعمال.');
+    }
+    setUploadingPortfolio(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const fileName = 'portfolio/' + provider.id + '_' + Date.now() + '.' + ext;
+      const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, file);
+      if (upErr) throw upErr;
+      const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
+      setPortfolioUrls((prev) => [...prev, urlData.publicUrl]);
+    } catch (err) {
+      alert('تعذر رفع الصورة: ' + err.message);
+    } finally {
+      setUploadingPortfolio(false);
+      e.target.value = '';
+    }
+  };
+
+  const removePortfolioImage = (idx) => {
+    setPortfolioUrls((prev) => prev.filter((_, i) => i !== idx));
+  };
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
@@ -596,6 +669,10 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         logo_url: logoUrl.trim() || null,
         google_maps_url: googleMapsUrl.trim() || null,
         bio: bio.trim() || null
+                logo_url: logoUrl.trim() || null,
+        google_maps_url: googleMapsUrl.trim() || null,
+        bio: bio.trim() || null,
+        portfolio_urls: portfolioUrls
       })
       .eq('id', provider.id);
 
@@ -1039,265 +1116,380 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             )}
           </div>
         )}
-        {tab === 'bookings' && (
-          <div>
-            <div style={{ marginBottom: 14 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !showScanner;
-                  setShowScanner(next);
-                  if (!next) stopCamera();
-                }}
-                style={{
-                  ...(showScanner ? secondaryBtn : primaryBtn),
-                  width: '100%',
-                  padding: '11px 14px',
-                  fontSize: 13
-                }}
-              >
-                {showScanner ? 'إغلاق التحقق من التذاكر' : 'التحقق من تذكرة (مسح QR أو بحث)'}
-              </button>
+               {tab === 'bookings' && (() => {
+          const todayStr = new Date().toISOString().split('T').at(0);
+          const tomorrowObj = new Date();
+          tomorrowObj.setDate(tomorrowObj.getDate() + 1);
+          const tomorrowStr = tomorrowObj.toISOString().split('T').at(0);
 
-              {showScanner && (
-                <div style={{ background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, marginTop: 10 }}>
-                  <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+          const todayCount = bookings.filter((b) => b.booking_date === todayStr).length;
+          const tomorrowCount = bookings.filter((b) => b.booking_date === tomorrowStr).length;
+
+          const filteredBookings = bookings
+            .filter((b) => {
+              if (bookingFilter === 'today') return b.booking_date === todayStr;
+              if (bookingFilter === 'tomorrow') return b.booking_date === tomorrowStr;
+              return true;
+            })
+            .sort((a, b) => String(a.booking_date + a.booking_time).localeCompare(String(b.booking_date + b.booking_time)));
+
+          return (
+            <div>
+              {/* زر إضافة حجز يدوي سريع */}
+              <div style={{ marginBottom: 12 }}>
+                <button
+                  type="button"
+                  onClick={() => setShowManualModal(!showManualModal)}
+                  className={showManualModal ? 'btn-modern-secondary' : 'btn-modern-accent'}
+                  style={{ width: '100%', padding: '11px 14px', fontSize: 13 }}
+                >
+                  {showManualModal ? 'إغلاق نموذج الحجز اليدوي' : '+ حجز موعد يدوي (هاتفي / مباشر)'}
+                </button>
+
+                {showManualModal && (
+                  <form onSubmit={handleAddManualBooking} style={{ background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, marginTop: 10 }}>
+                    <strong style={{ display: 'block', fontSize: 13, color: '#312e81', marginBottom: 10 }}>
+                      تسجيل موعد جديد مباشرة
+                    </strong>
                     <input
                       type="text"
-                      placeholder="رقم التذكرة (3RB-...) أو اسم الزبون أو الهاتف"
-                      value={ticketQuery}
-                      onChange={(e) => setTicketQuery(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && findBookingByText(ticketQuery)}
-                      style={{ ...inputStyle, margin: 0, flex: 1, fontSize: 13, background: '#ffffff' }}
+                      placeholder="اسم الزبون"
+                      value={manualName}
+                      onChange={(e) => setManualName(e.target.value)}
+                      style={{ ...inputStyle, background: '#ffffff' }}
+                      required
                     />
-                    <button
-                      type="button"
-                      onClick={() => findBookingByText(ticketQuery)}
-                      style={{ ...primaryBtn, padding: '0 14px' }}
-                    >
-                      بحث
+                    <input
+                      type="tel"
+                      placeholder="رقم الهاتف (06XXXXXXXX)"
+                      value={manualPhone}
+                      onChange={(e) => setManualPhone(e.target.value)}
+                      style={{ ...inputStyle, background: '#ffffff' }}
+                      required
+                    />
+                    {services.length > 0 && (
+                      <select
+                        value={manualServiceId}
+                        onChange={(e) => setManualServiceId(e.target.value)}
+                        style={{ ...inputStyle, background: '#ffffff' }}
+                      >
+                        {services.map((s) => (
+                          <option key={s.id} value={s.id}>{s.title} ({s.total_price} درهم)</option>
+                        ))}
+                      </select>
+                    )}
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        type="date"
+                        value={manualDate}
+                        onChange={(e) => setManualDate(e.target.value)}
+                        style={{ ...inputStyle, flex: 1, background: '#ffffff' }}
+                        required
+                      />
+                      <input
+                        type="time"
+                        value={manualTime}
+                        onChange={(e) => setManualTime(e.target.value)}
+                        style={{ ...inputStyle, flex: 1, background: '#ffffff', direction: 'ltr' }}
+                        required
+                      />
+                    </div>
+                    <button type="submit" disabled={savingManual} className="btn-modern-primary" style={{ width: '100%', padding: 10 }}>
+                      {savingManual ? 'جاري التسجيل...' : 'تأكيد وحفظ الموعد'}
                     </button>
+                  </form>
+                )}
+              </div>
+              {/* أداة التحقق من التذاكر (مسح QR أو بحث) */}
+              <div style={{ marginBottom: 14 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showScanner;
+                    setShowScanner(next);
+                    if (!next) stopCamera();
+                  }}
+                  style={{
+                    ...(showScanner ? secondaryBtn : primaryBtn),
+                    width: '100%',
+                    padding: '11px 14px',
+                    fontSize: 13
+                  }}
+                >
+                  {showScanner ? 'إغلاق التحقق من التذاكر' : 'التحقق من تذكرة (مسح QR أو بحث)'}
+                </button>
+
+                {showScanner && (
+                  <div style={{ background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, marginTop: 10 }}>
+                    <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                      <input
+                        type="text"
+                        placeholder="رقم التذكرة (3RB-...) أو اسم الزبون أو الهاتف"
+                        value={ticketQuery}
+                        onChange={(e) => setTicketQuery(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && findBookingByText(ticketQuery)}
+                        style={{ ...inputStyle, margin: 0, flex: 1, fontSize: 13, background: '#ffffff' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => findBookingByText(ticketQuery)}
+                        style={{ ...primaryBtn, padding: '0 14px' }}
+                      >
+                        بحث
+                      </button>
+                    </div>
+
+                    {!scanningCamera ? (
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          onClick={startCameraScan}
+                          style={{ ...secondaryBtn, flex: 1, padding: 9 }}
+                        >
+                          فتح الكاميرا
+                        </button>
+                        <label
+                          style={{ ...secondaryBtn, flex: 1, padding: 9, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                        >
+                          رفع صورة التذكرة
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleQrImageUpload}
+                            style={{ display: 'none' }}
+                          />
+                        </label>
+                      </div>
+                    ) : (
+                      <div style={{ textAlign: 'center' }}>
+                        <video ref={videoRef} style={{ width: '100%', maxHeight: 240, borderRadius: 10, background: '#000' }} playsInline muted />
+                        <button
+                          type="button"
+                          onClick={stopCamera}
+                          style={{ marginTop: 8, background: '#dc2626', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+                        >
+                          إيقاف الكاميرا
+                        </button>
+                      </div>
+                    )}
+
+                    {scanError && (
+                      <div style={{ background: '#fef2f2', color: '#b91c1c', padding: 9, borderRadius: 8, fontSize: 12, fontWeight: 700, marginTop: 10, border: '1px solid #fecaca' }}>
+                        {scanError}
+                      </div>
+                    )}
+
+                    {scannedBooking && (
+                      <div style={{ background: '#ffffff', border: '1.5px solid #4f46e5', borderRadius: 12, padding: 12, marginTop: 10 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedClientPhone(scannedBooking.client_phone)}
+                            style={{ background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 800, color: '#4f46e5', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
+                          >
+                            {scannedBooking.client_name}
+                          </button>
+                          <span style={{
+                            padding: '3px 9px', borderRadius: 6, fontSize: 11, fontWeight: 700,
+                            background: scannedBooking.status === 'confirmed' ? '#ecfdf5' : scannedBooking.status === 'rejected' ? '#fef2f2' : '#fffbeb',
+                            color: scannedBooking.status === 'confirmed' ? '#065f46' : scannedBooking.status === 'rejected' ? '#991b1b' : '#92400e'
+                          }}>
+                            {scannedBooking.status === 'confirmed' ? 'مؤكد' : scannedBooking.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12, color: '#334155', fontWeight: 600 }}>
+                          التاريخ: {scannedBooking.booking_date} | الساعة: {scannedBooking.booking_time}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, fontFamily: 'monospace' }}>
+                          {scannedBooking.client_phone}
+                        </div>
+                        {scannedBooking.status !== 'confirmed' && (
+                          <button
+                            type="button"
+                            onClick={() => updateStatus(scannedBooking, 'confirmed')}
+                            className="btn-modern-accent"
+                            style={{ width: '100%', marginTop: 10, padding: 9 }}
+                          >
+                            تأكيد الحجز
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
+                )}
+              </div>
 
-                  {!scanningCamera ? (
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button
-                        type="button"
-                        onClick={startCameraScan}
-                        style={{ ...secondaryBtn, flex: 1, padding: 9 }}
-                      >
-                        فتح الكاميرا
-                      </button>
-                      <label
-                        style={{ ...secondaryBtn, flex: 1, padding: 9, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                      >
-                        رفع صورة التذكرة
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleQrImageUpload}
-                          style={{ display: 'none' }}
-                        />
-                      </label>
-                    </div>
-                  ) : (
-                    <div style={{ textAlign: 'center' }}>
-                      <video ref={videoRef} style={{ width: '100%', maxHeight: 240, borderRadius: 10, background: '#000' }} playsInline muted />
-                      <button
-                        type="button"
-                        onClick={stopCamera}
-                        style={{ marginTop: 8, background: '#dc2626', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
-                      >
-                        إيقاف الكاميرا
-                      </button>
-                    </div>
-                  )}
-
-                  {scanError && (
-                    <div style={{ background: '#fef2f2', color: '#b91c1c', padding: 9, borderRadius: 8, fontSize: 12, fontWeight: 700, marginTop: 10, border: '1px solid #fecaca' }}>
-                      {scanError}
-                    </div>
-                  )}
-
-                  {scannedBooking && (
-                    <div style={{ background: '#ffffff', border: '1.5px solid #4f46e5', borderRadius: 12, padding: 12, marginTop: 10 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedClientPhone(scannedBooking.client_phone)}
-                          style={{ background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 800, color: '#4f46e5', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
-                        >
-                          {scannedBooking.client_name}
-                        </button>
-                        <span style={{
-                          padding: '3px 9px', borderRadius: 6, fontSize: 11, fontWeight: 700,
-                          background: scannedBooking.status === 'confirmed' ? '#ecfdf5' : scannedBooking.status === 'rejected' ? '#fef2f2' : '#fffbeb',
-                          color: scannedBooking.status === 'confirmed' ? '#065f46' : scannedBooking.status === 'rejected' ? '#991b1b' : '#92400e'
-                        }}>
-                          {scannedBooking.status === 'confirmed' ? 'مؤكد' : scannedBooking.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 12, color: '#334155', fontWeight: 600 }}>
-                        التاريخ: {scannedBooking.booking_date} | الساعة: {scannedBooking.booking_time}
-                      </div>
-                      <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, fontFamily: 'monospace' }}>
-                        {scannedBooking.client_phone}
-                      </div>
-                      {scannedBooking.status !== 'confirmed' && (
-                        <button
-                          type="button"
-                          onClick={() => updateStatus(scannedBooking, 'confirmed')}
-                          className="btn-modern-accent"
-                          style={{ width: '100%', marginTop: 10, padding: 9 }}
-                        >
-                          تأكيد الحجز
-                        </button>
-                      )}
-                    </div>
-                  )}
+              {/* شريط التصفية السريعة: الكل / اليوم / غداً */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 12, background: '#f1f5f9', padding: 4, borderRadius: 12, border: '1px solid #e2e8f0' }}>
+                {[
+                  { id: 'all', label: `الكل (${bookings.length})` },
+                  { id: 'today', label: `اليوم (${todayCount})` },
+                  { id: 'tomorrow', label: `غداً (${tomorrowCount})` }
+                ].map((flt) => (
+                  <button
+                    key={flt.id}
+                    type="button"
+                    onClick={() => setBookingFilter(flt.id)}
+                    style={{
+                      flex: 1,
+                      padding: '7px 6px',
+                      borderRadius: 9,
+                      border: 'none',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      background: bookingFilter === flt.id ? '#ffffff' : 'transparent',
+                      color: bookingFilter === flt.id ? '#4f46e5' : '#64748b',
+                      boxShadow: bookingFilter === flt.id ? '0 2px 6px rgba(15,23,42,0.08)' : 'none'
+                    }}
+                  >
+                    {flt.label}
+                  </button>
+                ))}
+              </div>
+              {filteredBookings.length === 0 && (
+                <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13, padding: 28, background: '#f8fafc', borderRadius: 12, border: '1px solid #e2e8f0' }}>
+                  لا توجد حجوزات في هذا التصنيف حالياً.
                 </div>
               )}
-            </div>
-            {bookings.length === 0 && (
-              <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13, padding: 28, background: '#f8fafc', borderRadius: 12, border: '1px solid #e2e8f0' }}>
-                لا توجد حجوزات مسجلة حالياً. شارك رابط الحجز لاستقبال أول موعد.
-              </div>
-            )}
 
-            {bookings.map((b) => (
-              <div key={b.id} className="card-modern" style={{ padding: 14, marginBottom: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedClientPhone(b.client_phone)}
-                    style={{ background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 800, color: '#4f46e5', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
-                  >
-                    {b.client_name}
-                  </button>
+              {filteredBookings.map((b) => (
+                <div key={b.id} className="card-modern" style={{ padding: 14, marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedClientPhone(b.client_phone)}
+                      style={{ background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 800, color: '#4f46e5', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
+                    >
+                      {b.client_name}
+                    </button>
 
-                  <span style={{
-                    padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
-                    background: b.status === 'confirmed' ? '#ecfdf5' : b.status === 'rejected' ? '#fef2f2' : '#fffbeb',
-                    color: b.status === 'confirmed' ? '#065f46' : b.status === 'rejected' ? '#991b1b' : '#92400e'
-                  }}>
-                    {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
-                  </span>
-                </div>
+                    <span style={{
+                      padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
+                      background: b.status === 'confirmed' ? '#ecfdf5' : b.status === 'rejected' ? '#fef2f2' : '#fffbeb',
+                      color: b.status === 'confirmed' ? '#065f46' : b.status === 'rejected' ? '#991b1b' : '#92400e'
+                    }}>
+                      {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                    </span>
+                  </div>
 
-                <div style={{ fontSize: 13, color: '#334155', fontWeight: 600, marginTop: 6 }}>
-                  التاريخ: {b.booking_date} | الساعة: {b.booking_time}
-                </div>
-                <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, fontFamily: 'monospace' }}>
-                  {b.client_phone}
-                </div>
+                  <div style={{ fontSize: 13, color: '#334155', fontWeight: 600, marginTop: 6 }}>
+                    التاريخ: {b.booking_date} | الساعة: {b.booking_time}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, fontFamily: 'monospace' }}>
+                    {b.client_phone}
+                  </div>
 
-                {(() => {
-                  const plan = String(provider.plan_type || 'trial').toLowerCase();
-                  const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
-                  const hasAiAccess = !isExpired && (plan === 'premium' || plan === 'trial');
-                  const aiSummary = receiptReports[b.id] || b.ai_note;
-                  const isAutoApproved = b.status === 'confirmed' && aiSummary && aiSummary.includes('✅');
+                  {(() => {
+                    const plan = String(provider.plan_type || 'trial').toLowerCase();
+                    const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
+                    const hasAiAccess = !isExpired && (plan === 'premium' || plan === 'trial');
+                    const aiSummary = receiptReports[b.id] || b.ai_note;
+                    const isAutoApproved = b.status === 'confirmed' && aiSummary && aiSummary.includes('✅');
 
-                  return (
-                    <>
-                      {b.receipt_url && (
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
-                          <a
-                            href={b.receipt_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            style={{ ...secondaryBtn, textDecoration: 'none', padding: '6px 10px', fontSize: 11 }}
-                          >
-                            عرض الوصل
-                          </a>
-
-                          {hasAiAccess && (
-                            <button
-                              type="button"
-                              disabled={checkingReceiptId === b.id}
-                              onClick={() => handleVerifyReceiptAI(b)}
-                              style={{ ...secondaryBtn, padding: '6px 10px', fontSize: 11 }}
+                    return (
+                      <>
+                        {b.receipt_url && (
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+                            <a
+                              href={b.receipt_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ ...secondaryBtn, textDecoration: 'none', padding: '6px 10px', fontSize: 11 }}
                             >
-                              {checkingReceiptId === b.id ? 'جاري الفحص...' : 'إعادة فحص الوصل'}
-                            </button>
-                          )}
-                        </div>
-                      )}
+                              عرض الوصل
+                            </a>
 
-                      {aiSummary && (
-                        <div
-                          style={{
-                            marginTop: 10,
-                            padding: '10px 12px',
-                            borderRadius: 10,
-                            fontSize: 12,
-                            lineHeight: 1.6,
-                            fontWeight: 600,
-                            background: isAutoApproved ? '#ecfdf5' : '#fef2f2',
-                            border: isAutoApproved ? '1px solid #a7f3d0' : '1px solid #fecaca',
-                            color: isAutoApproved ? '#065f46' : '#991b1b'
-                          }}
-                        >
-                          <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 2 }}>
-                            {isAutoApproved ? 'تم التحقق والتأكيد تلقائياً:' : 'ملاحظة التدقيق الآلي:'}
+                            {hasAiAccess && (
+                              <button
+                                type="button"
+                                disabled={checkingReceiptId === b.id}
+                                onClick={() => handleVerifyReceiptAI(b)}
+                                style={{ ...secondaryBtn, padding: '6px 10px', fontSize: 11 }}
+                              >
+                                {checkingReceiptId === b.id ? 'جاري الفحص...' : 'إعادة فحص الوصل'}
+                              </button>
+                            )}
                           </div>
-                          <div>{aiSummary}</div>
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
+                        )}
 
-                <div style={{ display: 'flex', gap: 6, marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f5f9', flexWrap: 'wrap' }}>
-                  {b.status !== 'confirmed' && (
-                    <button
-                      type="button"
-                      disabled={updatingId === b.id}
-                      onClick={() => updateStatus(b, 'confirmed')}
-                      className="btn-modern-accent"
-                      style={{ flex: 1, padding: '8px 12px', fontSize: 12 }}
-                    >
-                      {updatingId === b.id ? 'جاري التنفيذ...' : 'قبول وتأكيد'}
-                    </button>
-                  )}
+                        {aiSummary && (
+                          <div
+                            style={{
+                              marginTop: 10,
+                              padding: '10px 12px',
+                              borderRadius: 10,
+                              fontSize: 12,
+                              lineHeight: 1.6,
+                              fontWeight: 600,
+                              background: isAutoApproved ? '#ecfdf5' : '#fef2f2',
+                              border: isAutoApproved ? '1px solid #a7f3d0' : '1px solid #fecaca',
+                              color: isAutoApproved ? '#065f46' : '#991b1b'
+                            }}
+                          >
+                            <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 2 }}>
+                              {isAutoApproved ? 'تم التحقق والتأكيد تلقائياً:' : 'ملاحظة التدقيق الآلي:'}
+                            </div>
+                            <div>{aiSummary}</div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
 
-                  {b.status === 'confirmed' && (
-                    <a
-                      href={getWhatsAppUrl(b)}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ ...secondaryBtn, flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 12 }}
-                    >
-                      مراسلة عبر واتساب
-                    </a>
-                  )}
+                  <div style={{ display: 'flex', gap: 6, marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f5f9', flexWrap: 'wrap' }}>
+                    {b.status !== 'confirmed' && (
+                      <button
+                        type="button"
+                        disabled={updatingId === b.id}
+                        onClick={() => updateStatus(b, 'confirmed')}
+                        className="btn-modern-accent"
+                        style={{ flex: 1, padding: '8px 12px', fontSize: 12 }}
+                      >
+                        {updatingId === b.id ? 'جاري التنفيذ...' : 'قبول وتأكيد'}
+                      </button>
+                    )}
 
-                  {b.status === 'confirmed' && (
-                    <button
-                      type="button"
-                      disabled={updatingId === b.id}
-                      onClick={() => handleSendReminder(b)}
-                      style={{ ...secondaryBtn, padding: '8px 10px', fontSize: 12, color: b.reminder_sent ? '#94a3b8' : '#0f172a' }}
-                    >
-                      {b.reminder_sent ? 'تم التذكير' : 'تذكير'}
-                    </button>
-                  )}
+                    {b.status === 'confirmed' && (
+                      <a
+                        href={getWhatsAppUrl(b)}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ ...secondaryBtn, flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 12 }}
+                      >
+                        مراسلة عبر واتساب
+                      </a>
+                    )}
 
-                  {b.status !== 'rejected' && (
-                    <button
-                      type="button"
-                      disabled={updatingId === b.id}
-                      onClick={() => updateStatus(b, 'rejected')}
-                      style={{ ...secondaryBtn, padding: '8px 10px', fontSize: 12, color: '#b91c1c', borderColor: '#fecaca' }}
-                    >
-                      رفض
-                    </button>
-                  )}
+                    {b.status === 'confirmed' && (
+                      <button
+                        type="button"
+                        disabled={updatingId === b.id}
+                        onClick={() => handleSendReminder(b)}
+                        style={{ ...secondaryBtn, padding: '8px 10px', fontSize: 12, color: b.reminder_sent ? '#94a3b8' : '#0f172a' }}
+                      >
+                        {b.reminder_sent ? 'تم التذكير' : 'تذكير'}
+                      </button>
+                    )}
+
+                    {b.status !== 'rejected' && (
+                      <button
+                        type="button"
+                        disabled={updatingId === b.id}
+                        onClick={() => updateStatus(b, 'rejected')}
+                        style={{ ...secondaryBtn, padding: '8px 10px', fontSize: 12, color: '#b91c1c', borderColor: '#fecaca' }}
+                      >
+                        رفض
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          );
+        })()}
+
         {tab === 'services' && (
           <div>
             <div style={sectionCard}>
@@ -1446,6 +1638,50 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                 />
+                                <div style={{ marginTop: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
+                      معرض صور الأعمال / المحل (حتى 4 صور)
+                    </label>
+                    <span style={{ fontSize: 11, color: '#4f46e5', fontWeight: 700 }}>
+                      {portfolioUrls.length} / 4
+                    </span>
+                  </div>
+
+                  {portfolioUrls.length < 4 && (
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePortfolioUpload}
+                      disabled={uploadingPortfolio}
+                      style={{ fontSize: 12, width: '100%', marginBottom: 8 }}
+                    />
+                  )}
+
+                  {uploadingPortfolio && (
+                    <div style={{ fontSize: 12, color: '#4f46e5', fontWeight: 700, marginBottom: 8 }}>
+                      جاري رفع الصورة...
+                    </div>
+                  )}
+
+                  {portfolioUrls.length > 0 && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                      {portfolioUrls.map((imgUrl, idx) => (
+                        <div key={idx} style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid #cbd5e1', aspectRatio: '1 / 1' }}>
+                          <img src={imgUrl} alt={`Work ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <button
+                            type="button"
+                            onClick={() => removePortfolioImage(idx)}
+                            style={{ position: 'absolute', top: 3, right: 3, background: 'rgba(220,38,38,0.9)', color: '#fff', border: 'none', borderRadius: '50%', width: 20, height: 20, fontSize: 11, fontWeight: 800, cursor: 'pointer', lineHeight: '20px', padding: 0 }}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
               </div>
               <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>الحسابات البنكية وطرق الدفع</strong>
