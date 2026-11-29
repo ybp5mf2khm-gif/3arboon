@@ -884,7 +884,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                 })}
                   
           </div>
-
+           )}
                      {/* الخطوة 2: اختيار التاريخ والوقت */}
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
