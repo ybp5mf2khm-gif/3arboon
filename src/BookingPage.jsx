@@ -882,8 +882,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                     </div>
                   );
                 })}
-              </div>
-           
+                  
           </div>
 
                      {/* الخطوة 2: اختيار التاريخ والوقت */}
