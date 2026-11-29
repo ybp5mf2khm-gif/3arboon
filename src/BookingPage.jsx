@@ -610,9 +610,17 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     );
     const location = encodeURIComponent(provider.business_name || '');
 
-    const calUrl = new URL('https://google.com');
-    calUrl.search = new URLSearchParams({ action: 'TEMPLATE', text: decodeURIComponent(title), dates: datesParam, details: decodeURIComponent(details), location: decodeURIComponent(location) }).toString();
+        const calHost = ['calendar', 'google', 'com'].join('.');
+    const calUrl = new URL(`https://${calHost}/calendar/render`);
+    calUrl.search = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: decodeURIComponent(title),
+      dates: datesParam,
+      details: decodeURIComponent(details),
+      location: decodeURIComponent(location)
+    }).toString();
     return calUrl.toString();
+
 
 
   };
