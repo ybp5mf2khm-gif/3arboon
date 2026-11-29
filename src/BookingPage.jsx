@@ -966,145 +966,49 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   </span>
                 </div>
 
-                {/* زر الساعة الواحدة العصرية */}
-                <button
-                  type="button"
-                  onClick={() => setShowClockModal(!showClockModal)}
-                  className="btn-modern-secondary"
-                  style={{
-                    width: '100%',
-                    padding: '13px 16px',
-                    borderRadius: 14,
-                    background: '#ffffff',
-                    border: time ? '2px solid #4f46e5' : '1.5px solid #c7d2fe',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    boxShadow: '0 4px 14px rgba(79, 70, 229, 0.08)'
+                               {/* قائمة منسدلة واحدة لاختيار الساعة */}
+                <select
+                  value={time}
+                  onChange={(e) => {
+                    const chosen = e.target.value;
+                    if (!chosen) {
+                      setTime('');
+                      setTimeNotice(null);
+                      return;
+                    }
+                    if (bookedTimes.includes(chosen)) {
+                      const nearest = findNearestAvailableSlot(chosen);
+                      setTime('');
+                      setTimeNotice({
+                        type: 'busy',
+                        text: `عذراً، الموعد في الساعة ${chosen} محجوز مسبقاً.`,
+                        suggested: nearest
+                      });
+                    } else {
+                      setTime(chosen);
+                      setTimeNotice(null);
+                    }
                   }}
+                  className="input-modern"
+                  style={{
+                    background: '#ffffff',
+                    fontSize: 15,
+                    fontWeight: 800,
+                    color: '#312e81',
+                    cursor: 'pointer'
+                  }}
+                  required
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ width: 34, height: 34, borderRadius: 10, background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-                        <circle cx="12" cy="12" r="10" />
-                        <polyline points="12 6 12 12 16 14" />
-                      </svg>
-                    </span>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>الساعة المختارة</div>
-                      <div style={{ fontSize: 17, fontWeight: 900, color: time ? '#312e81' : '#94a3b8', fontFamily: 'monospace', direction: 'ltr' }}>
-                        {time || '-- : --'}
-                      </div>
-                    </div>
-                  </div>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#4f46e5', background: '#eef2ff', padding: '5px 11px', borderRadius: 9 }}>
-                    {showClockModal ? 'إغلاق ▲' : 'ضبط الوقت ▼'}
-                  </span>
-                </button>
-                {/* الساعة الرقمية المنبثقة 24 ساعة */}
-                {showClockModal && (
-                  <div
-                    style={{
-                      marginTop: 10,
-                      background: 'linear-gradient(145deg, #1e1b4b 0%, #312e81 100%)',
-                      color: '#ffffff',
-                      borderRadius: 18,
-                      padding: 16,
-                      boxShadow: '0 16px 36px rgba(30, 27, 75, 0.35)',
-                      border: '1px solid rgba(199, 210, 254, 0.25)'
-                    }}
-                  >
-                    {/* شاشة العرض الرقمية العلوية */}
-                    <div style={{ textAlign: 'center', marginBottom: 14, padding: '10px', background: 'rgba(255,255,255,0.08)', borderRadius: 14, border: '1px solid rgba(255,255,255,0.14)' }}>
-                      <div style={{ fontSize: 10.5, color: '#a7f3d0', fontWeight: 700, letterSpacing: 0.5, marginBottom: 2 }}>
-                        توقيت 24 ساعة • اختر الساعة ثم الدقيقة
-                      </div>
-                      <div style={{ fontSize: 28, fontWeight: 900, fontFamily: 'monospace', letterSpacing: 3, color: '#ffffff', direction: 'ltr' }}>
-                        {clockHour}:{clockMinute}
-                      </div>
-                    </div>
-
-                    {/* شبكة الساعات (24h) */}
-                    <div style={{ marginBottom: 12 }}>
-                      <div style={{ fontSize: 11, color: '#c7d2fe', fontWeight: 700, marginBottom: 6 }}>
-                        1. الساعة (24h):
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, direction: 'ltr' }}>
-                        {availableHours24.map((hh) => {
-                          const isSelectedH = clockHour === hh;
-                          const allSlotsInHourBusy = ['00', '30'].every(
-                            (m) => !sortedWorkHours.includes(`${hh}:${m}`) || bookedTimes.includes(`${hh}:${m}`)
-                          );
-                          return (
-                            <button
-                              key={hh}
-                              type="button"
-                              onClick={() => applyCustomClockTime(hh, clockMinute)}
-                              style={{
-                                padding: '8px 0',
-                                borderRadius: 10,
-                                border: isSelectedH ? '1.5px solid #34d399' : '1px solid rgba(255,255,255,0.16)',
-                                background: isSelectedH ? '#10b981' : allSlotsInHourBusy ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.09)',
-                                color: '#ffffff',
-                                fontWeight: 800,
-                                fontSize: 14,
-                                fontFamily: 'monospace',
-                                cursor: 'pointer',
-                                opacity: allSlotsInHourBusy ? 0.55 : 1
-                              }}
-                            >
-                              {hh}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* اختيار الدقيقة (00 أو 30) */}
-                    <div style={{ marginBottom: 14 }}>
-                      <div style={{ fontSize: 11, color: '#c7d2fe', fontWeight: 700, marginBottom: 6 }}>
-                        2. الدقيقة:
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, direction: 'ltr' }}>
-                        {['00', '30'].map((mm) => {
-                          const slotStr = `${clockHour}:${mm}`;
-                          const isBusy = bookedTimes.includes(slotStr);
-                          const isOut = !sortedWorkHours.includes(slotStr);
-                          const isSelectedM = clockMinute === mm && !isBusy && !isOut;
-                          return (
-                            <button
-                              key={mm}
-                              type="button"
-                              onClick={() => applyCustomClockTime(clockHour, mm)}
-                              style={{
-                                padding: '10px 8px',
-                                borderRadius: 11,
-                                border: isSelectedM ? '1.5px solid #34d399' : '1px solid rgba(255,255,255,0.16)',
-                                background: isSelectedM ? '#10b981' : isBusy ? 'rgba(239, 68, 68, 0.25)' : 'rgba(255,255,255,0.09)',
-                                color: '#ffffff',
-                                fontWeight: 800,
-                                fontSize: 13.5,
-                                fontFamily: 'monospace',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              :{mm} {isBusy ? '(ممتلئ)' : isOut ? '(مغلق)' : ''}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowClockModal(false)}
-                      className="btn-modern-accent"
-                      style={{ width: '100%', padding: '10px', fontSize: 13 }}
-                    >
-                      تأكيد الوقت ({clockHour}:{clockMinute})
-                    </button>
-                  </div>
-                )}
+                  <option value="">-- اختر الساعة --</option>
+                  {sortedWorkHours.map((hr) => {
+                    const isBusy = bookedTimes.includes(hr);
+                    return (
+                      <option key={hr} value={hr}>
+                        {hr} {isBusy ? '(محجوز)' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
 
                 {/* إشعار حالة الوقت واقتراح أقرب موعد متاح */}
                 {timeNotice && (
