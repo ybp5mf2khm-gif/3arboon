@@ -152,16 +152,18 @@ export default function ClientPage({ onBack }) {
 
       const { error } = await supabase
         .from('bookings')
-        .update({
+                .update({
           booking_date: newBookingDate,
           booking_time: newBookingTime,
-          ai_note: `تم تعديل الموعد من طرف الزبون إلى ${newBookingDate} الساعة ${newBookingTime}`
+          status: 'pending',
+          ai_note: `طلب تعديل موعد من الزبون إلى ${newBookingDate} الساعة ${newBookingTime} (بانتظار تأكيد المحل)`
         })
         .eq('id', booking.id);
 
       if (error) throw error;
 
-      alert('تم تحديث موعدك بنجاح.');
+      alert('تم إرسال طلب تعديل الموعد إلى صاحب المحل بانتظار التأكيد.');
+
       setRescheduleId(null);
       if (client) await loadClientData(client.phone);
     } catch (err) {
