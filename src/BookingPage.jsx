@@ -610,7 +610,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     );
     const location = encodeURIComponent(provider.business_name || '');
 
-    return `https://google.com{title}&dates=${datesParam}&details=${details}&location=${location}`;
+        return 'https://google.com' + title + '&dates=' + datesParam + '&details=' + details + '&location=' + location;
+
   };
 
   if (bookedInfo) {
