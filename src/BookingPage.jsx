@@ -250,6 +250,90 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       return '';
     }
   };
+  const sortedWorkHours = [...defaultHours].sort();
+  const workRangeStart = sortedWorkHours.at(0) || '09:00';
+  const workRangeEnd = sortedWorkHours.at(-1) || '18:00';
+  const [rawPickedTime, setRawPickedTime] = useState('');
+  const [timeNotice, setTimeNotice] = useState(null);
+
+  const timeToMinutes = (tStr) => {
+    const [hh, mm] = String(tStr || '00:00').split(':').map(Number);
+    return (hh || 0) * 60 + (mm || 0);
+  };
+
+  const findNearestAvailableSlot = (targetTime) => {
+    const targetMins = timeToMinutes(targetTime);
+    const freeSlots = sortedWorkHours.filter((hr) => !bookedTimes.includes(hr));
+    if (freeSlots.length === 0) return null;
+
+    return freeSlots.reduce((best, curr) => {
+      const diffCurr = Math.abs(timeToMinutes(curr) - targetMins);
+      const diffBest = Math.abs(timeToMinutes(best) - targetMins);
+      return diffCurr < diffBest ? curr : best;
+    }, freeSlots.at(0));
+  };
+
+  const handleTimePickerChange = (picked) => {
+    setRawPickedTime(picked);
+    if (!picked) {
+      setTime('');
+      setTimeNotice(null);
+      return;
+    }
+
+    const pickedMins = timeToMinutes(picked);
+    const startMins = timeToMinutes(workRangeStart);
+    const endMins = timeToMinutes(workRangeEnd);
+
+    if (pickedMins < startMins || pickedMins > endMins) {
+      const nearest = findNearestAvailableSlot(picked);
+      setTime('');
+      setTimeNotice({
+        type: 'outside',
+        text: `الوقت المختار (${picked}) خارج أوقات عمل المحل (${workRangeStart} - ${workRangeEnd}).`,
+        suggested: nearest
+      });
+      return;
+    }
+
+    // تقريب الوقت المختار لأقرب نصف ساعة (00 أو 30) أو مطابقته مع الجدول
+    const [hh, mm] = picked.split(':').map(Number);
+    const roundedSlot = String(hh).padStart(2, '0') + ':' + (mm < 15 ? '00' : mm < 45 ? '30' : '00');
+    const normalizedSlot = (mm >= 45)
+      ? String(Math.min(23, hh + 1)).padStart(2, '0') + ':00'
+      : roundedSlot;
+
+    const checkSlot = sortedWorkHours.includes(picked) ? picked : normalizedSlot;
+
+    if (!sortedWorkHours.includes(checkSlot)) {
+      const nearest = findNearestAvailableSlot(picked);
+      setTime('');
+      setTimeNotice({
+        type: 'break',
+        text: `المحل في فترة استراحة أو غير متاح عند الساعة ${picked}.`,
+        suggested: nearest
+      });
+      return;
+    }
+
+    if (bookedTimes.includes(checkSlot)) {
+      const nearest = findNearestAvailableSlot(checkSlot);
+      setTime('');
+      setTimeNotice({
+        type: 'busy',
+        text: `عذراً، الموعد في الساعة ${checkSlot} محجوز مسبقاً.`,
+        suggested: nearest
+      });
+      return;
+    }
+
+    setTime(checkSlot);
+    setTimeNotice(
+      checkSlot !== picked
+        ? { type: 'ok', text: `تم ضبط الموعد على أقرب فترة متاحة: ${checkSlot}`, suggested: null }
+        : { type: 'ok', text: `الموعد متاح في الساعة ${checkSlot}`, suggested: null }
+    );
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -864,7 +948,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             )}
           </div>
 
-          {/* الخطوة 2: اختيار التاريخ والوقت */}
+                   {/* الخطوة 2: اختيار التاريخ والوقت */}
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
               2. اختر التاريخ والساعة
@@ -876,6 +960,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               onChange={(e) => {
                 setDate(e.target.value);
                 setTime('');
+                setRawPickedTime('');
+                setTimeNotice(null);
               }}
               className="input-modern"
               style={{ marginBottom: 12 }}
@@ -889,38 +975,81 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             )}
 
             {date && !isSelectedDateClosed && (
-              <div>
-                <div style={{ fontSize: 12, color: '#64748b', marginBottom: 8, fontWeight: 700 }}>
-                  {checkingSlots ? 'جاري التحقق من الأوقات المتاحة...' : 'اختر الساعة المناسبة:'}
+              <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
+                    {checkingSlots ? 'جاري فحص المواعيد...' : 'اختر الساعة المناسبة:'}
+                  </span>
+                  <span style={{ background: '#eef2ff', color: '#4f46e5', border: '1px solid #c7d2fe', padding: '3px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, direction: 'ltr' }}>
+                    {workRangeStart} — {workRangeEnd}
+                  </span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7, direction: 'ltr' }}>
-                  {defaultHours.map((hr) => {
-                    const isBooked = bookedTimes.includes(hr);
-                    const isPicked = time === hr;
-                    return (
+
+                <input
+                  type="time"
+                  min={workRangeStart}
+                  max={workRangeEnd}
+                  step="1800"
+                  value={rawPickedTime}
+                  onChange={(e) => handleTimePickerChange(e.target.value)}
+                  className="input-modern"
+                  style={{
+                    background: '#ffffff',
+                    textAlign: 'center',
+                    fontSize: 18,
+                    fontWeight: 900,
+                    letterSpacing: 1,
+                    color: '#312e81',
+                    direction: 'ltr'
+                  }}
+                  required
+                />
+
+                {timeNotice && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      background: timeNotice.type === 'ok' ? '#ecfdf5' : '#fffbeb',
+                      border: timeNotice.type === 'ok' ? '1px solid #a7f3d0' : '1px solid #fde68a',
+                      color: timeNotice.type === 'ok' ? '#065f46' : '#92400e'
+                    }}
+                  >
+                    <div>{timeNotice.text}</div>
+
+                    {timeNotice.suggested && (
                       <button
-                        key={hr}
                         type="button"
-                        disabled={isBooked}
-                        onClick={() => setTime(hr)}
-                        className={isPicked ? 'btn-modern-primary' : 'btn-modern-secondary'}
-                        style={{
-                          padding: '9px 4px',
-                          borderRadius: 10,
-                          fontSize: 13,
-                          opacity: isBooked ? 0.45 : 1,
-                          textDecoration: isBooked ? 'line-through' : 'none',
-                          cursor: isBooked ? 'not-allowed' : 'pointer'
+                        onClick={() => {
+                          setRawPickedTime(timeNotice.suggested);
+                          setTime(timeNotice.suggested);
+                          setTimeNotice({
+                            type: 'ok',
+                            text: `تم اختيار أقرب موعد متاح: ${timeNotice.suggested}`,
+                            suggested: null
+                          });
                         }}
+                        className="btn-modern-accent"
+                        style={{ marginTop: 8, width: '100%', padding: '9px 12px', fontSize: 12.5 }}
                       >
-                        {hr}
+                        اختيار أقرب وقت متاح ({timeNotice.suggested})
                       </button>
-                    );
-                  })}
-                </div>
+                    )}
+
+                    {!timeNotice.suggested && timeNotice.type !== 'ok' && (
+                      <div style={{ marginTop: 4, fontSize: 11.5, color: '#b91c1c' }}>
+                        جميع مواعيد هذا اليوم ممتلئة بالكامل، يرجى اختيار يوم آخر.
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
+
           {/* الخطوة 3: بيانات الزبون وتحويل العربون */}
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
             <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
