@@ -74,7 +74,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [breakStart, setBreakStart] = useState('13:00');
   const [breakEnd, setBreakEnd] = useState('14:00');
   const [savingSettings, setSavingSettings] = useState(false);
-    const [bookingFilter, setBookingFilter] = useState('all');
+     const [bookingFilter, setBookingFilter] = useState('pending');
+  const [archiveSubFilter, setArchiveSubFilter] = useState('confirmed');
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualName, setManualName] = useState('');
   const [manualPhone, setManualPhone] = useState('');
@@ -1113,22 +1114,44 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             )}
           </div>
         )}
-               {tab === 'bookings' && (() => {
-          const todayStr = new Date().toISOString().split('T').at(0);
-          const tomorrowObj = new Date();
-          tomorrowObj.setDate(tomorrowObj.getDate() + 1);
-          const tomorrowStr = tomorrowObj.toISOString().split('T').at(0);
+                     {tab === 'bookings' && (() => {
+          const now = new Date();
+          const pad2 = (n) => String(n).padStart(2, '0');
+          const currentStamp = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
 
-          const todayCount = bookings.filter((b) => b.booking_date === todayStr).length;
-          const tomorrowCount = bookings.filter((b) => b.booking_date === tomorrowStr).length;
+          const isArchivedBooking = (b) => {
+            const bStamp = `${b.booking_date || ''} ${b.booking_time || '00:00'}`;
+            return bStamp <= currentStamp;
+          };
 
-          const filteredBookings = bookings
-            .filter((b) => {
-              if (bookingFilter === 'today') return b.booking_date === todayStr;
-              if (bookingFilter === 'tomorrow') return b.booking_date === tomorrowStr;
-              return true;
-            })
+          const activeBookings = bookings.filter((b) => !isArchivedBooking(b));
+          const archivedBookings = bookings.filter((b) => isArchivedBooking(b));
+
+          const pendingList = activeBookings
+            .filter((b) => b.status === 'pending')
+            .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+
+          const confirmedList = activeBookings
+            .filter((b) => b.status === 'confirmed')
             .sort((a, b) => String(a.booking_date + a.booking_time).localeCompare(String(b.booking_date + b.booking_time)));
+
+          const rejectedList = activeBookings
+            .filter((b) => b.status === 'rejected')
+            .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+
+          const archiveConfirmedList = archivedBookings
+            .filter((b) => b.status === 'confirmed')
+            .sort((a, b) => String(b.booking_date + b.booking_time).localeCompare(String(a.booking_date + a.booking_time)));
+
+          const archiveRejectedList = archivedBookings
+            .filter((b) => b.status !== 'confirmed')
+            .sort((a, b) => String(b.booking_date + b.booking_time).localeCompare(String(a.booking_date + a.booking_time)));
+
+          const filteredBookings =
+            bookingFilter === 'pending' ? pendingList :
+            bookingFilter === 'confirmed' ? confirmedList :
+            bookingFilter === 'rejected' ? rejectedList :
+            archiveSubFilter === 'confirmed' ? archiveConfirmedList : archiveRejectedList;
 
           return (
             <div>
@@ -1291,7 +1314,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                             background: scannedBooking.status === 'confirmed' ? '#ecfdf5' : scannedBooking.status === 'rejected' ? '#fef2f2' : '#fffbeb',
                             color: scannedBooking.status === 'confirmed' ? '#065f46' : scannedBooking.status === 'rejected' ? '#991b1b' : '#92400e'
                           }}>
-                            {scannedBooking.status === 'confirmed' ? 'مؤكد' : scannedBooking.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                            {scannedBooking.status === 'confirmed' ? 'مؤكد' : scannedBooking.status === 'rejected' ? 'مرفوض' : 'قيد المعالجة'}
                           </span>
                         </div>
                         <div style={{ fontSize: 12, color: '#334155', fontWeight: 600 }}>
@@ -1316,23 +1339,23 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 )}
               </div>
 
-              {/* شريط التصفية السريعة: الكل / اليوم / غداً */}
-              <div style={{ display: 'flex', gap: 6, marginBottom: 12, background: '#f1f5f9', padding: 4, borderRadius: 12, border: '1px solid #e2e8f0' }}>
+              {/* التبويبات الأربعة: قيد المعالجة / مؤكد / مرفوض / الأرشيف */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, marginBottom: 12, background: '#f1f5f9', padding: 4, borderRadius: 12, border: '1px solid #e2e8f0' }}>
                 {[
-                  { id: 'all', label: `الكل (${bookings.length})` },
-                  { id: 'today', label: `اليوم (${todayCount})` },
-                  { id: 'tomorrow', label: `غداً (${tomorrowCount})` }
+                  { id: 'pending', label: `قيد المعالجة (${pendingList.length})` },
+                  { id: 'confirmed', label: `مؤكد (${confirmedList.length})` },
+                  { id: 'rejected', label: `مرفوض (${rejectedList.length})` },
+                  { id: 'archive', label: `الأرشيف (${archivedBookings.length})` }
                 ].map((flt) => (
                   <button
                     key={flt.id}
                     type="button"
                     onClick={() => setBookingFilter(flt.id)}
                     style={{
-                      flex: 1,
-                      padding: '7px 6px',
+                      padding: '8px 4px',
                       borderRadius: 9,
                       border: 'none',
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: 800,
                       cursor: 'pointer',
                       fontFamily: 'inherit',
@@ -1345,9 +1368,51 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   </button>
                 ))}
               </div>
+
+              {/* الفرع الداخلي للأرشيف (مؤكد / مرفوض) */}
+              {bookingFilter === 'archive' && (
+                <div style={{ display: 'flex', gap: 6, marginBottom: 12, background: '#eef2ff', padding: 4, borderRadius: 10, border: '1px solid #c7d2fe' }}>
+                  <button
+                    type="button"
+                    onClick={() => setArchiveSubFilter('confirmed')}
+                    style={{
+                      flex: 1,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      border: 'none',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      background: archiveSubFilter === 'confirmed' ? '#4f46e5' : 'transparent',
+                      color: archiveSubFilter === 'confirmed' ? '#ffffff' : '#312e81'
+                    }}
+                  >
+                    مؤكد منتهي ({archiveConfirmedList.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArchiveSubFilter('rejected')}
+                    style={{
+                      flex: 1,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      border: 'none',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      background: archiveSubFilter === 'rejected' ? '#4f46e5' : 'transparent',
+                      color: archiveSubFilter === 'rejected' ? '#ffffff' : '#312e81'
+                    }}
+                  >
+                    مرفوض / ملغى ({archiveRejectedList.length})
+                  </button>
+                </div>
+              )}
               {filteredBookings.length === 0 && (
                 <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13, padding: 28, background: '#f8fafc', borderRadius: 12, border: '1px solid #e2e8f0' }}>
-                  لا توجد حجوزات في هذا التصنيف حالياً.
+                  لا توجد حجوزات في هذا القسم حالياً.
                 </div>
               )}
 
@@ -1367,7 +1432,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                       background: b.status === 'confirmed' ? '#ecfdf5' : b.status === 'rejected' ? '#fef2f2' : '#fffbeb',
                       color: b.status === 'confirmed' ? '#065f46' : b.status === 'rejected' ? '#991b1b' : '#92400e'
                     }}>
-                      {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                      {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المعالجة'}
                     </span>
                   </div>
 
@@ -1384,6 +1449,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     const hasAiAccess = !isExpired && (plan === 'premium' || plan === 'trial');
                     const aiSummary = receiptReports[b.id] || b.ai_note;
                     const isAutoApproved = b.status === 'confirmed' && aiSummary && aiSummary.includes('✅');
+                    const isRescheduleReq = aiSummary && aiSummary.includes('طلب تعديل موعد');
 
                     return (
                       <>
@@ -1420,13 +1486,13 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                               fontSize: 12,
                               lineHeight: 1.6,
                               fontWeight: 600,
-                              background: isAutoApproved ? '#ecfdf5' : '#fef2f2',
-                              border: isAutoApproved ? '1px solid #a7f3d0' : '1px solid #fecaca',
-                              color: isAutoApproved ? '#065f46' : '#991b1b'
+                              background: isRescheduleReq ? '#eef2ff' : isAutoApproved ? '#ecfdf5' : '#fef2f2',
+                              border: isRescheduleReq ? '1px solid #c7d2fe' : isAutoApproved ? '1px solid #a7f3d0' : '1px solid #fecaca',
+                              color: isRescheduleReq ? '#312e81' : isAutoApproved ? '#065f46' : '#991b1b'
                             }}
                           >
                             <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 2 }}>
-                              {isAutoApproved ? 'تم التحقق والتأكيد تلقائياً:' : 'ملاحظة التدقيق الآلي:'}
+                              {isRescheduleReq ? 'طلب تعديل موعد من الزبون:' : isAutoApproved ? 'تم التحقق والتأكيد تلقائياً:' : 'ملاحظة النظام / التدقيق:'}
                             </div>
                             <div>{aiSummary}</div>
                           </div>
@@ -1459,7 +1525,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                       </a>
                     )}
 
-                    {b.status === 'confirmed' && (
+                    {b.status === 'confirmed' && bookingFilter !== 'archive' && (
                       <button
                         type="button"
                         disabled={updatingId === b.id}
@@ -1470,7 +1536,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                       </button>
                     )}
 
-                    {b.status !== 'rejected' && (
+                    {b.status !== 'rejected' && bookingFilter !== 'archive' && (
                       <button
                         type="button"
                         disabled={updatingId === b.id}
@@ -1486,6 +1552,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             </div>
           );
         })()}
+
 
         {tab === 'services' && (
           <div>
