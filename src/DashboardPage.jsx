@@ -64,17 +64,11 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [newBank, setNewBank] = useState('CIH Bank');
   const [newAccount, setNewAccount] = useState('');
 
-  const sortedInitialHours = (Array.isArray(provider.working_hours) && provider.working_hours.length > 0)
-    ? [...provider.working_hours].sort()
-    : ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
-
-  const [workStart, setWorkStart] = useState(sortedInitialHours.at(0) || '09:00');
-  const [workEnd, setWorkEnd] = useState(sortedInitialHours.at(-1) || '18:00');
-  const [hasBreak, setHasBreak] = useState(false);
-  const [breakStart, setBreakStart] = useState('13:00');
-  const [breakEnd, setBreakEnd] = useState('14:00');
+  const initialHours = (Array.isArray(provider.working_hours) && provider.working_hours.length > 0)
+    ? provider.working_hours
+    : ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
+  const [workingHours, setWorkingHours] = useState(initialHours);
   const [savingSettings, setSavingSettings] = useState(false);
-
 
   const [showScanner, setShowScanner] = useState(false);
   const [ticketQuery, setTicketQuery] = useState('');
@@ -559,27 +553,31 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     setPaymentMethods(paymentMethods.filter((_, i) => i !== idx));
   };
 
-  const buildHoursRange = () => {
-    const result = [];
-    for (let h = 0; h <= 23; h++) {
-      for (const m of ['00', '30']) {
-        const slot = String(h).padStart(2, '0') + ':' + m;
-        if (slot >= workStart && slot <= workEnd) {
-          if (hasBreak && slot >= breakStart && slot < breakEnd) continue;
-          result.push(slot);
-        }
-      }
+  const toggleWorkingHour = (hr) => {
+    if (workingHours.includes(hr)) {
+      if (workingHours.length <= 1) return alert('يجب ترك وقت عمل واحد على الأقل.');
+      setWorkingHours(workingHours.filter((h) => h !== hr));
+    } else {
+      setWorkingHours([...workingHours, hr].sort());
     }
-    return result.length > 0 ? result : [workStart, workEnd];
+  };
+
+  const selectPresetHours = (preset) => {
+    if (preset === 'day') {
+      setWorkingHours(ALL_HALF_HOURS.filter((h) => h >= '09:00' && h <= '19:30'));
+    } else if (preset === 'evening') {
+      setWorkingHours(ALL_HALF_HOURS.filter((h) => h >= '14:00' && h <= '23:00'));
+    } else if (preset === 'all') {
+      setWorkingHours([...ALL_HALF_HOURS]);
+    }
   };
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
     if (paymentMethods.length === 0) return alert('يجب إضافة طريقة دفع واحدة على الأقل.');
-    if (workStart >= workEnd) return alert('وقت نهاية العمل يجب أن يكون بعد وقت البداية.');
+    if (workingHours.length === 0) return alert('يجب اختيار وقت عمل واحد على الأقل.');
     setSavingSettings(true);
 
-    const generatedHours = buildHoursRange();
     const firstPay = paymentMethods.at(0);
     const { error } = await supabase
       .from('providers')
@@ -592,7 +590,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         bank_name: firstPay.bank,
         rib: firstPay.account,
         payment_methods: paymentMethods,
-        working_hours: generatedHours,
+        working_hours: workingHours,
         logo_url: logoUrl.trim() || null,
         google_maps_url: googleMapsUrl.trim() || null,
         bio: bio.trim() || null
@@ -601,11 +599,9 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
     setSavingSettings(false);
     if (error) return alert('خطأ أثناء الحفظ: ' + error.message);
-    alert('تم حفظ أوقات العمل والإعدادات بنجاح.');
+    alert('تم حفظ الإعدادات بنجاح.');
     onRefresh();
   };
-
-   
   const pageFont = {
     fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
     direction: 'rtl',
@@ -1499,66 +1495,32 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   </button>
                 </div>
 
-                            <div style={sectionCard}>
-                <strong style={{ display: 'block', marginBottom: 6, fontSize: 13.5, color: '#312e81' }}>
-                  أوقات العمل اليومية
-                </strong>
-                <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 12px' }}>
-                  حدد ساعة بداية ونهاية العمل ليختار الزبون الوقت المناسب داخل هذا النطاق:
-                </p>
-
-                <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
-                  <div style={{ flex: 1 }}>
-                    <label style={{ fontSize: 11.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>من الساعة (الافتتاح)</label>
-                    <select style={{ ...inputStyle, margin: 0, background: '#ffffff', direction: 'ltr', textAlign: 'center', fontWeight: 700 }} value={workStart} onChange={(e) => setWorkStart(e.target.value)}>
-                      {ALL_HALF_HOURS.map((hr) => (
-                        <option key={hr} value={hr}>{hr}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ flex: 1 }}>
-                    <label style={{ fontSize: 11.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>إلى الساعة (الإغلاق)</label>
-                    <select style={{ ...inputStyle, margin: 0, background: '#ffffff', direction: 'ltr', textAlign: 'center', fontWeight: 700 }} value={workEnd} onChange={(e) => setWorkEnd(e.target.value)}>
-                      {ALL_HALF_HOURS.map((hr) => (
-                        <option key={hr} value={hr}>{hr}</option>
-                      ))}
-                    </select>
-                  </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, direction: 'ltr' }}>
+                  {ALL_HALF_HOURS.map((hr) => {
+                    const isSelected = workingHours.includes(hr);
+                    return (
+                      <button
+                        key={hr}
+                        type="button"
+                        onClick={() => toggleWorkingHour(hr)}
+                        style={{
+                          padding: '8px 4px',
+                          borderRadius: 9,
+                          border: isSelected ? '1px solid #4f46e5' : '1px solid #cbd5e1',
+                          background: isSelected ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : '#ffffff',
+                          color: isSelected ? '#ffffff' : '#64748b',
+                          fontWeight: 700,
+                          fontSize: 13,
+                          cursor: 'pointer',
+                          fontFamily: 'inherit'
+                        }}
+                      >
+                        {hr}
+                      </button>
+                    );
+                  })}
                 </div>
-
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700, color: '#4f46e5', cursor: 'pointer', marginTop: 8 }}>
-                  <input
-                    type="checkbox"
-                    checked={hasBreak}
-                    onChange={(e) => setHasBreak(e.target.checked)}
-                    style={{ width: 16, height: 16, accentColor: '#4f46e5' }}
-                  />
-                  <span>إضافة فترة استراحة (مثلاً استراحة الغذاء)</span>
-                </label>
-
-                {hasBreak && (
-                  <div style={{ display: 'flex', gap: 10, marginTop: 10, background: '#ffffff', padding: 10, borderRadius: 12, border: '1px solid #c7d2fe' }}>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b', display: 'block', marginBottom: 3 }}>بداية الاستراحة</label>
-                      <select style={{ ...inputStyle, margin: 0, direction: 'ltr', textAlign: 'center' }} value={breakStart} onChange={(e) => setBreakStart(e.target.value)}>
-                        {ALL_HALF_HOURS.map((hr) => (
-                          <option key={hr} value={hr}>{hr}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b', display: 'block', marginBottom: 3 }}>نهاية الاستراحة</label>
-                      <select style={{ ...inputStyle, margin: 0, direction: 'ltr', textAlign: 'center' }} value={breakEnd} onChange={(e) => setBreakEnd(e.target.value)}>
-                        {ALL_HALF_HOURS.map((hr) => (
-                          <option key={hr} value={hr}>{hr}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                )}
               </div>
-
 
               <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>بيانات الحساب</strong>
