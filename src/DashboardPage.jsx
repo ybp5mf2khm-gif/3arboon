@@ -605,30 +605,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     onRefresh();
   };
 
-    const firstPay = paymentMethods.at(0);
-    const { error } = await supabase
-      .from('providers')
-      .update({
-        business_name: bizName.trim(),
-        owner_name: ownerName.trim(),
-        phone: phone.trim(),
-        email: email.trim().toLowerCase(),
-        pin_code: pinCode.trim(),
-        bank_name: firstPay.bank,
-        rib: firstPay.account,
-        payment_methods: paymentMethods,
-        working_hours: workingHours,
-        logo_url: logoUrl.trim() || null,
-        google_maps_url: googleMapsUrl.trim() || null,
-        bio: bio.trim() || null
-      })
-      .eq('id', provider.id);
-
-    setSavingSettings(false);
-    if (error) return alert('خطأ أثناء الحفظ: ' + error.message);
-    alert('تم حفظ الإعدادات بنجاح.');
-    onRefresh();
-  };
+   
   const pageFont = {
     fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
     direction: 'rtl',
