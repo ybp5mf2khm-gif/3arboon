@@ -2,120 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import { generateQrDataUrl } from './qrGenerator';
 
+const ALL_HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const MINUTE_GRID = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
-
-// ساعة تفاعلية (نظام 24 ساعة): الزبون يختار الساعة ثم الدقيقة، والأوقات خارج الدوام معطّلة
-function ClockPicker({ time, hour, stage, setStage, hourState, minuteState, onPickHour, onPickMinute }) {
-  const selH = time ? time.split(':').at(0) : '';
-  const selM = time ? time.split(':').at(1) : '';
-  const CX = 120;
-  const CY = 120;
-
-  const polar = (r, idx) => {
-    const a = ((idx * 30) - 90) * Math.PI / 180;
-    return [CX + r * Math.cos(a), CY + r * Math.sin(a)];
-  };
-
-  const items = [];
-  if (stage === 'hour') {
-    for (let i = 0; i < 12; i += 1) {
-      const outer = String(i === 0 ? 12 : i).padStart(2, '0');
-      const inner = String(i === 0 ? 0 : i + 12).padStart(2, '0');
-      items.push({ value: outer, pos: polar(94, i), r: 17, size: 14, state: hourState(outer), selected: selH === outer });
-      items.push({ value: inner, pos: polar(60, i), r: 14, size: 12, state: hourState(inner), selected: selH === inner });
-    }
-  } else {
-    MINUTE_GRID.forEach((mm, i) => {
-      items.push({ value: mm, pos: polar(94, i), r: 17, size: 14, state: minuteState(hour, mm), selected: selM === mm });
-    });
-  }
-  const selectedItem = items.find((it) => it.selected);
-
-  const digitStyle = (active, disabled) => ({
-    border: 'none',
-    borderRadius: 12,
-    padding: '6px 16px',
-    fontSize: 30,
-    fontWeight: 900,
-    fontFamily: 'monospace',
-    cursor: disabled ? 'not-allowed' : 'pointer',
-    background: active ? '#4f46e5' : '#eef2ff',
-    color: active ? '#ffffff' : '#312e81',
-    opacity: disabled ? 0.5 : 1
-  });
-
-  return (
-    <div style={{ direction: 'ltr', textAlign: 'center' }}>
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-        <button type="button" onClick={() => setStage('hour')} style={digitStyle(stage === 'hour', false)}>
-          {selH || '--'}
-        </button>
-        <span style={{ fontSize: 30, fontWeight: 900, color: '#4f46e5' }}>:</span>
-        <button
-          type="button"
-          disabled={!selH && !hour}
-          onClick={() => setStage('minute')}
-          style={digitStyle(stage === 'minute', !selH && !hour)}
-        >
-          {selM || '--'}
-        </button>
-      </div>
-
-      <div style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 4, direction: 'rtl' }}>
-        {stage === 'hour' ? 'اختر الساعة' : 'اختر الدقيقة'}
-      </div>
-
-      <svg
-        viewBox="0 0 240 240"
-        style={{ width: '100%', maxWidth: 270, display: 'block', margin: '0 auto', touchAction: 'manipulation', userSelect: 'none' }}
-      >
-        <circle cx={CX} cy={CY} r="114" fill="#eef2ff" stroke="#c7d2fe" strokeWidth="1.5" />
-        {selectedItem && (
-          <line x1={CX} y1={CY} x2={selectedItem.pos[0]} y2={selectedItem.pos[1]} stroke="#4f46e5" strokeWidth="2" />
-        )}
-        <circle cx={CX} cy={CY} r="3.5" fill="#4f46e5" />
-
-        {items.map((it) => {
-          const closed = it.state === 'closed';
-          const busy = it.state === 'busy';
-          return (
-            <g
-              key={stage + it.value}
-              role="button"
-              aria-label={it.value}
-              aria-disabled={closed}
-              onClick={() => {
-                if (closed) return;
-                if (stage === 'hour') onPickHour(it.value);
-                else onPickMinute(it.value);
-              }}
-              style={{ cursor: closed ? 'not-allowed' : 'pointer' }}
-            >
-              <circle cx={it.pos[0]} cy={it.pos[1]} r={it.r} fill={it.selected ? '#4f46e5' : 'rgba(0,0,0,0)'} />
-              <text
-                x={it.pos[0]}
-                y={it.pos[1]}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fontSize={it.size}
-                fontWeight="800"
-                fill={it.selected ? '#ffffff' : closed ? '#cbd5e1' : busy ? '#dc2626' : '#312e81'}
-                textDecoration={busy && !it.selected ? 'line-through' : undefined}
-              >
-                {it.value}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-
-      <div style={{ fontSize: 11, color: '#64748b', marginTop: 6, direction: 'rtl' }}>
-        الأرقام الرمادية خارج أوقات الدوام، والحمراء المشطوبة محجوزة.
-      </div>
-    </div>
-  );
-}
-
 
 export default function BookingPage({ provider = {}, services = [], reviews = [], onSuccess }) {
   const defaultHours = (Array.isArray(provider.working_hours) && provider.working_hours.length > 0)
@@ -373,7 +261,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [clockHour, setClockHour] = useState(workRangeStart.split(':').at(0) || '09');
   const [clockMinute, setClockMinute] = useState(workRangeStart.split(':').at(1) || '00');
   const [timeNotice, setTimeNotice] = useState(null);
-  const [clockStage, setClockStage] = useState('hour');
 
   const availableHours24 = Array.from(
     new Set(sortedWorkHours.map((slot) => slot.split(':').at(0)))
@@ -462,11 +349,15 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   };
 
   const handlePickHour = (hh) => {
+    if (!hh) {
+      setTime('');
+      setTimeNotice(null);
+      return;
+    }
     const keep = time ? time.split(':').at(1) : '';
     const firstFree = MINUTE_GRID.find((mm) => minuteState(hh, mm) === 'ok');
     if (firstFree) {
       pickTime(hh, keep && minuteState(hh, keep) === 'ok' ? keep : firstFree);
-      setClockStage('minute');
       return;
     }
     const firstBusy = MINUTE_GRID.find((mm) => minuteState(hh, mm) === 'busy');
@@ -1141,7 +1032,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                 setTime('');
                 setTimeNotice(null);
                 setShowClockModal(false);
-                setClockStage('hour');
               }}
               className="input-modern"
               style={{ marginBottom: 12 }}
@@ -1165,17 +1055,43 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   </span>
                 </div>
 
-                {/* ساعة تفاعلية: اختر الساعة ثم الدقيقة داخل أوقات عمل المحل */}
-                <ClockPicker
-                  time={time}
-                  hour={clockHour}
-                  stage={clockStage}
-                  setStage={setClockStage}
-                  hourState={hourState}
-                  minuteState={minuteState}
-                  onPickHour={handlePickHour}
-                  onPickMinute={handlePickMinute}
-                />
+                {/* ساعة منسدلة: الساعة ثم الدقيقة داخل أوقات عمل المحل (نظام 24 ساعة) */}
+                <div style={{ display: 'flex', gap: 8, direction: 'ltr', alignItems: 'center' }}>
+                  <select
+                    value={time ? time.split(':').at(0) : ''}
+                    onChange={(e) => handlePickHour(e.target.value)}
+                    className="input-modern"
+                    style={{ flex: 1, background: '#ffffff', fontSize: 16, fontWeight: 800, color: '#312e81', textAlign: 'center', cursor: 'pointer' }}
+                    required
+                  >
+                    <option value="">الساعة</option>
+                    {ALL_HOURS.filter((hh) => hourState(hh) !== 'closed').map((hh) => (
+                      <option key={hh} value={hh} disabled={hourState(hh) === 'busy'}>
+                        {hh}{hourState(hh) === 'busy' ? ' (ممتلئ)' : ''}
+                      </option>
+                    ))}
+                  </select>
+
+                  <span style={{ fontSize: 22, fontWeight: 900, color: '#4f46e5' }}>:</span>
+
+                  <select
+                    value={time ? time.split(':').at(1) : ''}
+                    disabled={!time}
+                    onChange={(e) => handlePickMinute(e.target.value)}
+                    className="input-modern"
+                    style={{ flex: 1, background: '#ffffff', fontSize: 16, fontWeight: 800, color: '#312e81', textAlign: 'center', cursor: time ? 'pointer' : 'not-allowed' }}
+                  >
+                    <option value="">الدقيقة</option>
+                    {MINUTE_GRID.filter((mm) => time && minuteState(time.split(':').at(0), mm) !== 'closed').map((mm) => {
+                      const busy = minuteState(time.split(':').at(0), mm) === 'busy';
+                      return (
+                        <option key={mm} value={mm} disabled={busy}>
+                          {mm}{busy ? ' (محجوز)' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
 
                 {/* إشعار حالة الوقت واقتراح أقرب موعد متاح */}
                 {timeNotice && (
