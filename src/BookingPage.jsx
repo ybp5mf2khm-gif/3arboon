@@ -2,21 +2,32 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import { generateQrDataUrl } from './qrGenerator';
 
-const ALL_HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-const MINUTE_GRID = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
-
 export default function BookingPage({ provider = {}, services = [], reviews = [], onSuccess }) {
   const defaultHours = (Array.isArray(provider.working_hours) && provider.working_hours.length > 0)
     ? provider.working_hours
     : ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
 
+  const sortedWorkHours = [...defaultHours].sort();
+  const workRangeStart = sortedWorkHours.at(0) || '09:00';
+  const workRangeEnd = sortedWorkHours.at(-1) || '18:00';
+
+  const startHourNum = Number(workRangeStart.split(':').at(0)) || 9;
+  const endHourNum = Number(workRangeEnd.split(':').at(0)) || 18;
+  const hourOptions = Array.from(
+    { length: Math.max(1, endHourNum - startHourNum + 1) },
+    (_, i) => String(startHourNum + i).padStart(2, '0')
+  );
+  const minuteOptions = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
+
   const paymentList = (Array.isArray(provider.payment_methods) && provider.payment_methods.length > 0)
     ? provider.payment_methods
     : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
-
   const [serviceId, setServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
+  const [selectedHour, setSelectedHour] = useState('');
+  const [selectedMinute, setSelectedMinute] = useState('00');
+  const [timeNotice, setTimeNotice] = useState(null);
   const [bookedTimes, setBookedTimes] = useState([]);
   const [checkingSlots, setCheckingSlots] = useState(false);
 
@@ -71,7 +82,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
       setCheckingSlots(false);
       if (!error && Array.isArray(data)) {
-        const taken = data.map((item) => String(item.booking_time).slice(0, 5));
+        const taken = data.map((item) => item.booking_time);
         setBookedTimes(taken);
         if (taken.includes(time)) {
           setTime('');
@@ -81,6 +92,76 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
     fetchBookedSlots();
   }, [date, provider.id]);
+  const timeToMinutes = (tStr) => {
+    const [hh, mm] = String(tStr || '00:00').split(':').map(Number);
+    return (hh || 0) * 60 + (mm || 0);
+  };
+
+  const findNearestAvailableTime = (targetTime) => {
+    const targetMins = timeToMinutes(targetTime);
+    const startMins = timeToMinutes(workRangeStart);
+    const endMins = timeToMinutes(workRangeEnd);
+    const allCandidates = [];
+
+    hourOptions.forEach((hh) => {
+      minuteOptions.forEach((mm) => {
+        const candidate = `${hh}:${mm}`;
+        const cMins = timeToMinutes(candidate);
+        if (cMins >= startMins && cMins <= endMins && !bookedTimes.includes(candidate)) {
+          allCandidates.push(candidate);
+        }
+      });
+    });
+
+    if (allCandidates.length === 0) return null;
+
+    return allCandidates.reduce((best, curr) => {
+      const diffCurr = Math.abs(timeToMinutes(curr) - targetMins);
+      const diffBest = Math.abs(timeToMinutes(best) - targetMins);
+      return diffCurr < diffBest ? curr : best;
+    }, allCandidates.at(0));
+  };
+
+  const handleDropdownTimeChange = (newH, newM) => {
+    setSelectedHour(newH);
+    setSelectedMinute(newM);
+
+    if (!newH) {
+      setTime('');
+      setTimeNotice(null);
+      return;
+    }
+
+    const fullTime = `${newH}:${newM}`;
+    const chosenMins = timeToMinutes(fullTime);
+    const startMins = timeToMinutes(workRangeStart);
+    const endMins = timeToMinutes(workRangeEnd);
+
+    if (chosenMins < startMins || chosenMins > endMins) {
+      const nearest = findNearestAvailableTime(fullTime);
+      setTime('');
+      setTimeNotice({
+        type: 'outside',
+        text: `الساعة ${fullTime} خارج أوقات العمل (${workRangeStart} — ${workRangeEnd}).`,
+        suggested: nearest
+      });
+      return;
+    }
+
+    if (bookedTimes.includes(fullTime)) {
+      const nearest = findNearestAvailableTime(fullTime);
+      setTime('');
+      setTimeNotice({
+        type: 'busy',
+        text: `عذراً، الموعد في الساعة ${fullTime} محجوز مسبقاً.`,
+        suggested: nearest
+      });
+      return;
+    }
+
+    setTime(fullTime);
+    setTimeNotice(null);
+  };
 
   useEffect(() => {
     if (!bookedInfo) {
@@ -90,6 +171,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     const payload = `3ARBOON | ${bookedInfo.ticketCode} | ${bookedInfo.clientName} | ${bookedInfo.date} ${bookedInfo.time}`;
     generateQrDataUrl(payload).then((url) => setQrImageUrl(url)).catch(() => {});
   }, [bookedInfo]);
+
   const rawPhone = String(provider.phone || '').replace(/\D/g, '');
   let providerWaPhone = rawPhone;
   if (providerWaPhone.startsWith('0')) {
@@ -98,7 +180,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     providerWaPhone = '212' + providerWaPhone;
   }
 
-  const buildWhatsAppUrl = (text) => 'https://wa.me/' + providerWaPhone + '?text=' + encodeURIComponent(text);
+  const buildWhatsAppUrl = (text) => 'https://wa.me' + providerWaPhone + '?text=' + encodeURIComponent(text);
 
   const inquiryWaText =
     'مرحبا ' + (provider.business_name || '') + '، أود الاستفسار بخصوص حجز موعد' +
@@ -115,9 +197,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const mapsUrl = provider.google_maps_url
     ? provider.google_maps_url
     : (provider.latitude && provider.longitude
-      ? 'https://www.google.com/maps?q=' + provider.latitude + ',' + provider.longitude
+      ? 'https://google.com' + provider.latitude + ',' + provider.longitude
       : null);
-
   const servicesSummaryText = services.length > 0
     ? services.map((s) => '- ' + s.title + ': الثمن ' + (s.total_price || s.price || 0) + ' درهم، العربون ' + s.deposit_amount + ' درهم').join('\n')
     : 'لا توجد خدمات مسجلة حالياً';
@@ -130,7 +211,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       const contextInfo =
         'اسم المحل: ' + (provider.business_name || '') + '\n' +
         'معلومات المحل: ' + (provider.bio || 'غير متوفر') + '\n' +
-        'ساعات العمل المتاحة: ' + defaultHours.join(', ') + '\n' +
+        'أوقات العمل: من ' + workRangeStart + ' إلى ' + workRangeEnd + '\n' +
         'طرق الدفع: ' + (paymentList.map((p) => p.bank).join('، ') || 'تحويل بنكي') + '\n' +
         'الخدمات والأسعار:\n' + servicesSummaryText;
 
@@ -178,7 +259,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setMatchingService(false);
     }
   };
-
   const handleSummarizeReviewsAI = async () => {
     if (reviews.length === 0) return;
     setSummarizingReviews(true);
@@ -242,6 +322,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     if (!isNaN(dObj.getTime()) && weeklyOff.includes(dObj.getDay())) return true;
     return false;
   })();
+
   const computeFileHash = async (targetFile) => {
     try {
       const buffer = await targetFile.arrayBuffer();
@@ -253,163 +334,11 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       return '';
     }
   };
-  const sortedWorkHours = [...defaultHours].sort();
-  const workRangeStart = sortedWorkHours.at(0) || '09:00';
-  const workRangeEnd = sortedWorkHours.at(-1) || '18:00';
-
-  const [showClockModal, setShowClockModal] = useState(false);
-  const [clockHour, setClockHour] = useState(workRangeStart.split(':').at(0) || '09');
-  const [clockMinute, setClockMinute] = useState(workRangeStart.split(':').at(1) || '00');
-  const [timeNotice, setTimeNotice] = useState(null);
-
-  const availableHours24 = Array.from(
-    new Set(sortedWorkHours.map((slot) => slot.split(':').at(0)))
-  );
-
-  const timeToMinutes = (tStr) => {
-    const [hh, mm] = String(tStr || '00:00').split(':').map(Number);
-    return (hh || 0) * 60 + (mm || 0);
-  };
-
-  // فترات الدوام المستخرجة من أوقات العمل (مثلاً 09:00-11:30 و 14:00-17:30)
-  const fmtMins = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-
-  const workBlocks = (() => {
-    const mins = Array.from(new Set(sortedWorkHours.map(timeToMinutes))).sort((x, y) => x - y);
-    if (mins.length === 0) return [{ start: 9 * 60, end: 18 * 60 }];
-    const diffs = mins.slice(1).map((m, i) => m - mins[i]).filter((d) => d > 0);
-    const step = Math.min(60, Math.max(5, diffs.length ? Math.min(...diffs) : 30));
-    const blocks = [];
-    mins.forEach((m) => {
-      const last = blocks.at(-1);
-      if (last && m - last.end <= step) last.end = m;
-      else blocks.push({ start: m, end: m });
-    });
-    return blocks;
-  })();
-
-  const workHoursText = workBlocks.map((bl) => fmtMins(bl.start) + ' — ' + fmtMins(bl.end)).join('  |  ');
-  const isInWorkTime = (mins) => workBlocks.some((bl) => mins >= bl.start && mins <= bl.end);
-
-  // حالة كل دقيقة: ok متاحة، busy محجوزة، closed خارج الدوام
-  const minuteState = (hh, mm) => {
-    if (!hh) return 'closed';
-    const t = hh + ':' + mm;
-    if (!isInWorkTime(timeToMinutes(t))) return 'closed';
-    return bookedTimes.includes(t) ? 'busy' : 'ok';
-  };
-
-  const hourState = (hh) => {
-    const states = MINUTE_GRID.map((mm) => minuteState(hh, mm));
-    if (states.includes('ok')) return 'ok';
-    if (states.includes('busy')) return 'busy';
-    return 'closed';
-  };
-
-  // أقرب موعد متاح (بدقة 5 دقائق) داخل أوقات الدوام
-  const findNearestAvailableSlot = (targetTime) => {
-    const targetMins = timeToMinutes(targetTime);
-    let best = null;
-    workBlocks.forEach((bl) => {
-      for (let m = Math.ceil(bl.start / 5) * 5; m <= bl.end; m += 5) {
-        const t = fmtMins(m);
-        if (bookedTimes.includes(t)) continue;
-        if (best === null || Math.abs(m - targetMins) < Math.abs(timeToMinutes(best) - targetMins)) best = t;
-      }
-    });
-    return best;
-  };
-
-  const pickTime = (hh, mm) => {
-    const candidate = hh + ':' + mm;
-    setClockHour(hh);
-    setClockMinute(mm);
-    const st = minuteState(hh, mm);
-
-    if (st === 'closed') {
-      setTime('');
-      setTimeNotice({
-        type: 'break',
-        text: `الساعة ${candidate} خارج أوقات الدوام (${workHoursText}).`,
-        suggested: findNearestAvailableSlot(candidate)
-      });
-      return;
-    }
-    if (st === 'busy') {
-      setTime('');
-      setTimeNotice({
-        type: 'busy',
-        text: `عذراً، الموعد في الساعة ${candidate} محجوز مسبقاً.`,
-        suggested: findNearestAvailableSlot(candidate)
-      });
-      return;
-    }
-    setTime(candidate);
-    setTimeNotice(null);
-  };
-
-  const handlePickHour = (hh) => {
-    if (!hh) {
-      setTime('');
-      setTimeNotice(null);
-      return;
-    }
-    const keep = time ? time.split(':').at(1) : '';
-    const firstFree = MINUTE_GRID.find((mm) => minuteState(hh, mm) === 'ok');
-    if (firstFree) {
-      pickTime(hh, keep && minuteState(hh, keep) === 'ok' ? keep : firstFree);
-      return;
-    }
-    const firstBusy = MINUTE_GRID.find((mm) => minuteState(hh, mm) === 'busy');
-    if (firstBusy) pickTime(hh, firstBusy);
-  };
-
-  const handlePickMinute = (mm) => {
-    const hh = time ? time.split(':').at(0) : clockHour;
-    pickTime(hh, mm);
-  };
-
-  const applyCustomClockTime = (hh, mm) => {
-    const candidate = `${hh}:${mm}`;
-    setClockHour(hh);
-    setClockMinute(mm);
-
-    if (!sortedWorkHours.includes(candidate)) {
-      const nearest = findNearestAvailableSlot(candidate);
-      setTime('');
-      setTimeNotice({
-        type: 'break',
-        text: `الساعة ${candidate} غير متاحة (خارج الدوام أو فترة استراحة).`,
-        suggested: nearest
-      });
-      return;
-    }
-
-    if (bookedTimes.includes(candidate)) {
-      const nearest = findNearestAvailableSlot(candidate);
-      setTime('');
-      setTimeNotice({
-        type: 'busy',
-        text: `عذراً، الموعد في الساعة ${candidate} محجوز مسبقاً.`,
-        suggested: nearest
-      });
-      return;
-    }
-
-    setTime(candidate);
-    setTimeNotice({
-      type: 'ok',
-      text: `تم اختيار الموعد: ${candidate}`,
-      suggested: null
-    });
-  };
-
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!date) return alert('يرجى اختيار تاريخ الموعد.');
     if (isSelectedDateClosed) return alert('المحل مغلق في هذا التاريخ. يرجى اختيار يوم آخر.');
-    if (!time) return alert('يرجى اختيار ساعة الموعد المتاحة.');
+    if (!time) return alert('يرجى اختيار ساعة ودقيقة الموعد المتاحة.');
     if (!file) return alert('يرجى إرفاق صورة وصل تحويل العربون.');
 
     setLoading(true);
@@ -445,7 +374,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         setTime('');
         setLoading(false);
         setMsg('');
-        return alert('عذراً، هذا التوقيت تم حجزه للتو. يرجى اختيار ساعة أخرى متاحة.');
+        return alert('عذراً، هذا التوقيت تم حجزه للتو. يرجى اختيار وقت آخر متاح.');
       }
 
       const ext = file.name.split('.').pop();
@@ -455,7 +384,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
       const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
       const receiptPublicUrl = urlData.publicUrl;
-
       const plan = String(provider.plan_type || 'trial').toLowerCase();
       const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
       const canAutoVerify = !isExpired && (plan === 'premium' || plan === 'trial');
@@ -541,6 +469,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setName('');
       setPhone('');
       setTime('');
+      setSelectedHour('');
+      setSelectedMinute('00');
       setFile(null);
       if (onSuccess) onSuccess();
     } catch (err) {
@@ -549,7 +479,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setLoading(false);
     }
   };
-
   const downloadTicketImage = async (info) => {
     const canvas = document.createElement('canvas');
     canvas.width = 720;
@@ -765,8 +694,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       </div>
     );
   }
-
-      return (
+  return (
     <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
 
       {/* ترويسة هوية المحل بتدرج النيلي الملكي */}
@@ -795,7 +723,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           </p>
         )}
 
-           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${1 + (avgRating ? 1 : 0) + (mapsUrl ? 1 : 0)}, 1fr)`, gap: 8, marginTop: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${1 + (avgRating ? 1 : 0) + (mapsUrl ? 1 : 0)}, 1fr)`, gap: 8, marginTop: 14 }}>
           {avgRating && (
             <button
               type="button"
@@ -872,9 +800,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             </span>
           </button>
         </div>
-
       </div>
-
       <div style={{ padding: 18 }}>
         {/* المساعد الذكي القابل للطي */}
         {showAssistant && (
@@ -1017,8 +943,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </div>
             )}
           </div>
-
-                  {/* الخطوة 2: اختيار التاريخ والوقت */}
+          {/* الخطوة 2: اختيار التاريخ والوقت */}
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
               2. اختر التاريخ والساعة
@@ -1030,8 +955,9 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               onChange={(e) => {
                 setDate(e.target.value);
                 setTime('');
+                setSelectedHour('');
+                setSelectedMinute('00');
                 setTimeNotice(null);
-                setShowClockModal(false);
               }}
               className="input-modern"
               style={{ marginBottom: 12 }}
@@ -1045,55 +971,86 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             )}
 
             {date && !isSelectedDateClosed && (
-              <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
-                    {checkingSlots ? 'جاري فحص المواعيد...' : 'توقيت الحجز (نظام 24 ساعة):'}
-                  </span>
-                  <span style={{ background: '#eef2ff', color: '#4f46e5', border: '1px solid #c7d2fe', padding: '3px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, direction: 'ltr' }}>
-                    {workHoursText}
+              <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <label style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
+                    {checkingSlots ? 'جاري فحص المواعيد...' : 'حدد الساعة والدقيقة (نظام 24 ساعة):'}
+                  </label>
+                  <span style={{ background: '#eef2ff', color: '#4f46e5', border: '1px solid #c7d2fe', padding: '2px 9px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, direction: 'ltr' }}>
+                    {workRangeStart} — {workRangeEnd}
                   </span>
                 </div>
 
-                {/* ساعة منسدلة: الساعة ثم الدقيقة داخل أوقات عمل المحل (نظام 24 ساعة) */}
-                <div style={{ display: 'flex', gap: 8, direction: 'ltr', alignItems: 'center' }}>
-                  <select
-                    value={time ? time.split(':').at(0) : ''}
-                    onChange={(e) => handlePickHour(e.target.value)}
-                    className="input-modern"
-                    style={{ flex: 1, background: '#ffffff', fontSize: 16, fontWeight: 800, color: '#312e81', textAlign: 'center', cursor: 'pointer' }}
-                    required
-                  >
-                    <option value="">الساعة</option>
-                    {ALL_HOURS.filter((hh) => hourState(hh) !== 'closed').map((hh) => (
-                      <option key={hh} value={hh} disabled={hourState(hh) === 'busy'}>
-                        {hh}{hourState(hh) === 'busy' ? ' (ممتلئ)' : ''}
-                      </option>
-                    ))}
-                  </select>
+                {/* قائمة منسدلة مزدوجة احترافية للساعة والدقيقة */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, direction: 'ltr' }}>
+                  <div style={{ flex: 1 }}>
+                    <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 3 }}>
+                      الساعة
+                    </span>
+                    <select
+                      value={selectedHour}
+                      onChange={(e) => handleDropdownTimeChange(e.target.value, selectedMinute)}
+                      className="input-modern"
+                      style={{
+                        background: '#ffffff',
+                        fontSize: 16,
+                        fontWeight: 900,
+                        color: '#312e81',
+                        textAlign: 'center',
+                        fontFamily: 'monospace',
+                        cursor: 'pointer'
+                      }}
+                      required
+                    >
+                      <option value="">--</option>
+                      {hourOptions.map((hh) => (
+                        <option key={hh} value={hh}>{hh}</option>
+                      ))}
+                    </select>
+                  </div>
 
-                  <span style={{ fontSize: 22, fontWeight: 900, color: '#4f46e5' }}>:</span>
+                  <span style={{ fontSize: 22, fontWeight: 900, color: '#4f46e5', marginTop: 16 }}>:</span>
 
-                  <select
-                    value={time ? time.split(':').at(1) : ''}
-                    disabled={!time}
-                    onChange={(e) => handlePickMinute(e.target.value)}
-                    className="input-modern"
-                    style={{ flex: 1, background: '#ffffff', fontSize: 16, fontWeight: 800, color: '#312e81', textAlign: 'center', cursor: time ? 'pointer' : 'not-allowed' }}
-                  >
-                    <option value="">الدقيقة</option>
-                    {MINUTE_GRID.filter((mm) => time && minuteState(time.split(':').at(0), mm) !== 'closed').map((mm) => {
-                      const busy = minuteState(time.split(':').at(0), mm) === 'busy';
-                      return (
-                        <option key={mm} value={mm} disabled={busy}>
-                          {mm}{busy ? ' (محجوز)' : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
+                  <div style={{ flex: 1 }}>
+                    <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 3 }}>
+                      الدقيقة
+                    </span>
+                    <select
+                      value={selectedMinute}
+                      disabled={!selectedHour}
+                      onChange={(e) => handleDropdownTimeChange(selectedHour, e.target.value)}
+                      className="input-modern"
+                      style={{
+                        background: '#ffffff',
+                        fontSize: 16,
+                        fontWeight: 900,
+                        color: '#312e81',
+                        textAlign: 'center',
+                        fontFamily: 'monospace',
+                        cursor: selectedHour ? 'pointer' : 'not-allowed',
+                        opacity: selectedHour ? 1 : 0.6
+                      }}
+                    >
+                      {minuteOptions.map((mm) => {
+                        const candidate = selectedHour ? `${selectedHour}:${mm}` : '';
+                        const isBusy = candidate && bookedTimes.includes(candidate);
+                        const isOut = candidate && (timeToMinutes(candidate) < timeToMinutes(workRangeStart) || timeToMinutes(candidate) > timeToMinutes(workRangeEnd));
+                        return (
+                          <option key={mm} value={mm}>
+                            {mm} {isBusy ? '(محجوز)' : isOut ? '(خارج الدوام)' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
                 </div>
 
-                {/* إشعار حالة الوقت واقتراح أقرب موعد متاح */}
+                {time && (
+                  <div style={{ marginTop: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', padding: '8px 12px', borderRadius: 10, fontSize: 12.5, fontWeight: 700, textAlign: 'center' }}>
+                    الوقت المختار متاح: <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{time}</span>
+                  </div>
+                )}
+
                 {timeNotice && (
                   <div
                     style={{
@@ -1102,36 +1059,29 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                       borderRadius: 12,
                       fontSize: 12.5,
                       fontWeight: 700,
-                      background: timeNotice.type === 'ok' ? '#ecfdf5' : '#fffbeb',
-                      border: timeNotice.type === 'ok' ? '1px solid #a7f3d0' : '1px solid #fde68a',
-                      color: timeNotice.type === 'ok' ? '#065f46' : '#92400e'
+                      background: '#fffbeb',
+                      border: '1px solid #fde68a',
+                      color: '#92400e'
                     }}
                   >
                     <div>{timeNotice.text}</div>
 
-                    {timeNotice.suggested && (
+                    {timeNotice.suggested ? (
                       <button
                         type="button"
                         onClick={() => {
                           const [sH, sM] = timeNotice.suggested.split(':');
-                          setClockHour(sH);
-                          setClockMinute(sM);
+                          setSelectedHour(sH);
+                          setSelectedMinute(sM);
                           setTime(timeNotice.suggested);
-                          setTimeNotice({
-                            type: 'ok',
-                            text: `تم اختيار أقرب موعد متاح: ${timeNotice.suggested}`,
-                            suggested: null
-                          });
-                          setShowClockModal(false);
+                          setTimeNotice(null);
                         }}
                         className="btn-modern-accent"
                         style={{ marginTop: 8, width: '100%', padding: '9px 12px', fontSize: 12.5 }}
                       >
                         اختيار أقرب وقت متاح ({timeNotice.suggested})
                       </button>
-                    )}
-
-                    {!timeNotice.suggested && timeNotice.type !== 'ok' && (
+                    ) : (
                       <div style={{ marginTop: 4, fontSize: 11.5, color: '#b91c1c' }}>
                         جميع مواعيد هذا اليوم ممتلئة بالكامل، يرجى اختيار يوم آخر.
                       </div>
@@ -1141,8 +1091,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </div>
             )}
           </div>
-
-
           {/* الخطوة 3: بيانات الزبون وتحويل العربون */}
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
             <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
@@ -1221,7 +1169,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               style={{ padding: 9, background: '#ffffff', marginBottom: 14 }}
               required
             />
-
             {msg && (
               <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', color: '#3730a3', padding: 10, borderRadius: 12, fontSize: 12, fontWeight: 700, marginBottom: 12, textAlign: 'center' }}>
                 {msg}
@@ -1250,9 +1197,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             )}
           </div>
         </form>
-
         {/* قسم تقييمات الزبائن */}
-        <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18 }}>
+        <div id="arboon-reviews-section" style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <strong style={{ fontSize: 14.5, color: '#0f172a' }}>
               آراء وتقييمات الزبائن ({reviews.length})
