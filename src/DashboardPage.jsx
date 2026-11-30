@@ -76,6 +76,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [savingSettings, setSavingSettings] = useState(false);
      const [bookingFilter, setBookingFilter] = useState('pending');
   const [archiveSubFilter, setArchiveSubFilter] = useState('confirmed');
+    const [analyticsRange, setAnalyticsRange] = useState('all');
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualName, setManualName] = useState('');
   const [manualPhone, setManualPhone] = useState('');
@@ -1554,11 +1555,24 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           );
         })()}
 
-               {tab === 'analytics' && (() => {
-          const confirmedOnly = bookings.filter((b) => b.status === 'confirmed');
-          const pendingOnly = bookings.filter((b) => b.status === 'pending');
-          const rejectedOnly = bookings.filter((b) => b.status === 'rejected');
-          const validBookings = bookings.filter((b) => b.status !== 'rejected');
+                      {tab === 'analytics' && (() => {
+          const rangeDays = analyticsRange === '7d' ? 7 : analyticsRange === '30d' ? 30 : null;
+          const cutoffIso = (() => {
+            if (!rangeDays) return null;
+            const d = new Date();
+            d.setDate(d.getDate() - rangeDays);
+            return d.toISOString().split('T').at(0);
+          })();
+
+          const scopedBookings = cutoffIso
+            ? bookings.filter((b) => (b.booking_date || '') >= cutoffIso)
+            : bookings;
+
+          const confirmedOnly = scopedBookings.filter((b) => b.status === 'confirmed');
+          const pendingOnly = scopedBookings.filter((b) => b.status === 'pending');
+          const rejectedOnly = scopedBookings.filter((b) => b.status === 'rejected');
+          const validBookings = scopedBookings.filter((b) => b.status !== 'rejected');
+
 
           // خريطة الخدمات لحساب العائدات المالية وأكثر الخدمات طلباً
           const serviceLookup = {};
