@@ -86,6 +86,11 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [savingManual, setSavingManual] = useState(false);
 
   const initialPortfolio = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
+    const initialStaff = Array.isArray(provider.staff_members) ? provider.staff_members : [];
+  const [staffMembers, setStaffMembers] = useState(initialStaff);
+  const [newStaffName, setNewStaffName] = useState('');
+  const [newStaffRole, setNewStaffRole] = useState('');
+
   const [portfolioUrls, setPortfolioUrls] = useState(initialPortfolio);
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
 
@@ -671,7 +676,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         logo_url: logoUrl.trim() || null,
         google_maps_url: googleMapsUrl.trim() || null,
         bio: bio.trim() || null,
-        portfolio_urls: portfolioUrls
+        portfolio_urls: portfolioUrls,
+        staff_members: staffMembers
       })
       .eq('id', provider.id);
 
@@ -1453,6 +1459,12 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
                   <div style={{ fontSize: 13, color: '#334155', fontWeight: 600, marginTop: 6 }}>
                     التاريخ: {b.booking_date} | الساعة: {b.booking_time}
+                                      {b.staff_name && (
+                    <div style={{ fontSize: 12, color: '#4f46e5', fontWeight: 800, marginTop: 3 }}>
+                      الأخصائي: {b.staff_name}
+                    </div>
+                  )}
+
                   </div>
                   <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, fontFamily: 'monospace' }}>
                     {b.client_phone}
@@ -2169,6 +2181,84 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                             style={{ position: 'absolute', top: 3, right: 3, background: 'rgba(220,38,38,0.9)', color: '#fff', border: 'none', borderRadius: '50%', width: 20, height: 20, fontSize: 11, fontWeight: 800, cursor: 'pointer', lineHeight: '20px', padding: 0 }}
                           >
                             ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <label style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
+                      فريق العمل / الأخصائيون (اختياري)
+                    </label>
+                    <span style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>
+                      {staffMembers.length} أعضاء
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#64748b', marginBottom: 8 }}>
+                    أضف أسماء الحلاقين أو الأطباء ليتمكن الزبون من اختيار الشخص المناسب عند الحجز (اتركه فارغاً إذا كنت تعمل بمفردك).
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+                    <input
+                      type="text"
+                      placeholder="الاسم (مثلاً: أحمد)"
+                      value={newStaffName}
+                      onChange={(e) => setNewStaffName(e.target.value)}
+                      style={{ ...inputStyle, margin: 0, flex: 1, fontSize: 12.5 }}
+                    />
+                    <input
+                      type="text"
+                      placeholder="التخصص (اختياري)"
+                      value={newStaffRole}
+                      onChange={(e) => setNewStaffRole(e.target.value)}
+                      style={{ ...inputStyle, margin: 0, flex: 1, fontSize: 12.5 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newStaffName.trim()) return;
+                        setStaffMembers((prev) => [
+                          ...prev,
+                          { id: 'stf_' + Date.now(), name: newStaffName.trim(), role: newStaffRole.trim() }
+                        ]);
+                        setNewStaffName('');
+                        setNewStaffRole('');
+                      }}
+                      className="btn-modern-primary"
+                      style={{ padding: '0 12px', fontSize: 12 }}
+                    >
+                      + إضافة
+                    </button>
+                  </div>
+
+                  {staffMembers.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {staffMembers.map((st) => (
+                        <div
+                          key={st.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '7px 10px',
+                            background: '#f8faff',
+                            border: '1px solid #c7d2fe',
+                            borderRadius: 10,
+                            fontSize: 12
+                          }}
+                        >
+                          <div>
+                            <strong style={{ color: '#1e293b' }}>{st.name}</strong>
+                            {st.role && <span style={{ color: '#64748b', marginRight: 6 }}>({st.role})</span>}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setStaffMembers((prev) => prev.filter((item) => item.id !== st.id))}
+                            style={{ background: 'none', border: 'none', color: '#dc2626', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}
+                          >
+                            حذف
                           </button>
                         </div>
                       ))}
