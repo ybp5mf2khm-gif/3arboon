@@ -1,0 +1,27 @@
+{
+  "short_name": "عربون",
+  "name": "منصة عربون لحجز المواعيد وإدارة المشاريع",
+  "description": "نظام حجز المواعيد الذكي وتأكيد الحجوزات بالعربون والتذاكر الرقمية QR في المغرب.",
+  "icons": [
+    {
+      "src": "/arboon-logo.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/arboon-logo.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#312e81",
+  "background_color": "#f8faff",
+  "dir": "rtl",
+  "lang": "ar"
+}
