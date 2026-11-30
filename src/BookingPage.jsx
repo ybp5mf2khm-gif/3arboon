@@ -334,6 +334,73 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       return '';
     }
   };
+    const compressReceiptImage = (rawFile) =>
+    new Promise((resolve) => {
+      if (!rawFile || !rawFile.type.startsWith('image/')) return resolve(rawFile);
+      const img = new Image();
+      const objUrl = URL.createObjectURL(rawFile);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        const maxW = 1000;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return resolve(rawFile);
+            resolve(new File([blob], 'receipt.jpg', { type: 'image/jpeg' }));
+          },
+          'image/jpeg',
+          0.75
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve(rawFile);
+      };
+      img.src = objUrl;
+    });
+
+  const downloadAppleCalendarIcs = (info) => {
+    const cleanDate = String(info.date || '').replace(/-/g, '');
+    const [hh, mm] = String(info.time || '09:00').split(':').map((n) => Number(n) || 0);
+    const startStr = `${cleanDate}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
+    const endTotal = hh * 60 + mm + 30;
+    const endStr = `${cleanDate}T${String(Math.min(23, Math.floor(endTotal / 60))).padStart(2, '0')}${String(endTotal % 60).padStart(2, '0')}00`;
+
+    const icsContent = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//3arboon//Booking//AR',
+      'BEGIN:VEVENT',
+      `UID:${info.ticketCode}@3arboon.ma`,
+      `DTSTAMP:${startStr}`,
+      `DTSTART:${startStr}`,
+      `DTEND:${endStr}`,
+      `SUMMARY:موعد: ${info.serviceTitle} - ${provider.business_name || 'عربون'}`,
+      `DESCRIPTION:رقم التذكرة: ${info.ticketCode} | العربون: ${info.depositAmount} درهم`,
+      `LOCATION:${provider.business_name || ''}`,
+      'BEGIN:VALARM',
+      'TRIGGER:-PT30M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:تذكير بموعدك بعد 30 دقيقة',
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].join('\r\n');
+
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `3arboon-${info.ticketCode}.ics`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!date) return alert('يرجى اختيار تاريخ الموعد.');
@@ -377,58 +444,14 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         return alert('عذراً، هذا التوقيت تم حجزه للتو. يرجى اختيار وقت آخر متاح.');
       }
 
-      const ext = file.name.split('.').pop();
-      const fileName = Date.now() + '.' + ext;
-      const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, file);
+            setMsg('جاري ضغط ورفع وصل التحويل...');
+      const optimizedFile = await compressReceiptImage(file);
+      const fileName = Date.now() + '.jpg';
+      const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, optimizedFile);
       if (upErr) throw upErr;
 
       const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
       const receiptPublicUrl = urlData.publicUrl;
-      const plan = String(provider.plan_type || 'trial').toLowerCase();
-      const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
-      const canAutoVerify = !isExpired && (plan === 'premium' || plan === 'trial');
-
-      let bookingStatus = 'pending';
-      let aiReportText = '';
-      let extractedRef = '';
-
-      if (canAutoVerify) {
-        setMsg('جاري التدقيق الآلي لوصل الدفع ورقم المرجع...');
-        try {
-          const { data: aiRes, error: aiErr } = await supabase.functions.invoke('ai-assistant', {
-            body: {
-              action: 'verify_receipt',
-              receiptUrl: receiptPublicUrl,
-              expectedAmount: selectedSrv ? selectedSrv.deposit_amount : 0
-            }
-          });
-          if (!aiErr && aiRes) {
-            aiReportText = aiRes.result || '';
-            extractedRef = String(aiRes.transaction_ref || '').trim();
-
-            let isDuplicateRef = false;
-            if (extractedRef && extractedRef.length >= 4) {
-              const { data: dupRef } = await supabase
-                .from('bookings')
-                .select('id')
-                .eq('transaction_ref', extractedRef)
-                .neq('status', 'rejected')
-                .limit(1);
-
-              if (dupRef && dupRef.length > 0) {
-                isDuplicateRef = true;
-                aiReportText = `تنبيه تكرار: رقم مرجع هذه العملية (${extractedRef}) استُخدم مسبقاً في حجز آخر.`;
-              }
-            }
-
-            if (aiRes.auto_approve === true && !isDuplicateRef) {
-              bookingStatus = 'confirmed';
-            }
-          }
-        } catch (aiCheckErr) {
-          console.warn('Auto AI verify fallback to pending:', aiCheckErr);
-        }
-      }
 
       const { data: insertedBooking, error: insErr } = await supabase
         .from('bookings')
@@ -440,10 +463,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           booking_date: date,
           booking_time: time,
           receipt_url: receiptPublicUrl,
-          status: bookingStatus,
-          ai_note: aiReportText || null,
-          receipt_hash: fileHash || null,
-          transaction_ref: extractedRef || null
+          status: 'pending',
+          receipt_hash: fileHash || null
         }])
         .select('id')
         .single();
@@ -453,7 +474,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         ? String(insertedBooking.id).slice(0, 8).toUpperCase()
         : String(Date.now()).slice(-6);
 
-      setBookedInfo({
+      const newTicketObj = {
+        bookingId: insertedBooking ? insertedBooking.id : null,
         ticketCode: '3RB-' + shortCode,
         clientName: name,
         clientPhone: phone,
@@ -461,9 +483,11 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         depositAmount: selectedSrv ? selectedSrv.deposit_amount : '',
         date,
         time,
-        autoConfirmed: bookingStatus === 'confirmed',
-        aiReport: typeof aiReportText === 'string' ? aiReportText : '',
-      });
+        autoConfirmed: false,
+        aiReport: ''
+      };
+
+      setBookedInfo(newTicketObj);
       setBookedTimes((prev) => [...prev, time]);
       setMsg('');
       setName('');
@@ -473,6 +497,55 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setSelectedMinute('00');
       setFile(null);
       if (onSuccess) onSuccess();
+
+      const plan = String(provider.plan_type || 'trial').toLowerCase();
+      const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
+      const canAutoVerify = !isExpired && (plan === 'premium' || plan === 'trial');
+
+      if (canAutoVerify && insertedBooking && insertedBooking.id) {
+        supabase.functions.invoke('ai-assistant', {
+          body: {
+            action: 'verify_receipt',
+            receiptUrl: receiptPublicUrl,
+            expectedAmount: selectedSrv ? selectedSrv.deposit_amount : 0
+          }
+        }).then(async ({ data: aiRes, error: aiErr }) => {
+          if (aiErr || !aiRes) return;
+          let aiReportText = aiRes.result || '';
+          const extractedRef = String(aiRes.transaction_ref || '').trim();
+          let isDuplicateRef = false;
+
+          if (extractedRef && extractedRef.length >= 4) {
+            const { data: dupRef } = await supabase
+              .from('bookings')
+              .select('id')
+              .eq('transaction_ref', extractedRef)
+              .neq('status', 'rejected')
+              .neq('id', insertedBooking.id)
+              .limit(1);
+
+            if (dupRef && dupRef.length > 0) {
+              isDuplicateRef = true;
+              aiReportText = `تنبيه تكرار: رقم مرجع هذه العملية (${extractedRef}) استُخدم مسبقاً في حجز آخر.`;
+            }
+          }
+
+          const approved = aiRes.auto_approve === true && !isDuplicateRef;
+          await supabase
+            .from('bookings')
+            .update({
+              status: approved ? 'confirmed' : 'pending',
+              ai_note: aiReportText || null,
+              transaction_ref: extractedRef || null
+            })
+            .eq('id', insertedBooking.id);
+
+          if (approved) {
+            setBookedInfo((prev) => prev && prev.bookingId === insertedBooking.id ? { ...prev, autoConfirmed: true } : prev);
+          }
+        }).catch(() => {});
+      }
+
     } catch (err) {
       setMsg('خطأ: ' + err.message);
     } finally {
@@ -703,15 +776,15 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             >
               تحميل التذكرة كصورة (PNG)
             </button>
-            <a
-              href={buildGoogleCalendarUrl(bookedInfo)}
-              target="_blank"
-              rel="noreferrer"
+                      <button
+              type="button"
+              onClick={() => handleSmartCalendarAdd(bookedInfo)}
               className="btn-modern-accent"
-              style={{ textAlign: 'center', textDecoration: 'none', padding: 12 }}
+              style={{ width: '100%', padding: 12 }}
             >
-              أضف الموعد إلى تقويم جوجل / الهاتف
-            </a>
+              أضف الموعد إلى تقويم الهاتف
+            </button>
+
 
             {providerWaPhone && (
               <a
