@@ -27,6 +27,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [time, setTime] = useState('');
   const [selectedHour, setSelectedHour] = useState('');
   const [selectedMinute, setSelectedMinute] = useState('00');
+    const staffList = Array.isArray(provider.staff_members) ? provider.staff_members : [];
+  const [selectedStaff, setSelectedStaff] = useState('');
   const [timeNotice, setTimeNotice] = useState(null);
   const [bookedTimes, setBookedTimes] = useState([]);
   const [checkingSlots, setCheckingSlots] = useState(false);
@@ -75,14 +77,19 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setCheckingSlots(true);
       const { data, error } = await supabase
         .from('bookings')
-        .select('booking_time, status')
+        .select('booking_time, status, staff_name')
         .eq('provider_id', provider.id)
         .eq('booking_date', date)
         .neq('status', 'rejected');
 
       setCheckingSlots(false);
       if (!error && Array.isArray(data)) {
-        const taken = data.map((item) => item.booking_time);
+               const taken = data
+          .filter((item) => {
+            if (staffList.length === 0 || !selectedStaff) return true;
+            return !item.staff_name || item.staff_name === selectedStaff;
+          })
+          .map((item) => item.booking_time);
         setBookedTimes(taken);
         if (taken.includes(time)) {
           setTime('');
@@ -91,7 +98,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     };
 
     fetchBookedSlots();
-  }, [date, provider.id]);
+  }, [date, provider.id, selectedStaff, staffList.length]);
   const timeToMinutes = (tStr) => {
     const [hh, mm] = String(tStr || '00:00').split(':').map(Number);
     return (hh || 0) * 60 + (mm || 0);
@@ -474,21 +481,25 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         }
       }
 
-      const { data: existing } = await supabase
+            const { data: existing } = await supabase
         .from('bookings')
-        .select('id')
+        .select('id, staff_name')
         .eq('provider_id', provider.id)
         .eq('booking_date', date)
         .eq('booking_time', time)
         .neq('status', 'rejected');
 
-      if (existing && existing.length > 0) {
-        setBookedTimes((prev) => [...prev, time]);
-        setTime('');
+      const hasConflict = (existing || []).some((row) => {
+        if (staffList.length === 0 || !selectedStaff) return true;
+        return !row.staff_name || row.staff_name === selectedStaff;
+      });
+
+      if (hasConflict) {
         setLoading(false);
         setMsg('');
-        return alert('عذراً، هذا التوقيت تم حجزه للتو. يرجى اختيار وقت آخر متاح.');
+        return alert('عذراً، هذا التوقيت محجوز مسبقاً لهذا الأخصائي. يرجى اختيار ساعة أخرى.');
       }
+
 
             setMsg('جاري ضغط ورفع وصل التحويل...');
       const optimizedFile = await compressReceiptImage(file);
@@ -508,6 +519,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           client_phone: phone,
           booking_date: date,
           booking_time: time,
+          staff_name: selectedStaff || null,
           receipt_url: receiptPublicUrl,
           status: 'pending',
           receipt_hash: fileHash || null
@@ -519,11 +531,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       const shortCode = insertedBooking && insertedBooking.id
         ? String(insertedBooking.id).slice(0, 8).toUpperCase()
         : String(Date.now()).slice(-6);
-
+      
       const newTicketObj = {
         bookingId: insertedBooking ? insertedBooking.id : null,
         ticketCode: '3RB-' + shortCode,
         clientName: name,
+        staffName: selectedStaff || '', 
         clientPhone: phone,
         serviceTitle: selectedSrv ? selectedSrv.title : '',
         depositAmount: selectedSrv ? selectedSrv.deposit_amount : '',
@@ -539,6 +552,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setName('');
       setPhone('');
       setTime('');
+      setSelectedStaff('');
       setSelectedHour('');
       setSelectedMinute('00');
       setFile(null);
