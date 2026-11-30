@@ -1629,7 +1629,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             ? Math.round((returningClientsCount / allUniqueClients.length) * 100)
             : 0;
 
-          const confirmRate = bookings.length > 0
+          const confirmRate = scopedBookings.length > 0
             ? Math.round((confirmedOnly.length / bookings.length) * 100)
             : 0;
 
@@ -1667,12 +1667,43 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           const areaPath = `${linePath} L ${points.at(-1).x.toFixed(1)} ${svgH - 6} L ${points.at(0).x.toFixed(1)} ${svgH - 6} Z`;
 
           // بيانات المبيان الدائري لحالات الحجوزات
-          const totalAll = Math.max(1, bookings.length);
+          const totalAll = Math.max(1, scopedBookings.length);
           const confPct = Math.round((confirmedOnly.length / totalAll) * 100);
           const pendPct = Math.round((pendingOnly.length / totalAll) * 100);
           const rejPct = Math.max(0, 100 - confPct - pendPct);
           return (
             <div>
+                            {/* شريط اختيار الخط الزمني للتحليلات */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 12, background: '#f1f5f9', padding: 4, borderRadius: 12, border: '1px solid #e2e8f0' }}>
+                {[
+                  { id: '7d', label: 'آخر 7 أيام' },
+                  { id: '30d', label: 'آخر 30 يوماً' },
+                  { id: 'all', label: 'جميع الأوقات' }
+                ].map((rng) => (
+                  <button
+                    key={rng.id}
+                    type="button"
+                    onClick={() => setAnalyticsRange(rng.id)}
+                    style={{
+                      flex: 1,
+                      padding: '7px 6px',
+                      borderRadius: 9,
+                      border: 'none',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      background: analyticsRange === rng.id ? '#ffffff' : 'transparent',
+                      color: analyticsRange === rng.id ? '#4f46e5' : '#64748b',
+                      boxShadow: analyticsRange === rng.id ? '0 2px 6px rgba(15,23,42,0.08)' : 'none'
+                    }}
+                  >
+                    {rng.label}
+                  </button>
+                ))}
+              </div>
+
+
               {/* 4 بطاقات مؤشرات مالية وسلوكية */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 14 }}>
                 <div className="card-modern" style={{ padding: 13, background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff' }}>
@@ -1696,7 +1727,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 <div className="card-modern" style={{ padding: 13, background: '#f8faff' }}>
                   <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>نسبة الاحتفاظ بالزبائن</div>
                   <div style={{ fontSize: 20, fontWeight: 900, color: '#4f46e5', marginTop: 4 }}>{retentionRate}%</div>
-                  <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 2 }}>إجمالي الحجوزات: {bookings.length}</div>
+                  <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 2 }}>إجمالي الحجوزات: {scopedBookings.length}</div>
                 </div>
               </div>
 
@@ -1749,7 +1780,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                       width: 92,
                       height: 92,
                       borderRadius: '50%',
-                      background: bookings.length === 0
+                      background: scopedBookings.length === 0
                         ? '#e2e8f0'
                         : `conic-gradient(#10b981 0% ${confPct}%, #f59e0b ${confPct}% ${confPct + pendPct}%, #ef4444 ${confPct + pendPct}% 100%)`,
                       display: 'flex',
@@ -1759,7 +1790,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     }}
                   >
                     <div style={{ width: 60, height: 60, borderRadius: '50%', background: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                      <span style={{ fontSize: 14, fontWeight: 900, color: '#0f172a' }}>{bookings.length}</span>
+                      <span style={{ fontSize: 14, fontWeight: 900, color: '#0f172a' }}>{scopedBookings.length}</span>
                       <span style={{ fontSize: 9.5, color: '#64748b', fontWeight: 700 }}>إجمالي</span>
                     </div>
                   </div>
