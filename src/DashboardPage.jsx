@@ -1128,19 +1128,31 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
           const activeBookings = bookings.filter((b) => !isArchivedBooking(b));
           const archivedBookings = bookings.filter((b) => isArchivedBooking(b));
-
           const pendingList = activeBookings
             .filter((b) => b.status === 'pending')
-            .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+            .sort((a, b) =>
+              String((a.booking_date || '') + (a.booking_time || '')).localeCompare(
+                String((b.booking_date || '') + (b.booking_time || ''))
+              ) || String(b.created_at || '').localeCompare(String(a.created_at || ''))
+            );
 
           const confirmedList = activeBookings
             .filter((b) => b.status === 'confirmed')
-            .sort((a, b) => String(a.booking_date + a.booking_time).localeCompare(String(b.booking_date + b.booking_time)));
+            .sort((a, b) =>
+              String((a.booking_date || '') + (a.booking_time || '')).localeCompare(
+                String((b.booking_date || '') + (b.booking_time || ''))
+              )
+            );
 
           const rejectedList = activeBookings
             .filter((b) => b.status === 'rejected')
-            .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+            .sort((a, b) =>
+              String((b.booking_date || '') + (b.booking_time || '')).localeCompare(
+                String((a.booking_date || '') + (a.booking_time || ''))
+              ) || String(b.created_at || '').localeCompare(String(a.created_at || ''))
+            );
 
+      
           const archiveConfirmedList = archivedBookings
             .filter((b) => b.status === 'confirmed')
             .sort((a, b) => String(b.booking_date + b.booking_time).localeCompare(String(a.booking_date + a.booking_time)));
