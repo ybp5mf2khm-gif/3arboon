@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import './theme.css';
+import InstallAppBanner from './InstallAppBanner';
 import ArboonLogo from './ArboonLogo.jsx';
 import ChatBotWidget from './ChatBotWidget.jsx';
 import BookingPage from './BookingPage.jsx';
@@ -227,6 +228,7 @@ export default function App() {
   }
   return (
     <div style={appFont}>
+      <InstallAppBanner />
       {(slug || view !== 'booking') && (
         <div style={{
           maxWidth: 470,
