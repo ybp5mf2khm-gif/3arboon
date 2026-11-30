@@ -401,6 +401,52 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
+    const getSmartCalendarProps = (info) => {
+    const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+    const isApple = /iPad|iPhone|iPod|Macintosh/.test(ua);
+
+    if (isApple) {
+      const cleanDate = String(info.date || '').replace(/-/g, '');
+      const [hh, mm] = String(info.time || '09:00').split(':').map((n) => Number(n) || 0);
+      const startStr = `${cleanDate}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
+      const endTotal = hh * 60 + mm + 30;
+      const endStr = `${cleanDate}T${String(Math.min(23, Math.floor(endTotal / 60))).padStart(2, '0')}${String(endTotal % 60).padStart(2, '0')}00`;
+
+      const icsLines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//3arboon//Booking//AR',
+        'BEGIN:VEVENT',
+        `UID:${info.ticketCode}@3arboon.ma`,
+        `DTSTAMP:${startStr}`,
+        `DTSTART:${startStr}`,
+        `DTEND:${endStr}`,
+        `SUMMARY:موعد: ${info.serviceTitle} - ${provider.business_name || 'عربون'}`,
+        `DESCRIPTION:رقم التذكرة: ${info.ticketCode} | العربون: ${info.depositAmount} درهم`,
+        `LOCATION:${provider.business_name || ''}`,
+        'BEGIN:VALARM',
+        'TRIGGER:-PT30M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:تذكير بموعدك بعد 30 دقيقة',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      return {
+        href: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(icsLines),
+        download: `3arboon-${info.ticketCode}.ics`,
+        target: '_self'
+      };
+    }
+
+    return {
+      href: buildGoogleCalendarUrl(info),
+      download: undefined,
+      target: '_blank'
+    };
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!date) return alert('يرجى اختيار تاريخ الموعد.');
@@ -776,14 +822,22 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             >
               تحميل التذكرة كصورة (PNG)
             </button>
-                      <button
-              type="button"
-              onClick={() => handleSmartCalendarAdd(bookedInfo)}
-              className="btn-modern-accent"
-              style={{ width: '100%', padding: 12 }}
-            >
-              أضف الموعد إلى تقويم الهاتف
-            </button>
+                      {(() => {
+              const calProps = getSmartCalendarProps(bookedInfo);
+              return (
+                <a
+                  href={calProps.href}
+                  download={calProps.download}
+                  target={calProps.target}
+                  rel="noreferrer"
+                  className="btn-modern-accent"
+                  style={{ display: 'block', textAlign: 'center', textDecoration: 'none', padding: 12 }}
+                >
+                  أضف الموعد إلى تقويم الهاتف
+                </a>
+              );
+            })()}
+
 
 
             {providerWaPhone && (
