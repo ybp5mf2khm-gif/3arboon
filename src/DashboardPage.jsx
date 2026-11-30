@@ -1208,13 +1208,14 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                         style={{ ...inputStyle, flex: 1, background: '#ffffff' }}
                         required
                       />
-                      <input
+                                           <input
                         type="time"
                         value={manualTime}
                         onChange={(e) => setManualTime(e.target.value)}
                         style={{ ...inputStyle, flex: 1, background: '#ffffff', direction: 'ltr' }}
                         required
                       />
+
                     </div>
                     <button type="submit" disabled={savingManual} className="btn-modern-primary" style={{ width: '100%', padding: 10 }}>
                       {savingManual ? 'جاري التسجيل...' : 'تأكيد وحفظ الموعد'}
@@ -1630,7 +1631,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             : 0;
 
           const confirmRate = scopedBookings.length > 0
-            ? Math.round((confirmedOnly.length / bookings.length) * 100)
+            ? Math.round((confirmedOnly.length / scopedBookings.length) * 100)
             : 0;
 
           // ساعة الذروة
