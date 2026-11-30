@@ -1215,7 +1215,7 @@ const safeStaff = String(bookedInfo.staffName || '');
                   {staffList.length > 0 && (
           <div style={{ marginTop: 14, marginBottom: 14 }}>
             <label style={{ display: 'block', fontSize: 13, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
-              اختر الأخصائي / الطبيب المفضل
+              اختر الأخصائي (اختياري)
             </label>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button
