@@ -1027,6 +1027,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             { id: 'bookings', label: `الحجوزات (${bookings.length})` },
             { id: 'services', label: `الخدمات (${services.length})` },
             { id: 'stats', label: 'التقارير' },
+      { id: 'analytics', label: 'التحليلات' },
             { id: 'premium', label: 'الاشتراك' },
             { id: 'settings', label: 'الإعدادات' }
           ].map((item) => {
@@ -1553,6 +1554,165 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           );
         })()}
 
+        {tab === 'analytics' && (() => {
+          const validBookings = bookings.filter((b) => b.status !== 'rejected');
+          const confirmedOnly = bookings.filter((b) => b.status === 'confirmed');
+
+          const uniquePhones = new Set(
+            bookings.map((b) => String(b.client_phone || '').replace(/\D/g, '')).filter(Boolean)
+          );
+          const confirmRate = bookings.length > 0
+            ? Math.round((confirmedOnly.length / bookings.length) * 100)
+            : 0;
+
+          // 1. تحليل أكثر ساعات الذروة
+          const hourCounts = {};
+          validBookings.forEach((b) => {
+            const hr = String(b.booking_time || '').split(':').at(0);
+            if (hr) hourCounts[hr] = (hourCounts[hr] || 0) + 1;
+          });
+          const peakHourEntry = Object.entries(hourCounts).sort((a, b) => b[1] - a[1]).at(0);
+          const peakHourLabel = peakHourEntry ? `${peakHourEntry[0]}:00` : '--:--';
+
+          // 2. مبيان توزيع الحجوزات حسب أيام الأسبوع
+          const dayNames = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+          const dayStats = dayNames.map((name, idx) => ({ name, count: 0, idx }));
+          validBookings.forEach((b) => {
+            if (!b.booking_date) return;
+            const dObj = new Date(b.booking_date + 'T12:00:00');
+            if (!isNaN(dObj.getTime())) {
+              dayStats[dObj.getDay()].count += 1;
+            }
+          });
+          const maxDayCount = Math.max(1, ...dayStats.map((d) => d.count));
+
+          // 3. أكثر الزبائن تكراراً (الزبائن الأوفياء)
+          const clientMap = {};
+          validBookings.forEach((b) => {
+            const key = String(b.client_phone || b.client_name || '').trim();
+            if (!key) return;
+            if (!clientMap[key]) {
+              clientMap[key] = { name: b.client_name, phone: b.client_phone, count: 0 };
+            }
+            clientMap[key].count += 1;
+          });
+          const topClients = Object.values(clientMap)
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 3);
+
+          return (
+            <div>
+              {/* بطاقات المؤشرات الرئيسية */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
+                <div className="card-modern" style={{ padding: 12, textAlign: 'center', background: '#f8faff' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>إجمالي الزبائن</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: '#312e81', marginTop: 4 }}>{uniquePhones.size}</div>
+                </div>
+                <div className="card-modern" style={{ padding: 12, textAlign: 'center', background: '#ecfdf5' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#065f46' }}>نسبة التأكيد</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: '#059669', marginTop: 4 }}>{confirmRate}%</div>
+                </div>
+                <div className="card-modern" style={{ padding: 12, textAlign: 'center', background: '#f8faff' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>ساعة الذروة</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: '#4f46e5', marginTop: 4, fontFamily: 'monospace', direction: 'ltr' }}>
+                    {peakHourLabel}
+                  </div>
+                </div>
+              </div>
+
+              {/* مبيان الأعمدة: توزيع الحجوزات حسب أيام الأسبوع */}
+              <div className="card-modern" style={{ padding: 16, marginBottom: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                  <strong style={{ fontSize: 13.5, color: '#312e81' }}>
+                    مبيان إقبال الزبائن حسب أيام الأسبوع
+                  </strong>
+                  <span style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>
+                    ({validBookings.length} موعد)
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 6, height: 140, paddingTop: 18, borderBottom: '1px solid #e2e8f0' }}>
+                  {dayStats.map((d) => {
+                    const barHeightPct = d.count === 0 ? 6 : Math.max(16, Math.round((d.count / maxDayCount) * 100));
+                    const isTopDay = d.count > 0 && d.count === maxDayCount;
+                    return (
+                      <div key={d.idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, color: isTopDay ? '#059669' : '#4f46e5', marginBottom: 4 }}>
+                          {d.count}
+                        </span>
+                        <div
+                          style={{
+                            width: '72%',
+                            height: `${barHeightPct}%`,
+                            borderRadius: '8px 8px 0 0',
+                            background: d.count === 0
+                              ? '#e2e8f0'
+                              : isTopDay
+                                ? 'linear-gradient(180deg, #10b981 0%, #059669 100%)'
+                                : 'linear-gradient(180deg, #6366f1 0%, #4f46e5 100%)',
+                            transition: 'height 0.4s ease'
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                  {dayStats.map((d) => (
+                    <div key={d.idx} style={{ flex: 1, textAlign: 'center', fontSize: 10.5, fontWeight: 700, color: '#475569' }}>
+                      {d.name}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* قائمة الزبائن الأكثر زيارة */}
+              <div className="card-modern" style={{ padding: 16 }}>
+                <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 10 }}>
+                  الزبائن الأكثر حجزاً (العملاء الأوفياء)
+                </strong>
+
+                {topClients.length === 0 ? (
+                  <div style={{ fontSize: 12.5, color: '#64748b', textAlign: 'center', padding: 14 }}>
+                    ستظهر بيانات الزبائن هنا بمجرد استقبال الحجوزات.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {topClients.map((cl, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '9px 12px',
+                          background: '#f8faff',
+                          borderRadius: 10,
+                          border: '1px solid #e0e7ff'
+                        }}
+                      >
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedClientPhone(cl.phone)}
+                            style={{ background: 'none', border: 'none', padding: 0, fontSize: 13, fontWeight: 800, color: '#4f46e5', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
+                          >
+                            {cl.name}
+                          </button>
+                          <div style={{ fontSize: 11, color: '#64748b', fontFamily: 'monospace' }}>{cl.phone}</div>
+                        </div>
+                        <span style={{ background: '#eef2ff', color: '#312e81', border: '1px solid #c7d2fe', padding: '4px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 800 }}>
+                          {cl.count} حجوزات
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {tab === 'services' && (
           <div>
