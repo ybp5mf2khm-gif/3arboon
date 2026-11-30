@@ -765,6 +765,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     const safeDeposit = String(bookedInfo.depositAmount || '');
     const safeDate = String(bookedInfo.date || '');
     const safeTime = String(bookedInfo.time || '');
+const safeStaff = String(bookedInfo.staffName || '');
 
     return (
       <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '12px auto', overflow: 'hidden' }}>
@@ -806,6 +807,13 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               <span style={{ color: '#64748b' }}>الخدمة:</span>
               <strong style={{ color: '#0f172a' }}>{safeService}</strong>
             </div>
+                          {safeStaff && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #e0e7ff' }}>
+                  <span style={{ color: '#64748b' }}>الأخصائي:</span>
+                  <strong style={{ color: '#4f46e5' }}>{safeStaff}</strong>
+                </div>
+              )}
+
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #e0e7ff' }}>
               <span style={{ color: '#64748b' }}>التاريخ والوقت:</span>
               <strong style={{ color: '#0f172a' }}>{safeDate} | {safeTime}</strong>
@@ -1204,6 +1212,59 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </div>
             )}
           </div>
+                  {staffList.length > 0 && (
+          <div style={{ marginTop: 14, marginBottom: 14 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
+              اختر الأخصائي / الطبيب المفضل
+            </label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => { setSelectedStaff(''); setTime(''); setSelectedHour(''); }}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 10,
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  border: selectedStaff === '' ? '1.5px solid #4f46e5' : '1px solid #cbd5e1',
+                  background: selectedStaff === '' ? '#eef2ff' : '#ffffff',
+                  color: selectedStaff === '' ? '#312e81' : '#475569'
+                }}
+              >
+                أي متاح
+              </button>
+
+              {staffList.map((st) => {
+                const isSelected = selectedStaff === st.name;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => { setSelectedStaff(st.name); setTime(''); setSelectedHour(''); }}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 10,
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      textAlign: 'right',
+                      border: isSelected ? '1.5px solid #4f46e5' : '1px solid #cbd5e1',
+                      background: isSelected ? '#eef2ff' : '#ffffff',
+                      color: isSelected ? '#312e81' : '#334155'
+                    }}
+                  >
+                    <div>{st.name}</div>
+                    {st.role && <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>{st.role}</div>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
           {/* الخطوة 2: اختيار التاريخ والوقت */}
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
