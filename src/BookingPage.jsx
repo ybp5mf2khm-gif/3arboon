@@ -22,43 +22,19 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const paymentList = (Array.isArray(provider.payment_methods) && provider.payment_methods.length > 0)
     ? provider.payment_methods
     : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
+
   const [serviceId, setServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [selectedHour, setSelectedHour] = useState('');
   const [selectedMinute, setSelectedMinute] = useState('00');
-      const [staffList, setStaffList] = useState([]);
+
+  const [staffList, setStaffList] = useState([]);
   const [selectedStaffId, setSelectedStaffId] = useState('');
   const [dayBookingsData, setDayBookingsData] = useState([]);
   const [timeNotice, setTimeNotice] = useState(null);
   const [bookedTimes, setBookedTimes] = useState([]);
   const [checkingSlots, setCheckingSlots] = useState(false);
-
-  // جلب الموظفين النشطين من Supabase + قراءة رابط الأخصائي المباشر إن وجد
-  useEffect(() => {
-    if (!provider?.id) return;
-    supabase
-      .from('staff')
-      .select('*')
-      .eq('project_id', provider.id)
-      .eq('is_active', true)
-      .order('created_at', { ascending: true })
-      .then(({ data }) => {
-        if (data) {
-          setStaffList(data);
-          const urlStaff = new URLSearchParams(window.location.search).get('staff');
-          if (urlStaff && data.some((s) => String(s.id) === String(urlStaff))) {
-            setSelectedStaffId(urlStaff);
-          }
-        }
-      });
-  }, [provider?.id]);
-
-  // حساب نطاق الدوام الفعلي (دوام الأخصائي المختار أو دوام المحل العام)
-  const chosenStaffObj = staffList.find((s) => String(s.id) === String(selectedStaffId));
-  const effectiveStart = chosenStaffObj?.work_start ? chosenStaffObj.work_start.slice(0, 5) : workRangeStart;
-  const effectiveEnd = chosenStaffObj?.work_end ? chosenStaffObj.work_end.slice(0, 5) : workRangeEnd;
-
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -84,7 +60,9 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [sendingRev, setSendingRev] = useState(false);
   const [summarizingReviews, setSummarizingReviews] = useState(false);
   const [reviewsSummary, setReviewsSummary] = useState('');
+  const [previewPortfolioImg, setPreviewPortfolioImg] = useState('');
 
+  const portfolioList = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
   const selectedSrv = services.find((s) => String(s.id) === String(serviceId));
   const currentStep = (date && time) ? 3 : serviceId ? 2 : 1;
 
@@ -94,7 +72,29 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     color: '#0f172a'
   };
 
-   useEffect(() => {
+  useEffect(() => {
+    if (!provider?.id) return;
+    supabase
+      .from('staff')
+      .select('*')
+      .eq('project_id', provider.id)
+      .eq('is_active', true)
+      .order('created_at', { ascending: true })
+      .then(({ data }) => {
+        if (data) {
+          setStaffList(data);
+          const urlStaff = new URLSearchParams(window.location.search).get('staff');
+          if (urlStaff && data.some((s) => String(s.id) === String(urlStaff))) {
+            setSelectedStaffId(urlStaff);
+          }
+        }
+      });
+  }, [provider?.id]);
+
+  const chosenStaffObj = staffList.find((s) => String(s.id) === String(selectedStaffId));
+  const effectiveStart = chosenStaffObj?.work_start ? chosenStaffObj.work_start.slice(0, 5) : workRangeStart;
+  const effectiveEnd = chosenStaffObj?.work_end ? chosenStaffObj.work_end.slice(0, 5) : workRangeEnd;
+  useEffect(() => {
     if (!date || !provider.id) {
       setBookedTimes([]);
       setDayBookingsData([]);
@@ -114,7 +114,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       if (!error && Array.isArray(data)) {
         setDayBookingsData(data);
 
-        // تجميع الحجوزات حسب كل ساعة لمعرفة متى يمتلئ جميع الموظفين
         const byTime = {};
         data.forEach((item) => {
           if (!byTime[item.booking_time]) byTime[item.booking_time] = [];
@@ -123,14 +122,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
         const taken = Object.keys(byTime).filter((tSlot) => {
           const slotBookings = byTime[tSlot];
-          if (staffList.length <= 1) return true; // نظام الشخص الواحد
+          if (staffList.length <= 1) return true;
           if (selectedStaffId) {
-            // محجوز إذا كان لدى هذا الأخصائي حجز أو حجز عام بدون تحديد موظف
             return slotBookings.some(
               (b) => String(b.staff_id) === String(selectedStaffId) || (!b.staff_id && !b.staff_name)
             );
           }
-          // في حالة "أي أخصائي متاح": لا يُغلق الوقت إلا إذا امتلأ جميع الموظفين المتاحين في تلك الساعة
           const activeInSlot = staffList.filter((st) => {
             const stStart = st.work_start ? st.work_start.slice(0, 5) : workRangeStart;
             const stEnd = st.work_end ? st.work_end.slice(0, 5) : workRangeEnd;
@@ -156,8 +153,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const findNearestAvailableTime = (targetTime) => {
     const targetMins = timeToMinutes(targetTime);
-    const startMins = timeToMinutes(workRangeStart);
-    const endMins = timeToMinutes(workRangeEnd);
+    const startMins = timeToMinutes(effectiveStart);
+    const endMins = timeToMinutes(effectiveEnd);
     const allCandidates = [];
 
     hourOptions.forEach((hh) => {
@@ -191,15 +188,15 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
     const fullTime = `${newH}:${newM}`;
     const chosenMins = timeToMinutes(fullTime);
-    const startMins = timeToMinutes(workRangeStart);
-    const endMins = timeToMinutes(workRangeEnd);
+    const startMins = timeToMinutes(effectiveStart);
+    const endMins = timeToMinutes(effectiveEnd);
 
     if (chosenMins < startMins || chosenMins > endMins) {
       const nearest = findNearestAvailableTime(fullTime);
       setTime('');
       setTimeNotice({
         type: 'outside',
-        text: `الساعة ${fullTime} خارج أوقات العمل (${workRangeStart} — ${workRangeEnd}).`,
+        text: `الساعة ${fullTime} خارج أوقات الدوام (${effectiveStart} — ${effectiveEnd}).`,
         suggested: nearest
       });
       return;
@@ -219,7 +216,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     setTime(fullTime);
     setTimeNotice(null);
   };
-
   useEffect(() => {
     if (!bookedInfo) {
       setQrImageUrl('');
@@ -256,6 +252,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     : (provider.latitude && provider.longitude
       ? 'https://google.com' + provider.latitude + ',' + provider.longitude
       : null);
+
   const servicesSummaryText = services.length > 0
     ? services.map((s) => '- ' + s.title + ': الثمن ' + (s.total_price || s.price || 0) + ' درهم، العربون ' + s.deposit_amount + ' درهم').join('\n')
     : 'لا توجد خدمات مسجلة حالياً';
@@ -316,6 +313,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setMatchingService(false);
     }
   };
+
   const handleSummarizeReviewsAI = async () => {
     if (reviews.length === 0) return;
     setSummarizingReviews(true);
@@ -342,7 +340,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setSummarizingReviews(false);
     }
   };
-
   const avgRating = reviews.length > 0
     ? (reviews.reduce((sum, r) => sum + Number(r.rating || 5), 0) / reviews.length).toFixed(1)
     : null;
@@ -391,7 +388,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       return '';
     }
   };
-    const compressReceiptImage = (rawFile) =>
+
+  const compressReceiptImage = (rawFile) =>
     new Promise((resolve) => {
       if (!rawFile || !rawFile.type.startsWith('image/')) return resolve(rawFile);
       const img = new Image();
@@ -421,44 +419,33 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       img.src = objUrl;
     });
 
-  const downloadAppleCalendarIcs = (info) => {
+  const buildGoogleCalendarUrl = (info) => {
     const cleanDate = String(info.date || '').replace(/-/g, '');
     const [hh, mm] = String(info.time || '09:00').split(':').map((n) => Number(n) || 0);
-    const startStr = `${cleanDate}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
-    const endTotal = hh * 60 + mm + 30;
-    const endStr = `${cleanDate}T${String(Math.min(23, Math.floor(endTotal / 60))).padStart(2, '0')}${String(endTotal % 60).padStart(2, '0')}00`;
+    const startH = String(hh).padStart(2, '0');
+    const startM = String(mm).padStart(2, '0');
+    const endTotalMins = hh * 60 + mm + 30;
+    const endH = String(Math.min(23, Math.floor(endTotalMins / 60))).padStart(2, '0');
+    const endM = String(endTotalMins % 60).padStart(2, '0');
 
-    const icsContent = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//3arboon//Booking//AR',
-      'BEGIN:VEVENT',
-      `UID:${info.ticketCode}@3arboon.ma`,
-      `DTSTAMP:${startStr}`,
-      `DTSTART:${startStr}`,
-      `DTEND:${endStr}`,
-      `SUMMARY:موعد: ${info.serviceTitle} - ${provider.business_name || 'عربون'}`,
-      `DESCRIPTION:رقم التذكرة: ${info.ticketCode} | العربون: ${info.depositAmount} درهم`,
-      `LOCATION:${provider.business_name || ''}`,
-      'BEGIN:VALARM',
-      'TRIGGER:-PT30M',
-      'ACTION:DISPLAY',
-      'DESCRIPTION:تذكير بموعدك بعد 30 دقيقة',
-      'END:VALARM',
-      'END:VEVENT',
-      'END:VCALENDAR'
-    ].join('\r\n');
+    const datesParam = `${cleanDate}T${startH}${startM}00/${cleanDate}T${endH}${endM}00`;
+    const title = `موعد: ${info.serviceTitle} - ${provider.business_name || 'عربون'}`;
+    const details = `رقم التذكرة: ${info.ticketCode}\nالخدمة: ${info.serviceTitle}\nالعربون المدفوع: ${info.depositAmount} درهم\nتم الحجز عبر منصة عربون (3arboon)`;
+    const location = provider.business_name || '';
 
-    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `3arboon-${info.ticketCode}.ics`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    const calHost = ['calendar', 'google', 'com'].join('.');
+    const calUrl = new URL(`https://${calHost}/calendar/render`);
+    calUrl.search = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: title,
+      dates: datesParam,
+      details: details,
+      location: location
+    }).toString();
+    return calUrl.toString();
   };
 
-    const getSmartCalendarProps = (info) => {
+  const getSmartCalendarProps = (info) => {
     const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
     const isApple = /iPad|iPhone|iPod|Macintosh/.test(ua);
 
@@ -503,7 +490,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       target: '_blank'
     };
   };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!date) return alert('يرجى اختيار تاريخ الموعد.');
@@ -531,7 +517,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         }
       }
 
-               const { data: existing } = await supabase
+      const { data: existing } = await supabase
         .from('bookings')
         .select('id, staff_id, staff_name')
         .eq('provider_id', provider.id)
@@ -539,11 +525,9 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         .eq('booking_time', time)
         .neq('status', 'rejected');
 
-      // تحديد الأخصائي النهائي (المختار يدوياً أو التوزيع التلقائي على الأقل انشغالاً)
       let finalStaffObj = chosenStaffObj || null;
 
       if (!finalStaffObj && staffList.length > 0) {
-        // تصفية الموظفين الذين يعملون في هذه الساعة وغير محجوزين فيها
         const availableStaff = staffList.filter((st) => {
           const stStart = st.work_start ? st.work_start.slice(0, 5) : workRangeStart;
           const stEnd = st.work_end ? st.work_end.slice(0, 5) : workRangeEnd;
@@ -558,7 +542,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           return alert('عذراً، جميع الأخصائيين مشغولون في هذا التوقيت. يرجى اختيار ساعة أخرى.');
         }
 
-        // اختيار الموظف الأقل حجوزات في هذا اليوم (توزيع عادل)
         if (availableStaff.length > 0) {
           finalStaffObj = availableStaff.sort((a, b) => {
             const countA = dayBookingsData.filter((d) => String(d.staff_id) === String(a.id)).length;
@@ -608,12 +591,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       const shortCode = insertedBooking && insertedBooking.id
         ? String(insertedBooking.id).slice(0, 8).toUpperCase()
         : String(Date.now()).slice(-6);
-      
+
       const newTicketObj = {
         bookingId: insertedBooking ? insertedBooking.id : null,
         ticketCode: '3RB-' + shortCode,
         clientName: name,
-        staffName: finalStaffObj ? finalStaffObj.name : '', 
+        staffName: finalStaffObj ? finalStaffObj.name : '',
         clientPhone: phone,
         serviceTitle: selectedSrv ? selectedSrv.title : '',
         depositAmount: selectedSrv ? selectedSrv.deposit_amount : '',
@@ -633,7 +616,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setSelectedMinute('00');
       setFile(null);
       if (onSuccess) onSuccess();
-
 
       const plan = String(provider.plan_type || 'trial').toLowerCase();
       const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
@@ -682,7 +664,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           }
         }).catch(() => {});
       }
-
     } catch (err) {
       setMsg('خطأ: ' + err.message);
     } finally {
@@ -741,29 +722,30 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     const rows = [
       ['الزبون:', info.clientName],
       ['الخدمة:', info.serviceTitle],
+      ...(info.staffName ? [['الأخصائي:', info.staffName]] : []),
       ['التاريخ:', info.date],
       ['الساعة:', info.time],
       ['العربون:', info.depositAmount + ' درهم مغربي']
     ];
 
-    let yPos = 360;
+    let yPos = 350;
     rows.forEach(([label, val]) => {
       ctx.fillStyle = '#64748b';
-      ctx.font = 'bold 23px sans-serif';
+      ctx.font = 'bold 22px sans-serif';
       ctx.fillText(label, 630, yPos);
 
       ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 25px sans-serif';
+      ctx.font = 'bold 24px sans-serif';
       ctx.fillText(String(val || ''), 480, yPos);
 
       ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(80, yPos + 24);
-      ctx.lineTo(640, yPos + 24);
+      ctx.moveTo(80, yPos + 20);
+      ctx.lineTo(640, yPos + 20);
       ctx.stroke();
 
-      yPos += 72;
+      yPos += 62;
     });
 
     try {
@@ -801,39 +783,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     link.href = canvas.toDataURL('image/png');
     link.click();
   };
-    const [previewPortfolioImg, setPreviewPortfolioImg] = useState('');
-  const portfolioList = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
-
-  const buildGoogleCalendarUrl = (info) => {
-    const cleanDate = String(info.date || '').replace(/-/g, '');
-    const [hh, mm] = String(info.time || '09:00').split(':').map((n) => Number(n) || 0);
-    const startH = String(hh).padStart(2, '0');
-    const startM = String(mm).padStart(2, '0');
-    const endTotalMins = hh * 60 + mm + 30;
-    const endH = String(Math.min(23, Math.floor(endTotalMins / 60))).padStart(2, '0');
-    const endM = String(endTotalMins % 60).padStart(2, '0');
-
-    const datesParam = `${cleanDate}T${startH}${startM}00/${cleanDate}T${endH}${endM}00`;
-    const title = encodeURIComponent(`موعد: ${info.serviceTitle} - ${provider.business_name || 'عربون'}`);
-    const details = encodeURIComponent(
-      `رقم التذكرة: ${info.ticketCode}\nالخدمة: ${info.serviceTitle}\nالعربون المدفوع: ${info.depositAmount} درهم\nتم الحجز عبر منصة عربون (3arboon)`
-    );
-    const location = encodeURIComponent(provider.business_name || '');
-
-        const calHost = ['calendar', 'google', 'com'].join('.');
-    const calUrl = new URL(`https://${calHost}/calendar/render`);
-    calUrl.search = new URLSearchParams({
-      action: 'TEMPLATE',
-      text: decodeURIComponent(title),
-      dates: datesParam,
-      details: decodeURIComponent(details),
-      location: decodeURIComponent(location)
-    }).toString();
-    return calUrl.toString();
-
-
-
-  };
 
   if (bookedInfo) {
     const safeTicket = String(bookedInfo.ticketCode || '3RB-0000');
@@ -842,7 +791,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     const safeDeposit = String(bookedInfo.depositAmount || '');
     const safeDate = String(bookedInfo.date || '');
     const safeTime = String(bookedInfo.time || '');
-const safeStaff = String(bookedInfo.staffName || '');
+    const safeStaff = String(bookedInfo.staffName || '');
 
     return (
       <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '12px auto', overflow: 'hidden' }}>
@@ -884,13 +833,12 @@ const safeStaff = String(bookedInfo.staffName || '');
               <span style={{ color: '#64748b' }}>الخدمة:</span>
               <strong style={{ color: '#0f172a' }}>{safeService}</strong>
             </div>
-                          {safeStaff && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #e0e7ff' }}>
-                  <span style={{ color: '#64748b' }}>الأخصائي:</span>
-                  <strong style={{ color: '#4f46e5' }}>{safeStaff}</strong>
-                </div>
-              )}
-
+            {safeStaff && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #e0e7ff' }}>
+                <span style={{ color: '#64748b' }}>الأخصائي:</span>
+                <strong style={{ color: '#4f46e5' }}>{safeStaff}</strong>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #e0e7ff' }}>
               <span style={{ color: '#64748b' }}>التاريخ والوقت:</span>
               <strong style={{ color: '#0f172a' }}>{safeDate} | {safeTime}</strong>
@@ -921,7 +869,8 @@ const safeStaff = String(bookedInfo.staffName || '');
             >
               تحميل التذكرة كصورة (PNG)
             </button>
-                      {(() => {
+
+            {(() => {
               const calProps = getSmartCalendarProps(bookedInfo);
               return (
                 <a
@@ -936,8 +885,6 @@ const safeStaff = String(bookedInfo.staffName || '');
                 </a>
               );
             })()}
-
-
 
             {providerWaPhone && (
               <a
@@ -1123,7 +1070,8 @@ const safeStaff = String(bookedInfo.staffName || '');
             </div>
           </div>
         )}
-        {/* معرض صور أعمال المحل / العيادة */}
+
+        {/* معرض صور أعمال المحل */}
         {portfolioList.length > 0 && (
           <div style={{ marginBottom: 16 }}>
             <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
@@ -1154,7 +1102,6 @@ const safeStaff = String(bookedInfo.staffName || '');
           </div>
         )}
 
-        {/* نافذة تكبير الصورة عند الضغط عليها */}
         {previewPortfolioImg && (
           <div
             onClick={() => setPreviewPortfolioImg('')}
@@ -1289,39 +1236,40 @@ const safeStaff = String(bookedInfo.staffName || '');
               </div>
             )}
           </div>
-                         {(staffList.length > 1 || selectedStaffId) && (
-          <div style={{ marginTop: 12, marginBottom: 16, background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
-            <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 6 }}>
-              الأخصائي المفضل (اختياري)
-            </label>
-            <select
-              value={selectedStaffId}
-              onChange={(e) => {
-                setSelectedStaffId(e.target.value);
-                setTime('');
-                setSelectedHour('');
-                setTimeNotice(null);
-              }}
-              className="input-modern"
-              style={{
-                background: '#ffffff',
-                fontSize: 13.5,
-                fontWeight: 700,
-                color: '#0f172a',
-                cursor: 'pointer',
-                marginBottom: 0
-              }}
-            >
-              <option value="">أي أخصائي متاح (توزيع تلقائي — أسرع موعد)</option>
-              {staffList.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.name} {st.specialty ? `— ${st.specialty}` : ''} ({st.work_start?.slice(0, 5)} - {st.work_end?.slice(0, 5)})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
 
+          {/* القائمة المنسدلة الذكية للأخصائي (تختفي تلقائياً إذا كان هناك موظف واحد) */}
+          {(staffList.length > 1 || selectedStaffId) && (
+            <div style={{ marginTop: 12, marginBottom: 16, background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
+              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 6 }}>
+                الأخصائي المفضل (اختياري)
+              </label>
+              <select
+                value={selectedStaffId}
+                onChange={(e) => {
+                  setSelectedStaffId(e.target.value);
+                  setTime('');
+                  setSelectedHour('');
+                  setTimeNotice(null);
+                }}
+                className="input-modern"
+                style={{
+                  background: '#ffffff',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  color: '#0f172a',
+                  cursor: 'pointer',
+                  marginBottom: 0
+                }}
+              >
+                <option value="">أي أخصائي متاح (توزيع تلقائي — أسرع موعد)</option>
+                {staffList.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name} {st.specialty ? `— ${st.specialty}` : ''} ({st.work_start?.slice(0, 5)} - {st.work_end?.slice(0, 5)})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {/* الخطوة 2: اختيار التاريخ والوقت */}
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
@@ -1356,11 +1304,10 @@ const safeStaff = String(bookedInfo.staffName || '');
                     {checkingSlots ? 'جاري فحص المواعيد...' : 'حدد الساعة والدقيقة (نظام 24 ساعة):'}
                   </label>
                   <span style={{ background: '#eef2ff', color: '#4f46e5', border: '1px solid #c7d2fe', padding: '2px 9px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, direction: 'ltr' }}>
-                    {workRangeStart} — {workRangeEnd}
+                    {effectiveStart} — {effectiveEnd}
                   </span>
                 </div>
 
-                {/* قائمة منسدلة مزدوجة احترافية للساعة والدقيقة */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, direction: 'ltr' }}>
                   <div style={{ flex: 1 }}>
                     <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 3 }}>
@@ -1413,7 +1360,7 @@ const safeStaff = String(bookedInfo.staffName || '');
                       {minuteOptions.map((mm) => {
                         const candidate = selectedHour ? `${selectedHour}:${mm}` : '';
                         const isBusy = candidate && bookedTimes.includes(candidate);
-                        const isOut = candidate && (timeToMinutes(candidate) < timeToMinutes(workRangeStart) || timeToMinutes(candidate) > timeToMinutes(workRangeEnd));
+                        const isOut = candidate && (timeToMinutes(candidate) < timeToMinutes(effectiveStart) || timeToMinutes(candidate) > timeToMinutes(effectiveEnd));
                         return (
                           <option key={mm} value={mm}>
                             {mm} {isBusy ? '(محجوز)' : isOut ? '(خارج الدوام)' : ''}
@@ -1548,6 +1495,7 @@ const safeStaff = String(bookedInfo.staffName || '');
               style={{ padding: 9, background: '#ffffff', marginBottom: 14 }}
               required
             />
+
             {msg && (
               <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', color: '#3730a3', padding: 10, borderRadius: 12, fontSize: 12, fontWeight: 700, marginBottom: 12, textAlign: 'center' }}>
                 {msg}
@@ -1576,6 +1524,7 @@ const safeStaff = String(bookedInfo.staffName || '');
             )}
           </div>
         </form>
+
         {/* قسم تقييمات الزبائن */}
         <div id="arboon-reviews-section" style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
