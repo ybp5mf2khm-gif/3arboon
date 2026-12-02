@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { X, UserPlus, Clock, Link2, Check, Trash2, Users } from 'lucide-react';
 import { supabase } from './supabaseClient';
 
 export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, onStaffUpdated }) {
@@ -47,11 +46,13 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
         specialty: specialty.trim() || null,
         work_start: workStart,
         work_end: workEnd,
-        is_active: true,
-      },
+        is_active: true
+      }
     ]);
 
-    if (!error) {
+    if (error) {
+      alert('خطأ أثناء إضافة الأخصائي: ' + error.message);
+    } else {
       setName('');
       setSpecialty('');
       setShowAddForm(false);
@@ -67,11 +68,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
     );
     setStaffList(updatedList);
 
-    await supabase
-      .from('staff')
-      .update({ is_active: updatedStatus })
-      .eq('id', staff.id);
-
+    await supabase.from('staff').update({ is_active: updatedStatus }).eq('id', staff.id);
     if (onStaffUpdated) onStaffUpdated(updatedList);
   };
 
@@ -82,56 +79,129 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
   };
 
   const copyDirectLink = (staffId) => {
-    const baseUrl = window.location.origin;
-    const url = `${baseUrl}/${projectSlug || projectId}?staff=${staffId}`;
+    const url = `${window.location.origin}/?p=${projectSlug}&staff=${staffId}`;
     navigator.clipboard.writeText(url);
     setCopiedId(staffId);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
   if (!isOpen) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs transition-opacity" dir="rtl">
-      <div className="fixed inset-0" onClick={onClose} />
 
-      <div className="relative z-10 flex w-full max-w-md flex-col bg-white shadow-2xl h-full border-r border-slate-200">
-        {/* الترويسة */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/70">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-              <Users className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">فريق العمل والأخصائيون</h2>
-              <p className="text-xs text-slate-500">يظهر اختيار الموظف للزبائن تلقائياً عند وجود أكثر من شخص</p>
-            </div>
+  const inputStyle = {
+    width: '100%',
+    padding: '9px 12px',
+    borderRadius: 10,
+    border: '1.5px solid #cbd5e1',
+    background: '#ffffff',
+    color: '#0f172a',
+    fontSize: 13,
+    fontFamily: 'inherit',
+    boxSizing: 'border-box',
+    marginBottom: 10
+  };
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9999,
+        background: 'rgba(15, 23, 42, 0.45)',
+        backdropFilter: 'blur(3px)',
+        display: 'flex',
+        justifyContent: 'flex-end',
+        direction: 'rtl',
+        fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif"
+      }}
+      onClick={onClose}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 420,
+          height: '100%',
+          background: '#ffffff',
+          boxShadow: '-8px 0 30px rgba(15, 23, 42, 0.18)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden'
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* ترويسة الدرج الجانبي */}
+        <div
+          style={{
+            background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)',
+            color: '#ffffff',
+            padding: '18px 20px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}
+        >
+          <div>
+            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 900 }}>فريق العمل والأخصائيون</h3>
+            <p style={{ margin: '3px 0 0', fontSize: 11.5, color: '#e0e7ff' }}>
+              يظهر اختيار الموظف للزبائن تلقائياً عند وجود أكثر من شخص
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition"
+            style={{
+              background: 'rgba(255,255,255,0.18)',
+              border: '1px solid rgba(255,255,255,0.3)',
+              color: '#ffffff',
+              borderRadius: 10,
+              width: 34,
+              height: 34,
+              fontSize: 18,
+              fontWeight: 800,
+              cursor: 'pointer'
+            }}
           >
-            <X className="h-5 w-5" />
+            ×
           </button>
         </div>
 
-        {/* المحتوى */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        {/* محتوى الدرج */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: 18 }}>
           {!showAddForm ? (
             <button
+              type="button"
               onClick={() => setShowAddForm(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 transition"
+              style={{
+                width: '100%',
+                padding: '12px',
+                borderRadius: 12,
+                border: '1.5px dashed #6366f1',
+                background: '#eef2ff',
+                color: '#312e81',
+                fontWeight: 800,
+                fontSize: 13.5,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                marginBottom: 16
+              }}
             >
-              <UserPlus className="h-4 w-4" />
-              <span>إضافة أخصائي جديد</span>
+              + إضافة أخصائي جديد
             </button>
           ) : (
-            <form onSubmit={handleAddStaff} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700">بيانات الأخصائي الجديد</span>
+            <form
+              onSubmit={handleAddStaff}
+              style={{
+                background: '#f8faff',
+                border: '1px solid #c7d2fe',
+                borderRadius: 14,
+                padding: 14,
+                marginBottom: 16
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <strong style={{ fontSize: 13, color: '#312e81' }}>بيانات الأخصائي الجديد</strong>
                 <button
                   type="button"
                   onClick={() => setShowAddForm(false)}
-                  className="text-xs text-slate-400 hover:text-slate-600"
+                  style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
                 >
                   إلغاء
                 </button>
@@ -143,7 +213,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
                 placeholder="الاسم الكامل (مثال: أحمد المنصوري)"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                style={inputStyle}
               />
 
               <input
@@ -151,26 +221,30 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
                 placeholder="التخصص الدقيق - اختياري (مثال: حلاق / أخصائي بشرة)"
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                style={inputStyle}
               />
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-500 mb-1">بداية الدوام</label>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 3 }}>
+                    بداية الدوام
+                  </label>
                   <input
                     type="time"
                     value={workStart}
                     onChange={(e) => setWorkStart(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800"
+                    style={{ ...inputStyle, marginBottom: 0, direction: 'ltr', textAlign: 'center' }}
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-500 mb-1">نهاية الدوام</label>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 3 }}>
+                    نهاية الدوام
+                  </label>
                   <input
                     type="time"
                     value={workEnd}
                     onChange={(e) => setWorkEnd(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800"
+                    style={{ ...inputStyle, marginBottom: 0, direction: 'ltr', textAlign: 'center' }}
                   />
                 </div>
               </div>
@@ -178,91 +252,132 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full rounded-lg bg-emerald-600 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition"
+                className="btn-modern-accent"
+                style={{ width: '100%', padding: 10, fontSize: 13 }}
               >
                 {saving ? 'جاري الحفظ...' : 'حفظ وإضافة للفريق'}
               </button>
             </form>
           )}
-
           {loading ? (
-            <div className="py-10 text-center text-sm text-slate-400">جاري تحميل الطاقم...</div>
+            <div style={{ textAlign: 'center', padding: 30, color: '#64748b', fontSize: 13 }}>
+              جاري تحميل الطاقم...
+            </div>
           ) : staffList.length === 0 ? (
-            <div className="rounded-xl border border-slate-100 bg-slate-50/40 p-6 text-center">
-              <p className="text-sm font-medium text-slate-700">تعمل المنصة حالياً بنظام الشخص الواحد</p>
-              <p className="mt-1 text-xs text-slate-500">
-                أضف موظفاً ثانياً لتفعيل ميزة اختيار الأخصائي وتوزيع الحجوزات تلقائياً.
+            <div
+              style={{
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: 14,
+                padding: 20,
+                textAlign: 'center'
+              }}
+            >
+              <strong style={{ display: 'block', fontSize: 14, color: '#0f172a', marginBottom: 6 }}>
+                تعمل المنصة حالياً بنظام الشخص الواحد
+              </strong>
+              <p style={{ margin: 0, fontSize: 12, color: '#64748b', lineHeight: 1.6 }}>
+                أضف موظفاً ثانياً لتفعيل القائمة المنسدلة لاختيار الأخصائي وتوزيع الحجوزات تلقائياً في صفحة الحجز.
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {staffList.map((member) => (
                 <div
                   key={member.id}
-                  className={`rounded-xl border p-3.5 transition ${
-                    member.is_active
-                      ? 'border-slate-200 bg-white'
-                      : 'border-slate-200/70 bg-slate-50 opacity-70'
-                  }`}
+                  style={{
+                    border: '1px solid ' + (member.is_active ? '#cbd5e1' : '#e2e8f0'),
+                    background: member.is_active ? '#ffffff' : '#f8fafc',
+                    opacity: member.is_active ? 1 : 0.72,
+                    borderRadius: 14,
+                    padding: 13
+                  }}
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-bold text-slate-900">{member.name}</h3>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <strong style={{ fontSize: 14.5, color: '#0f172a' }}>{member.name}</strong>
                         {!member.is_active && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          <span
+                            style={{
+                              background: '#fef3c7',
+                              color: '#92400e',
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              fontSize: 10.5,
+                              fontWeight: 800
+                            }}
+                          >
                             في إجازة
                           </span>
                         )}
                       </div>
                       {member.specialty && (
-                        <p className="text-xs text-slate-500 mt-0.5">{member.specialty}</p>
+                        <div style={{ fontSize: 12, color: '#4f46e5', fontWeight: 700, marginTop: 2 }}>
+                          {member.specialty}
+                        </div>
                       )}
-                      <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
-                        <span>
-                          {member.work_start?.slice(0, 5)} - {member.work_end?.slice(0, 5)}
-                        </span>
+                      <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 6, fontFamily: 'monospace' }}>
+                        الدوام: {member.work_start?.slice(0, 5)} - {member.work_end?.slice(0, 5)}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
                       <button
                         type="button"
                         onClick={() => toggleActiveStatus(member)}
-                        title={member.is_active ? 'إيقاف مؤقت (إجازة)' : 'تفعيل استقبال الحجوزات'}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-                          member.is_active ? 'bg-emerald-500' : 'bg-slate-300'
-                        }`}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          border: 'none',
+                          fontSize: 11,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          fontFamily: 'inherit',
+                          background: member.is_active ? '#ecfdf5' : '#e2e8f0',
+                          color: member.is_active ? '#065f46' : '#475569'
+                        }}
                       >
-                        <span
-                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ${
-                            member.is_active ? '-translate-x-4' : 'translate-x-0'
-                          }`}
-                        />
+                        {member.is_active ? 'نشط (متاح)' : 'موقوف (إجازة)'}
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => copyDirectLink(member.id)}
-                        title="نسخ رابط الحجز المباشر لهذا الأخصائي"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 transition"
-                      >
-                        {copiedId === member.id ? (
-                          <Check className="h-4 w-4 text-emerald-600" />
-                        ) : (
-                          <Link2 className="h-4 w-4" />
-                        )}
-                      </button>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          onClick={() => copyDirectLink(member.id)}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: 8,
+                            border: '1px solid #c7d2fe',
+                            background: '#eef2ff',
+                            color: '#312e81',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            fontFamily: 'inherit'
+                          }}
+                        >
+                          {copiedId === member.id ? 'تم النسخ ✓' : 'نسخ رابط الحجز'}
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteStaff(member.id)}
-                        title="حذف"
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteStaff(member.id)}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: 8,
+                            border: '1px solid #fecaca',
+                            background: '#fef2f2',
+                            color: '#b91c1c',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            fontFamily: 'inherit'
+                          }}
+                        >
+                          حذف
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
