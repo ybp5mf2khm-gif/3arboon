@@ -586,7 +586,19 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         }])
         .select('id')
         .single();
-      if (insErr) throw insErr;
+            if (insErr) {
+        // حذف صورة الوصل المرفوعة إذا تم رفض الحجز بسبب التضارب اللحظي
+        await supabase.storage.from('receipts').remove([fileName]).catch(() => {});
+
+        if (insErr.code === '23505' || String(insErr.message || '').includes('unique_active')) {
+          setBookedTimes((prev) => [...prev, time]);
+          setTime('');
+          setSelectedHour('');
+          throw new Error('عذراً، قام زبون آخر بحجز هذا التوقيت للتو في نفس اللحظة. يرجى اختيار ساعة أخرى.');
+        }
+        throw insErr;
+      }
+
 
       const shortCode = insertedBooking && insertedBooking.id
         ? String(insertedBooking.id).slice(0, 8).toUpperCase()
