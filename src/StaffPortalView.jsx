@@ -3,18 +3,36 @@ import { supabase } from './supabaseClient';
 
 export default function StaffPortalView({ staffMember, provider }) {
   const [bookings, setBookings] = useState([]);
+  const [servicesMap, setServicesMap] = useState({});
   const [loading, setLoading] = useState(true);
-  const [filterDate, setFilterDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [filterDate, setFilterDate] = useState(''); // فارغ افتراضياً لعرض جميع المواعيد
 
   useEffect(() => {
-    if (!staffMember?.id) return;
-    const fetchMyBookings = async () => {
+    if (!staffMember?.id || !provider?.id) return;
+
+    const fetchData = async () => {
       setLoading(true);
+
+      // 1. جلب أسماء الخدمات بشكل مستقل لتجنب أي خطأ في الربط
+      const { data: srvs } = await supabase
+        .from('services')
+        .select('id, title')
+        .eq('provider_id', provider.id);
+
+      const sMap = {};
+      (srvs || []).forEach((s) => {
+        sMap[String(s.id)] = s.title;
+      });
+      setServicesMap(sMap);
+
+      // 2. جلب حجوزات هذا الأخصائي (سواء برقم المعرف أو بالاسم)
       let query = supabase
         .from('bookings')
-        .select('id, client_name, client_phone, booking_date, booking_time, status, services(title)')
-        .eq('staff_id', staffMember.id)
+        .select('*')
+        .eq('provider_id', provider.id)
         .neq('status', 'rejected')
+        .or(`staff_id.eq.${staffMember.id},staff_name.eq.${staffMember.name}`)
+        .order('booking_date', { ascending: true })
         .order('booking_time', { ascending: true });
 
       if (filterDate) {
@@ -25,8 +43,10 @@ export default function StaffPortalView({ staffMember, provider }) {
       setBookings(data || []);
       setLoading(false);
     };
-    fetchMyBookings();
-  }, [staffMember?.id, filterDate]);
+
+    fetchData();
+  }, [staffMember?.id, staffMember?.name, provider?.id, filterDate]);
+
   return (
     <div
       className="card-modern"
@@ -81,17 +101,40 @@ export default function StaffPortalView({ staffMember, provider }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 10
+            gap: 8
           }}
         >
-          <label style={{ fontSize: 13, fontWeight: 800, color: '#312e81' }}>تاريخ المواعيد:</label>
-          <input
-            type="date"
-            value={filterDate}
-            onChange={(e) => setFilterDate(e.target.value)}
-            className="input-modern"
-            style={{ width: 'auto', padding: '7px 10px', background: '#ffffff', fontSize: 13, fontWeight: 700 }}
-          />
+          <label style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
+            {filterDate ? 'مواعيد يوم:' : 'جميع المواعيد:'}
+          </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input
+              type="date"
+              value={filterDate}
+              onChange={(e) => setFilterDate(e.target.value)}
+              className="input-modern"
+              style={{ width: 'auto', padding: '6px 9px', background: '#ffffff', fontSize: 12.5, fontWeight: 700 }}
+            />
+            {filterDate && (
+              <button
+                type="button"
+                onClick={() => setFilterDate('')}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: 9,
+                  border: '1px solid #c7d2fe',
+                  background: '#eef2ff',
+                  color: '#312e81',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit'
+                }}
+              >
+                الكل
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -111,51 +154,59 @@ export default function StaffPortalView({ staffMember, provider }) {
               fontWeight: 700
             }}
           >
-            لا توجد مواعيد مسجلة لك في هذا التاريخ.
+            لا توجد مواعيد مسجلة لك حالياً.
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {bookings.map((b) => (
-              <div
-                key={b.id}
-                style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRight: '4px solid ' + (b.status === 'confirmed' ? '#10b981' : '#f59e0b'),
-                  borderRadius: 14,
-                  padding: 14
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: 900, color: '#312e81' }}>
-                    {b.booking_time}
-                  </span>
-                  <span
-                    style={{
-                      padding: '3px 10px',
-                      borderRadius: 999,
-                      fontSize: 11,
-                      fontWeight: 800,
-                      background: b.status === 'confirmed' ? '#ecfdf5' : '#fef3c7',
-                      color: b.status === 'confirmed' ? '#065f46' : '#92400e'
-                    }}
-                  >
-                    {b.status === 'confirmed' ? 'مؤكد' : 'قيد المراجعة'}
-                  </span>
+            {bookings.map((b) => {
+              const srvTitle = servicesMap[String(b.service_id)] || '';
+              return (
+                <div
+                  key={b.id}
+                  style={{
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRight: '4px solid ' + (b.status === 'confirmed' ? '#10b981' : '#f59e0b'),
+                    borderRadius: 14,
+                    padding: 14
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: 900, color: '#312e81' }}>
+                        {b.booking_time}
+                      </span>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: 6 }}>
+                        {b.booking_date}
+                      </span>
+                    </div>
+                    <span
+                      style={{
+                        padding: '3px 10px',
+                        borderRadius: 999,
+                        fontSize: 11,
+                        fontWeight: 800,
+                        background: b.status === 'confirmed' ? '#ecfdf5' : '#fef3c7',
+                        color: b.status === 'confirmed' ? '#065f46' : '#92400e'
+                      }}
+                    >
+                      {b.status === 'confirmed' ? 'مؤكد' : 'قيد المراجعة'}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 14.5, fontWeight: 800, color: '#0f172a' }}>{b.client_name}</div>
+                  {srvTitle && (
+                    <div style={{ fontSize: 12.5, color: '#4f46e5', fontWeight: 700, marginTop: 2 }}>
+                      {srvTitle}
+                    </div>
+                  )}
+                  {b.client_phone && (
+                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 4, direction: 'ltr', textAlign: 'right' }}>
+                      {b.client_phone}
+                    </div>
+                  )}
                 </div>
-                <div style={{ fontSize: 14.5, fontWeight: 800, color: '#0f172a' }}>{b.client_name}</div>
-                {b.services?.title && (
-                  <div style={{ fontSize: 12.5, color: '#4f46e5', fontWeight: 700, marginTop: 2 }}>
-                    {b.services.title}
-                  </div>
-                )}
-                {b.client_phone && (
-                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 4, direction: 'ltr', textAlign: 'right' }}>
-                    {b.client_phone}
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
