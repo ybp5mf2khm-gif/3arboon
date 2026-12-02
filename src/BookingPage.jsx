@@ -27,11 +27,38 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [time, setTime] = useState('');
   const [selectedHour, setSelectedHour] = useState('');
   const [selectedMinute, setSelectedMinute] = useState('00');
-    const staffList = Array.isArray(provider.staff_members) ? provider.staff_members : [];
-  const [selectedStaff, setSelectedStaff] = useState('');
+      const [staffList, setStaffList] = useState([]);
+  const [selectedStaffId, setSelectedStaffId] = useState('');
+  const [dayBookingsData, setDayBookingsData] = useState([]);
   const [timeNotice, setTimeNotice] = useState(null);
   const [bookedTimes, setBookedTimes] = useState([]);
   const [checkingSlots, setCheckingSlots] = useState(false);
+
+  // جلب الموظفين النشطين من Supabase + قراءة رابط الأخصائي المباشر إن وجد
+  useEffect(() => {
+    if (!provider?.id) return;
+    supabase
+      .from('staff')
+      .select('*')
+      .eq('project_id', provider.id)
+      .eq('is_active', true)
+      .order('created_at', { ascending: true })
+      .then(({ data }) => {
+        if (data) {
+          setStaffList(data);
+          const urlStaff = new URLSearchParams(window.location.search).get('staff');
+          if (urlStaff && data.some((s) => String(s.id) === String(urlStaff))) {
+            setSelectedStaffId(urlStaff);
+          }
+        }
+      });
+  }, [provider?.id]);
+
+  // حساب نطاق الدوام الفعلي (دوام الأخصائي المختار أو دوام المحل العام)
+  const chosenStaffObj = staffList.find((s) => String(s.id) === String(selectedStaffId));
+  const effectiveStart = chosenStaffObj?.work_start ? chosenStaffObj.work_start.slice(0, 5) : workRangeStart;
+  const effectiveEnd = chosenStaffObj?.work_end ? chosenStaffObj.work_end.slice(0, 5) : workRangeEnd;
+
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -67,9 +94,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     color: '#0f172a'
   };
 
-  useEffect(() => {
+   useEffect(() => {
     if (!date || !provider.id) {
       setBookedTimes([]);
+      setDayBookingsData([]);
       return;
     }
 
@@ -77,19 +105,40 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setCheckingSlots(true);
       const { data, error } = await supabase
         .from('bookings')
-        .select('booking_time, status, staff_name')
+        .select('booking_time, status, staff_id, staff_name')
         .eq('provider_id', provider.id)
         .eq('booking_date', date)
         .neq('status', 'rejected');
 
       setCheckingSlots(false);
       if (!error && Array.isArray(data)) {
-               const taken = data
-          .filter((item) => {
-            if (staffList.length === 0 || !selectedStaff) return true;
-            return !item.staff_name || item.staff_name === selectedStaff;
-          })
-          .map((item) => item.booking_time);
+        setDayBookingsData(data);
+
+        // تجميع الحجوزات حسب كل ساعة لمعرفة متى يمتلئ جميع الموظفين
+        const byTime = {};
+        data.forEach((item) => {
+          if (!byTime[item.booking_time]) byTime[item.booking_time] = [];
+          byTime[item.booking_time].push(item);
+        });
+
+        const taken = Object.keys(byTime).filter((tSlot) => {
+          const slotBookings = byTime[tSlot];
+          if (staffList.length <= 1) return true; // نظام الشخص الواحد
+          if (selectedStaffId) {
+            // محجوز إذا كان لدى هذا الأخصائي حجز أو حجز عام بدون تحديد موظف
+            return slotBookings.some(
+              (b) => String(b.staff_id) === String(selectedStaffId) || (!b.staff_id && !b.staff_name)
+            );
+          }
+          // في حالة "أي أخصائي متاح": لا يُغلق الوقت إلا إذا امتلأ جميع الموظفين المتاحين في تلك الساعة
+          const activeInSlot = staffList.filter((st) => {
+            const stStart = st.work_start ? st.work_start.slice(0, 5) : workRangeStart;
+            const stEnd = st.work_end ? st.work_end.slice(0, 5) : workRangeEnd;
+            return tSlot >= stStart && tSlot <= stEnd;
+          });
+          return slotBookings.length >= Math.max(1, activeInSlot.length);
+        });
+
         setBookedTimes(taken);
         if (taken.includes(time)) {
           setTime('');
@@ -98,7 +147,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     };
 
     fetchBookedSlots();
-  }, [date, provider.id, selectedStaff, staffList.length]);
+  }, [date, provider.id, selectedStaffId, staffList]);
+
   const timeToMinutes = (tStr) => {
     const [hh, mm] = String(tStr || '00:00').split(':').map(Number);
     return (hh || 0) * 60 + (mm || 0);
@@ -481,27 +531,53 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         }
       }
 
-            const { data: existing } = await supabase
+               const { data: existing } = await supabase
         .from('bookings')
-        .select('id, staff_name')
+        .select('id, staff_id, staff_name')
         .eq('provider_id', provider.id)
         .eq('booking_date', date)
         .eq('booking_time', time)
         .neq('status', 'rejected');
 
-      const hasConflict = (existing || []).some((row) => {
-        if (staffList.length === 0 || !selectedStaff) return true;
-        return !row.staff_name || row.staff_name === selectedStaff;
-      });
+      // تحديد الأخصائي النهائي (المختار يدوياً أو التوزيع التلقائي على الأقل انشغالاً)
+      let finalStaffObj = chosenStaffObj || null;
 
-      if (hasConflict) {
-        setLoading(false);
-        setMsg('');
-        return alert('عذراً، هذا التوقيت محجوز مسبقاً لهذا الأخصائي. يرجى اختيار ساعة أخرى.');
+      if (!finalStaffObj && staffList.length > 0) {
+        // تصفية الموظفين الذين يعملون في هذه الساعة وغير محجوزين فيها
+        const availableStaff = staffList.filter((st) => {
+          const stStart = st.work_start ? st.work_start.slice(0, 5) : workRangeStart;
+          const stEnd = st.work_end ? st.work_end.slice(0, 5) : workRangeEnd;
+          const inShift = time >= stStart && time <= stEnd;
+          const isBusy = (existing || []).some((row) => String(row.staff_id) === String(st.id));
+          return inShift && !isBusy;
+        });
+
+        if (availableStaff.length === 0 && staffList.length > 1) {
+          setLoading(false);
+          setMsg('');
+          return alert('عذراً، جميع الأخصائيين مشغولون في هذا التوقيت. يرجى اختيار ساعة أخرى.');
+        }
+
+        // اختيار الموظف الأقل حجوزات في هذا اليوم (توزيع عادل)
+        if (availableStaff.length > 0) {
+          finalStaffObj = availableStaff.sort((a, b) => {
+            const countA = dayBookingsData.filter((d) => String(d.staff_id) === String(a.id)).length;
+            const countB = dayBookingsData.filter((d) => String(d.staff_id) === String(b.id)).length;
+            return countA - countB;
+          }).at(0);
+        }
+      } else if (finalStaffObj) {
+        const isBusy = (existing || []).some(
+          (row) => String(row.staff_id) === String(finalStaffObj.id) || (!row.staff_id && !row.staff_name)
+        );
+        if (isBusy) {
+          setLoading(false);
+          setMsg('');
+          return alert('عذراً، هذا التوقيت محجوز مسبقاً لهذا الأخصائي. يرجى اختيار ساعة أخرى.');
+        }
       }
 
-
-            setMsg('جاري ضغط ورفع وصل التحويل...');
+      setMsg('جاري ضغط ورفع وصل التحويل...');
       const optimizedFile = await compressReceiptImage(file);
       const fileName = Date.now() + '.jpg';
       const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, optimizedFile);
@@ -519,7 +595,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           client_phone: phone,
           booking_date: date,
           booking_time: time,
-          staff_name: selectedStaff || null,
+          staff_id: finalStaffObj ? finalStaffObj.id : null,
+          staff_name: finalStaffObj ? finalStaffObj.name : null,
           receipt_url: receiptPublicUrl,
           status: 'pending',
           receipt_hash: fileHash || null
@@ -536,7 +613,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         bookingId: insertedBooking ? insertedBooking.id : null,
         ticketCode: '3RB-' + shortCode,
         clientName: name,
-        staffName: selectedStaff || '', 
+        staffName: finalStaffObj ? finalStaffObj.name : '', 
         clientPhone: phone,
         serviceTitle: selectedSrv ? selectedSrv.title : '',
         depositAmount: selectedSrv ? selectedSrv.deposit_amount : '',
@@ -552,11 +629,11 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setName('');
       setPhone('');
       setTime('');
-      setSelectedStaff('');
       setSelectedHour('');
       setSelectedMinute('00');
       setFile(null);
       if (onSuccess) onSuccess();
+
 
       const plan = String(provider.plan_type || 'trial').toLowerCase();
       const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
@@ -1212,56 +1289,36 @@ const safeStaff = String(bookedInfo.staffName || '');
               </div>
             )}
           </div>
-                  {staffList.length > 0 && (
-          <div style={{ marginTop: 14, marginBottom: 14 }}>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
-              اختر الأخصائي (اختياري)
+                         {(staffList.length > 1 || selectedStaffId) && (
+          <div style={{ marginTop: 12, marginBottom: 16, background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
+            <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 6 }}>
+              الأخصائي المفضل (اختياري)
             </label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => { setSelectedStaff(''); setTime(''); setSelectedHour(''); }}
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: 10,
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                  border: selectedStaff === '' ? '1.5px solid #4f46e5' : '1px solid #cbd5e1',
-                  background: selectedStaff === '' ? '#eef2ff' : '#ffffff',
-                  color: selectedStaff === '' ? '#312e81' : '#475569'
-                }}
-              >
-                أي متاح
-              </button>
-
-              {staffList.map((st) => {
-                const isSelected = selectedStaff === st.name;
-                return (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => { setSelectedStaff(st.name); setTime(''); setSelectedHour(''); }}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: 10,
-                      fontSize: 12,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      fontFamily: 'inherit',
-                      textAlign: 'right',
-                      border: isSelected ? '1.5px solid #4f46e5' : '1px solid #cbd5e1',
-                      background: isSelected ? '#eef2ff' : '#ffffff',
-                      color: isSelected ? '#312e81' : '#334155'
-                    }}
-                  >
-                    <div>{st.name}</div>
-                    {st.role && <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>{st.role}</div>}
-                  </button>
-                );
-              })}
-            </div>
+            <select
+              value={selectedStaffId}
+              onChange={(e) => {
+                setSelectedStaffId(e.target.value);
+                setTime('');
+                setSelectedHour('');
+                setTimeNotice(null);
+              }}
+              className="input-modern"
+              style={{
+                background: '#ffffff',
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: '#0f172a',
+                cursor: 'pointer',
+                marginBottom: 0
+              }}
+            >
+              <option value="">أي أخصائي متاح (توزيع تلقائي — أسرع موعد)</option>
+              {staffList.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name} {st.specialty ? `— ${st.specialty}` : ''} ({st.work_start?.slice(0, 5)} - {st.work_end?.slice(0, 5)})
+                </option>
+              ))}
+            </select>
           </div>
         )}
 
