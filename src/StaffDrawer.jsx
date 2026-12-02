@@ -9,6 +9,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
 
   const [name, setName] = useState('');
   const [specialty, setSpecialty] = useState('');
+  const [pinCode, setPinCode] = useState('');
   const [workStart, setWorkStart] = useState('09:00');
   const [workEnd, setWorkEnd] = useState('18:00');
   const [saving, setSaving] = useState(false);
@@ -44,6 +45,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
         project_id: projectId,
         name: name.trim(),
         specialty: specialty.trim() || null,
+        pin_code: pinCode.trim() || null,
         work_start: workStart,
         work_end: workEnd,
         is_active: true
@@ -55,6 +57,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
     } else {
       setName('');
       setSpecialty('');
+      setPinCode('');
       setShowAddForm(false);
       await fetchStaff();
     }
@@ -127,7 +130,6 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* ترويسة الدرج الجانبي */}
         <div
           style={{
             background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)',
@@ -163,7 +165,6 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
           </button>
         </div>
 
-        {/* محتوى الدرج */}
         <div style={{ flex: 1, overflowY: 'auto', padding: 18 }}>
           {!showAddForm ? (
             <button
@@ -221,6 +222,16 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
                 placeholder="التخصص الدقيق - اختياري (مثال: حلاق / أخصائي بشرة)"
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
+                style={inputStyle}
+              />
+
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="الرمز السري لدخول الأخصائي (مثال: 1234) - اختياري"
+                value={pinCode}
+                onChange={(e) => setPinCode(e.target.value)}
                 style={inputStyle}
               />
 
@@ -319,6 +330,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
                       )}
                       <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 6, fontFamily: 'monospace' }}>
                         الدوام: {member.work_start?.slice(0, 5)} - {member.work_end?.slice(0, 5)}
+                        {member.pin_code ? ` • PIN: ${member.pin_code}` : ''}
                       </div>
                     </div>
 
