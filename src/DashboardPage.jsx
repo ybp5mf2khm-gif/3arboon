@@ -5,6 +5,7 @@ import HolidaysSection from './HolidaysSection';
 import jsQR from 'jsqr';
 import PremiumTab from './PremiumTab';
 import SubscriptionBanner from './SubscriptionBanner';
+import StaffDrawer from './StaffDrawer';
 
 const ALL_HALF_HOURS = [];
 for (let h = 8; h <= 23; h++) {
@@ -85,11 +86,22 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [manualTime, setManualTime] = useState('');
   const [savingManual, setSavingManual] = useState(false);
 
-  const initialPortfolio = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
-    const initialStaff = Array.isArray(provider.staff_members) ? provider.staff_members : [];
-  const [staffMembers, setStaffMembers] = useState(initialStaff);
-  const [newStaffName, setNewStaffName] = useState('');
-  const [newStaffRole, setNewStaffRole] = useState('');
+   const initialPortfolio = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
+  const [isStaffDrawerOpen, setIsStaffDrawerOpen] = useState(false);
+  const [activeStaffList, setActiveStaffList] = useState([]);
+
+  useEffect(() => {
+    if (!provider?.id) return;
+    supabase
+      .from('staff')
+      .select('*')
+      .eq('project_id', provider.id)
+      .order('created_at', { ascending: true })
+      .then(({ data }) => {
+        if (data) setActiveStaffList(data);
+      });
+  }, [provider?.id]);
+
 
   const [portfolioUrls, setPortfolioUrls] = useState(initialPortfolio);
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
@@ -676,8 +688,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         logo_url: logoUrl.trim() || null,
         google_maps_url: googleMapsUrl.trim() || null,
         bio: bio.trim() || null,
-        portfolio_urls: portfolioUrls,
-        staff_members: staffMembers
+        portfolio_urls: portfolioUrls
+        
       })
       .eq('id', provider.id);
 
@@ -906,14 +918,34 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       {/* ترويسة لوحة التحكم بتدرج النيلي الملكي */}
       <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 65%, #6366f1 100%)', color: '#ffffff', padding: '22px 20px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ position: 'absolute', top: -35, left: -35, width: 130, height: 130, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#e0e7ff', marginBottom: 4 }}>
-            لوحة إدارة الأعمال
-          </span>
+               <div style={{ position: 'relative', zIndex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+            <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#e0e7ff' }}>
+              لوحة إدارة الأعمال
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsStaffDrawerOpen(true)}
+              style={{
+                background: 'rgba(16, 185, 129, 0.25)',
+                border: '1px solid rgba(167, 243, 208, 0.5)',
+                color: '#ecfdf5',
+                padding: '2px 10px',
+                borderRadius: 999,
+                fontSize: 10.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: 'inherit'
+              }}
+            >
+              فريق العمل ({activeStaffList.length})
+            </button>
+          </div>
           <h3 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: '#ffffff' }}>
             {provider.business_name}
           </h3>
         </div>
+
         {logoUrl ? (
           <img src={logoUrl} alt="Logo" style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2.5px solid rgba(255,255,255,0.85)', position: 'relative', zIndex: 1 }} />
         ) : (
@@ -2187,85 +2219,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     </div>
                   )}
                 </div>
-                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
-                      فريق العمل / الأخصائيون (اختياري)
-                    </label>
-                    <span style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>
-                      {staffMembers.length} أعضاء
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 11.5, color: '#64748b', marginBottom: 8 }}>
-                    أضف أسماء الحلاقين أو الأطباء ليتمكن الزبون من اختيار الشخص المناسب عند الحجز (اتركه فارغاً إذا كنت تعمل بمفردك).
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                    <input
-                      type="text"
-                      placeholder="الاسم (مثلاً: أحمد)"
-                      value={newStaffName}
-                      onChange={(e) => setNewStaffName(e.target.value)}
-                      style={{ ...inputStyle, margin: 0, flex: 1, fontSize: 12.5 }}
-                    />
-                    <input
-                      type="text"
-                      placeholder="التخصص (اختياري)"
-                      value={newStaffRole}
-                      onChange={(e) => setNewStaffRole(e.target.value)}
-                      style={{ ...inputStyle, margin: 0, flex: 1, fontSize: 12.5 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!newStaffName.trim()) return;
-                        setStaffMembers((prev) => [
-                          ...prev,
-                          { id: 'stf_' + Date.now(), name: newStaffName.trim(), role: newStaffRole.trim() }
-                        ]);
-                        setNewStaffName('');
-                        setNewStaffRole('');
-                      }}
-                      className="btn-modern-primary"
-                      style={{ padding: '0 12px', fontSize: 12 }}
-                    >
-                      + إضافة
-                    </button>
-                  </div>
-
-                  {staffMembers.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {staffMembers.map((st) => (
-                        <div
-                          key={st.id}
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            padding: '7px 10px',
-                            background: '#f8faff',
-                            border: '1px solid #c7d2fe',
-                            borderRadius: 10,
-                            fontSize: 12
-                          }}
-                        >
-                          <div>
-                            <strong style={{ color: '#1e293b' }}>{st.name}</strong>
-                            {st.role && <span style={{ color: '#64748b', marginRight: 6 }}>({st.role})</span>}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setStaffMembers((prev) => prev.filter((item) => item.id !== st.id))}
-                            style={{ background: 'none', border: 'none', color: '#dc2626', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}
-                          >
-                            حذف
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
+              
               </div>
               <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>الحسابات البنكية وطرق الدفع</strong>
@@ -2376,13 +2330,22 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 <input type="password" maxLength={6} placeholder="••••••" style={{ ...inputStyle, background: '#ffffff', textAlign: 'center', letterSpacing: 6, fontWeight: 800 }} value={pinCode} onChange={(e) => setPinCode(e.target.value)} required />
               </div>
 
-              <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ width: '100%', padding: 14, fontSize: 14.5 }}>
+                          <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ width: '100%', padding: 14, fontSize: 14.5 }}>
                 {savingSettings ? 'جاري الحفظ...' : 'حفظ الإعدادات'}
               </button>
             </form>
           </>
         )}
       </div>
+
+      <StaffDrawer
+        isOpen={isStaffDrawerOpen}
+        onClose={() => setIsStaffDrawerOpen(false)}
+        projectId={provider.id}
+        projectSlug={provider.slug}
+        onStaffUpdated={(updated) => setActiveStaffList(updated)}
+      />
     </div>
   );
 }
+
