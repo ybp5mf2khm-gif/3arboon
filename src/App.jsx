@@ -159,47 +159,34 @@ export default function App() {
     );
   }
 
-  const handleProviderLogin = async (e) => {
+    const handleProviderLogin = async (e) => {
     e.preventDefault();
     setLoginLoading(true);
-    const cleanInput = loginIdentifier.trim().toLowerCase();
 
     try {
-      const { data: allProvs, error } = await supabase.from('providers').select('*');
-      if (error) throw error;
-
-      const matched = (allProvs || []).find((p) => {
-        const pEmail = String(p.email || '').trim().toLowerCase();
-        const pPhone = String(p.phone || '').replace(/\s+/g, '');
-        return (pEmail && pEmail === cleanInput) || (pPhone && pPhone === cleanInput);
+      const { data: res, error } = await supabase.rpc('verify_arboon_login', {
+        p_identifier: loginIdentifier.trim(),
+        p_pin: pinInput.trim()
       });
 
-      if (!matched) {
+      if (error) throw error;
+
+      if (!res || res.status === 'not_found') {
         alert('لم يتم العثور على حساب بهذا البريد الإلكتروني أو رقم الهاتف.');
-      } else if (!matched.is_active) {
+      } else if (res.status === 'inactive') {
         alert('حسابك بانتظار التفعيل من طرف إدارة المنصة.');
-      } else if (String(matched.pin_code) === String(pinInput).trim()) {
-        await loadProviderDetails(matched);
+      } else if (res.status === 'wrong_pin') {
+        alert('الرمز السري غير صحيح.');
+      } else if (res.status === 'ok' && res.role === 'owner') {
+        await loadProviderDetails(res.provider);
         setLoggedInStaff(null);
         setIsUnlocked(true);
         setPinInput('');
-      } else {
-        const { data: staffMatch } = await supabase
-          .from('staff')
-          .select('*')
-          .eq('project_id', matched.id)
-          .eq('pin_code', String(pinInput).trim())
-          .eq('is_active', true)
-          .maybeSingle();
-
-        if (staffMatch) {
-          setProvider(matched);
-          setLoggedInStaff(staffMatch);
-          setIsUnlocked(true);
-          setPinInput('');
-        } else {
-          alert('الرمز السري غير صحيح.');
-        }
+      } else if (res.status === 'ok' && res.role === 'staff') {
+        setProvider(res.provider);
+        setLoggedInStaff(res.staff);
+        setIsUnlocked(true);
+        setPinInput('');
       }
     } catch (err) {
       alert('حدث خطأ أثناء تسجيل الدخول: ' + err.message);
@@ -207,6 +194,7 @@ export default function App() {
       setLoginLoading(false);
     }
   };
+
 
   const getProviderRating = (provId) => {
     const provRevs = allReviews.filter((r) => r.provider_id === provId);
