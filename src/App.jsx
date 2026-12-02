@@ -9,7 +9,7 @@ import DashboardPage from './DashboardPage.jsx';
 import RegisterPage from './RegisterPage.jsx';
 import ClientPage from './ClientPage.jsx';
 import AdminPage from './AdminPage.js';
-
+import StaffPortalView from './StaffPortalView.jsx';
 export default function App() {
   const [view, setView] = useState('booking');
   const [provider, setProvider] = useState(null);
@@ -22,6 +22,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
 
   const [isUnlocked, setIsUnlocked] = useState(false);
+  const [loggedInStaff, setLoggedInStaff] = useState(null);
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [pinInput, setPinInput] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
@@ -34,7 +35,6 @@ export default function App() {
   const params = new URLSearchParams(window.location.search);
   const isAdminRoute = params.get('admin') === 'true';
   const slug = params.get('p');
-
   const loadProviderDetails = async (prov) => {
     setProvider(prov);
     const { data: srvs } = await supabase.from('services').select('*').eq('provider_id', prov.id);
@@ -72,6 +72,7 @@ export default function App() {
   useEffect(() => {
     loadData();
   }, []);
+
   const handleAiDirectorySearch = async (e) => {
     e.preventDefault();
     const q = aiSearchQuery.trim();
@@ -149,7 +150,6 @@ export default function App() {
       setAiSearching(false);
     }
   };
-
   if (isAdminRoute) {
     return (
       <>
@@ -158,6 +158,7 @@ export default function App() {
       </>
     );
   }
+
   const handleProviderLogin = async (e) => {
     e.preventDefault();
     setLoginLoading(true);
@@ -175,14 +176,30 @@ export default function App() {
 
       if (!matched) {
         alert('لم يتم العثور على حساب بهذا البريد الإلكتروني أو رقم الهاتف.');
-      } else if (String(matched.pin_code) !== String(pinInput).trim()) {
-        alert('الرمز السري غير صحيح.');
       } else if (!matched.is_active) {
         alert('حسابك بانتظار التفعيل من طرف إدارة المنصة.');
-      } else {
+      } else if (String(matched.pin_code) === String(pinInput).trim()) {
         await loadProviderDetails(matched);
+        setLoggedInStaff(null);
         setIsUnlocked(true);
         setPinInput('');
+      } else {
+        const { data: staffMatch } = await supabase
+          .from('staff')
+          .select('*')
+          .eq('project_id', matched.id)
+          .eq('pin_code', String(pinInput).trim())
+          .eq('is_active', true)
+          .maybeSingle();
+
+        if (staffMatch) {
+          setProvider(matched);
+          setLoggedInStaff(staffMatch);
+          setIsUnlocked(true);
+          setPinInput('');
+        } else {
+          alert('الرمز السري غير صحيح.');
+        }
       }
     } catch (err) {
       alert('حدث خطأ أثناء تسجيل الدخول: ' + err.message);
@@ -251,6 +268,7 @@ export default function App() {
                 window.location.href = '/';
               } else {
                 setIsUnlocked(false);
+                setLoggedInStaff(null);
                 setView('booking');
               }
             }}
@@ -262,6 +280,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setIsUnlocked(false);
+                  setLoggedInStaff(null);
                   setLoginIdentifier('');
                   setPinInput('');
                 }}
@@ -279,6 +298,7 @@ export default function App() {
                   window.location.href = '/';
                 } else {
                   setIsUnlocked(false);
+                  setLoggedInStaff(null);
                   setView('booking');
                 }
               }}
@@ -302,6 +322,7 @@ export default function App() {
           <ClientPage onBack={() => setView('booking')} />
         </div>
       )}
+
       {!slug && view === 'booking' && (() => {
         const displayedProviders = (aiSearchQuery.trim() && matchedProviders.length > 0)
           ? matchedProviders
@@ -354,6 +375,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setIsUnlocked(false);
+                      setLoggedInStaff(null);
                       setView('dashboard');
                     }}
                     className="btn-modern-secondary"
@@ -536,6 +558,7 @@ export default function App() {
                     })}
                   </div>
                 )}
+
                 <div style={{ background: '#f8faff', padding: 16, borderRadius: 16, border: '1px solid #e0e7ff', textAlign: 'right' }}>
                   <h4 style={{ margin: '0 0 10px', color: '#312e81', fontSize: 14.5, fontWeight: 800 }}>
                     آلية العمل على منصة عربون
@@ -557,7 +580,6 @@ export default function App() {
           </div>
         );
       })()}
-
       {view !== 'register' && view !== 'client' && !(!slug && view === 'booking') && (
         <div style={{ padding: '0 12px 12px' }}>
           {view === 'booking' ? (
@@ -589,11 +611,12 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setIsUnlocked(false);
+                    setLoggedInStaff(null);
                     setView('dashboard');
                   }}
                   style={{ background: 'none', border: 'none', color: '#334155', fontSize: 12.5, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}
                 >
-                  دخول صاحب المشروع (لوحة التحكم)
+                  دخول صاحب المشروع أو الطاقم
                 </button>
                 <button
                   type="button"
@@ -610,7 +633,7 @@ export default function App() {
                 <div className="card-modern" style={{ maxWidth: 470, margin: '0 auto', overflow: 'hidden', textAlign: 'center', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
                   <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '26px 20px 22px' }}>
                     <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '3px 12px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
-                      بوابة أصحاب المشاريع
+                      بوابة الإدارة وفريق العمل
                     </span>
                     <h3 style={{ margin: '0 0 4px', fontWeight: 800, fontSize: 20 }}>تسجيل الدخول</h3>
                     <p style={{ fontSize: 12.5, color: '#e0e7ff', margin: 0 }}>أدخل البريد الإلكتروني أو الهاتف والرمز السري</p>
@@ -646,10 +669,12 @@ export default function App() {
                       className="btn-modern-primary"
                       style={{ width: '100%', padding: 13 }}
                     >
-                      {loginLoading ? 'جاري التحقق...' : 'دخول إلى لوحة التحكم'}
+                      {loginLoading ? 'جاري التحقق...' : 'دخول'}
                     </button>
                   </form>
                 </div>
+              ) : loggedInStaff ? (
+                <StaffPortalView staffMember={loggedInStaff} provider={provider} />
               ) : (
                 <DashboardPage
                   provider={provider}
