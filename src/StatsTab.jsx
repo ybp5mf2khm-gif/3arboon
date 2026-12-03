@@ -119,13 +119,19 @@ export default function StatsTab({ bookings, services, provider }) {
     try {
       const topSrv = sortedServiceStats.at(0);
       const summaryData =
-        `إجمالي الحجوزات: ${totalFiltered} (مؤكد: ${confirmedCount}، معلق: ${pendingCount}، مرفوض: ${rejectedCount})\n` +
-        `إجمالي المداخيل المؤكدة: ${confirmedTotal} درهم (العربون المحصل: ${confirmedDeposit} درهم)\n` +
-        `أكثر يوم ازدحاماً: ${busiestDay} (${dayCounts[maxDayIdx]} حجز) | أهدأ يوم: ${quietestDay} (${dayCounts[minDayIdx]} حجز)\n` +
-        `الأوقات الأقل إقبالاً: ${quietPeriod} (صباحاً: ${morningCount}، مساءً: ${eveningCount})\n` +
-        `الخدمة الأكثر طلباً: ${topSrv && topSrv.count > 0 ? `${topSrv.title} (${topSrv.count} مرة)` : 'لا توجد بيانات كافية بعد'}\n` +
-        أيام العطلة الأسبوعية (المحل مغلق): ${weeklyOff.map(d => dayNames[d]).join('، ') || 'لا يوجد'}\n' +
-        (topStaffEntry ? `الأخصائي الأكثر حجوزات: ${topStaffEntry[0]} (${topStaffEntry[1]} موعد)` : '');
+            const offDaysText = weeklyOff.length > 0
+        ? weeklyOff.map((d) => dayNames[d]).join('، ')
+        : 'لا يوجد';
+
+      const summaryData = [
+        `إجمالي الحجوزات: ${totalFiltered} (مؤكد: ${confirmedCount}، معلق: ${pendingCount}، مرفوض: ${rejectedCount})`,
+        `إجمالي المداخيل المؤكدة: ${confirmedTotal} درهم (العربون المحصل: ${confirmedDeposit} درهم)`,
+        `أكثر يوم ازدحاماً: ${busiestDay} (${dayCounts[maxDayIdx]} حجز) | أهدأ يوم عمل: ${quietestDay} (${dayCounts[minDayIdx]} حجز)`,
+        `الأوقات الأقل إقبالاً: ${quietPeriod} (صباحاً: ${morningCount}، مساءً: ${eveningCount})`,
+        `الخدمة الأكثر طلباً: ${topSrv && topSrv.count > 0 ? `${topSrv.title} (${topSrv.count} مرة)` : 'لا توجد بيانات كافية بعد'}`,
+        `أيام العطلة الأسبوعية (المحل مغلق): ${offDaysText}`,
+        topStaffEntry ? `الأخصائي الأكثر حجوزات: ${topStaffEntry[0]} (${topStaffEntry[1]} موعد)` : ''
+      ].filter(Boolean).join('\n');
 
       const { data, error } = await supabase.functions.invoke('ai-assistant', {
         body: {
