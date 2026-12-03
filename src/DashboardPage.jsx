@@ -1101,7 +1101,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
         {tab === 'stats' && (
           <div>
-            <StatsTab bookings={bookings} services={services} />
+            <StatsTab bookings={bookings} services={services} provider={provider} />
 
             <div style={{ ...sectionCard, marginTop: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
