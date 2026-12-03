@@ -270,3 +270,48 @@ export function getSavedLang() {
   } catch {}
   return 'ar';
 }
+export async function translateDynamicTexts(textsArray, targetLang) {
+  if (!targetLang || targetLang === 'ar') return {};
+  const uniqueTexts = [...new Set((textsArray || []).map((t) => String(t || '').trim()).filter(Boolean))];
+  if (uniqueTexts.length === 0) return {};
+
+  const cacheKey = `arboon_tr_cache_${targetLang}`;
+  let cachedMap = {};
+  try {
+    cachedMap = JSON.parse(localStorage.getItem(cacheKey) || '{}');
+  } catch {}
+
+  const missingTexts = uniqueTexts.filter((txt) => !cachedMap[txt]);
+  if (missingTexts.length === 0) return cachedMap;
+
+  const langLabel = targetLang === 'fr' ? 'French' : 'English';
+
+  try {
+    // ترجمة سريعة ومجانية عبر واجهة Google Translate العامة للنصوص القصيرة
+    const results = await Promise.all(
+      missingTexts.map(async (text) => {
+        try {
+          const url = `https://googleapis.com{targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          const translated = Array.isArray(data?.[0])
+            ? data[0].map((part) => part?.[0] || '').join('')
+            : text;
+          return [text, translated || text];
+        } catch {
+          return [text, text];
+        }
+      })
+    );
+
+    results.forEach(([orig, tr]) => {
+      cachedMap[orig] = tr;
+    });
+
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify(cachedMap));
+    } catch {}
+  } catch {}
+
+  return cachedMap;
+}
