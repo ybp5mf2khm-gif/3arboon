@@ -1,6 +1,7 @@
 @import url('https://googleapis.com');
 
 :root {
+  color-scheme: light dark;
   --bg-page: #f4f6fb;
   --bg-card: #ffffff;
   --primary: #4f46e5;
@@ -19,6 +20,7 @@ body {
   color: var(--text-main);
   font-family: 'Cairo', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background 0.25s ease, color 0.25s ease;
 }
 
 /* زر أساسي تفاعلي نابض */
@@ -113,7 +115,7 @@ body {
   border: 1px solid rgba(226, 232, 240, 0.9);
   border-radius: 20px;
   box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.06);
-  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background 0.25s ease;
 }
 
 .card-modern-hover:hover {
@@ -171,4 +173,143 @@ body {
   background: #ffffff;
   border-color: #4f46e5;
   box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12);
+}
+
+/* =========================================================
+   الوضع الليلي التلقائي المتوافق مع المتصفح (Auto Dark Mode)
+   ========================================================= */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-page: #090d16;
+    --bg-card: #111827;
+    --primary: #6366f1;
+    --primary-hover: #818cf8;
+    --primary-light: #1e1b4b;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --border-soft: #1f2937;
+  }
+
+  body {
+    background: radial-gradient(circle at top right, #171c3a 0%, #090d16 55%, #060911 100%) !important;
+    color: #f8fafc !important;
+  }
+
+  .card-modern {
+    background: #111827 !important;
+    border-color: #1f2937 !important;
+    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55) !important;
+    color: #f8fafc !important;
+  }
+
+  .card-modern-hover:hover {
+    border-color: #4f46e5 !important;
+    box-shadow: 0 16px 36px -8px rgba(79, 70, 229, 0.25) !important;
+  }
+
+  .btn-modern-secondary {
+    background: #1e293b !important;
+    color: #f1f5f9 !important;
+    border-color: #334155 !important;
+    box-shadow: none !important;
+  }
+
+  .btn-modern-secondary:hover:not(:disabled) {
+    background: #273549 !important;
+    border-color: #6366f1 !important;
+  }
+
+  .input-modern,
+  input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border-color: #334155 !important;
+  }
+
+  .input-modern::placeholder,
+  input::placeholder,
+  textarea::placeholder {
+    color: #94a3b8 !important;
+  }
+
+  .input-modern:focus,
+  input:focus,
+  select:focus,
+  textarea:focus {
+    background: #0f172a !important;
+    border-color: #6366f1 !important;
+  }
+
+  /* تحويل الحاويات والخلفيات البيضاء والفاتحة المضمنة إلى داكن متناسق */
+  div[style*="background: rgb(255, 255, 255)"],
+  div[style*="background:#ffffff"],
+  div[style*="background: #ffffff"],
+  div[style*="background: #fff"],
+  div[style*="background:#fff"] {
+    background: #111827 !important;
+    border-color: #1f2937 !important;
+    color: #f8fafc !important;
+  }
+
+  div[style*="background: #f8fafc"],
+  div[style*="background:#f8fafc"],
+  div[style*="background: #f8faff"],
+  div[style*="background:#f8faff"],
+  div[style*="background: #f1f5f9"],
+  div[style*="background:#f1f5f9"],
+  div[style*="background: #eef2ff"],
+  div[style*="background:#eef2ff"] {
+    background: #172033 !important;
+    border-color: #26334d !important;
+    color: #e2e8f0 !important;
+  }
+
+  /* تحسين تباين النصوص الداكنة المضمنة في الوضع الليلي */
+  h1, h2, h3, h4, h5, strong, label {
+    color: #f8fafc;
+  }
+
+  [style*="color: #0f172a"],
+  [style*="color:#0f172a"],
+  [style*="color: #1e293b"],
+  [style*="color:#1e293b"],
+  [style*="color: #334155"],
+  [style*="color:#334155"] {
+    color: #f1f5f9 !important;
+  }
+
+  [style*="color: #475569"],
+  [style*="color:#475569"],
+  [style*="color: #64748b"],
+  [style*="color:#64748b"] {
+    color: #94a3b8 !important;
+  }
+
+  [style*="color: #312e81"],
+  [style*="color:#312e81"],
+  [style*="color: #4f46e5"],
+  [style*="color:#4f46e5"] {
+    color: #a5b4fc !important;
+  }
+
+  [style*="color: #059669"],
+  [style*="color:#059669"],
+  [style*="color: #065f46"],
+  [style*="color:#065f46"] {
+    color: #34d399 !important;
+  }
+
+  /* الحفاظ على وضوح النصوص فوق التدرجات اللونية والشارات الملونة */
+  div[style*="linear-gradient"] h1,
+  div[style*="linear-gradient"] h2,
+  div[style*="linear-gradient"] h3,
+  div[style*="linear-gradient"] p,
+  div[style*="linear-gradient"] span,
+  div[style*="linear-gradient"] strong,
+  .btn-modern-primary,
+  .btn-modern-accent {
+    color: #ffffff !important;
+  }
 }
