@@ -8,6 +8,80 @@ export function getSavedLang() {
   return 'ar';
 }
 
+// 1. قاموس فوري (0 ثانية تأخير) لجميع واجهات المنصة
+const INSTANT_DICT = {
+  fr: {
+    'منصة الحجز الفوري وتأكيد المواعيد بالمغرب': 'Plateforme de réservation instantanée au Maroc',
+    'احجز موعدك بسهولة مع الصالونات والمشاريع المعتمدة، أو أنشئ صفحة حجز احترافية لمشروعك في دقيقة واحدة.': 'Réservez facilement auprès de salons agréés, ou créez votre page de réservation en 1 minute.',
+    'إنشاء صفحة حجز لمشروعك مجاناً': 'Créer votre page de réservation gratuitement',
+    'لوحة التحكم': 'Tableau de bord',
+    'تتبع حجوزاتي': 'Mes réservations',
+    'البحث عن مشروع أو خدمة': 'Rechercher un établissement ou un service',
+    'اكتب اسم المحل أو الخدمة المطلوبة...': 'Nom du salon ou service recherché...',
+    'بحث': 'Rechercher',
+    'جاري...': 'Recherche...',
+    'عرض الكل': 'Tout afficher',
+    'الموقع على الخريطة ↗': 'Voir sur la carte ↗',
+    'المغرب': 'Maroc',
+    'احجز الآن': 'Réserver',
+    'التقييم:': 'Note :',
+    'جديد': 'Nouveau',
+    'عرض جميع الخدمات ↗': 'Voir tous les services ↗',
+    'آلية العمل على منصة عربون': 'Comment fonctionne 3arboon',
+    'الرئيسية': 'Accueil',
+    'صفحة الحجز': 'Réservation',
+    'تسجيل الخروج': 'Déconnexion',
+    '1. اختر الخدمة المطلوبة': '1. Choisissez votre prestation',
+    '2. اختر التاريخ والساعة': '2. Choisissez la date et l’heure',
+    '3. البيانات الشخصية وتحويل العربون': '3. Coordonnées et virement d’acompte',
+    'الأخصائي المفضل (اختياري)': 'Spécialiste préféré (optionnel)',
+    'أي أخصائي متاح (توزيع تلقائي — أسرع موعد)': 'N’importe quel spécialiste (Attribution auto)',
+    'الاسم الكامل': 'Nom complet',
+    'رقم الهاتف (واتساب)': 'Téléphone (WhatsApp)',
+    'إرفاق صورة وصل التحويل': 'Joindre le reçu de virement',
+    'تأكيد الحجز وإرسال الوصل': 'Confirmer la réservation',
+    'تواصل مع المحل للاستفسار': 'Contacter sur WhatsApp',
+    'دخول صاحب المشروع أو الطاقم': 'Espace Pro & Équipe',
+    'تسجيل الدخول': 'Connexion',
+    'دخول': 'Se connecter'
+  },
+  en: {
+    'منصة الحجز الفوري وتأكيد المواعيد بالمغرب': 'Instant Booking & Appointment Platform in Morocco',
+    'احجز موعدك بسهولة مع الصالونات والمشاريع المعتمدة، أو أنشئ صفحة حجز احترافية لمشروعك في دقيقة واحدة.': 'Book easily with verified salons and businesses, or create your booking page in 1 minute.',
+    'إنشاء صفحة حجز لمشروعك مجاناً': 'Create Your Free Booking Page',
+    'لوحة التحكم': 'Pro Dashboard',
+    'تتبع حجوزاتي': 'My Bookings',
+    'البحث عن مشروع أو خدمة': 'Search for a business or service',
+    'اكتب اسم المحل أو الخدمة المطلوبة...': 'Enter salon name or service...',
+    'بحث': 'Search',
+    'جاري...': 'Searching...',
+    'عرض الكل': 'Show All',
+    'الموقع على الخريطة ↗': 'View on Map ↗',
+    'المغرب': 'Morocco',
+    'احجز الآن': 'Book Now',
+    'التقييم:': 'Rating:',
+    'جديد': 'New',
+    'عرض جميع الخدمات ↗': 'View all services ↗',
+    'آلية العمل على منصة عربون': 'How 3arboon Works',
+    'الرئيسية': 'Home',
+    'صفحة الحجز': 'Booking',
+    'تسجيل الخروج': 'Log Out',
+    '1. اختر الخدمة المطلوبة': '1. Select a Service',
+    '2. اختر التاريخ والساعة': '2. Choose Date & Time',
+    '3. البيانات الشخصية وتحويل العربون': '3. Your Details & Deposit Transfer',
+    'الأخصائي المفضل (اختياري)': 'Preferred Specialist (optional)',
+    'أي أخصائي متاح (توزيع تلقائي — أسرع موعد)': 'Any Available Specialist (Auto-Assign)',
+    'الاسم الكامل': 'Full Name',
+    'رقم الهاتف (واتساب)': 'Phone Number (WhatsApp)',
+    'إرفاق صورة وصل التحويل': 'Upload Transfer Receipt',
+    'تأكيد الحجز وإرسال الوصل': 'Confirm Booking & Send Receipt',
+    'تواصل مع المحل للاستفسار': 'Inquire via WhatsApp',
+    'دخول صاحب المشروع أو الطاقم': 'Pro & Staff Login',
+    'تسجيل الدخول': 'Log In',
+    'دخول': 'Sign In'
+  }
+};
+
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME', 'TEXTAREA', 'CODE']);
 
 function collectArabicNodes(root) {
@@ -29,84 +103,75 @@ function collectArabicNodes(root) {
   return nodes;
 }
 
-async function translateSingleFast(text, targetLang) {
+async function resolveTranslations(textsArray, targetLang) {
+  const baseDict = { ...(INSTANT_DICT[targetLang] || {}) };
+  const cacheKey = `arboon_fast_tr_${targetLang}`;
   try {
-    // 1. محرك سريع جداً للنصوص القصيرة (يرد في أقل من 300 ملي ثانية)
-    const url = `https://googleapis.com{targetLang}&dt=t&q=${encodeURIComponent(text)}`;
-    const res = await fetch(url);
-    if (res.ok) {
-      const data = await res.json();
-      const tr = Array.isArray(data?.[0]) ? data[0].map((p) => p?.[0] || '').join('') : '';
-      if (tr && tr.trim()) return tr.trim();
-    }
+    Object.assign(baseDict, JSON.parse(localStorage.getItem(cacheKey) || '{}'));
   } catch {}
 
+  const missing = textsArray.filter((t) => !baseDict[t]);
+  if (missing.length === 0) return baseDict;
+
+  // 2. جلب الترجمات الجاهزة من قاعدة بيانات Supabase المشتركة (سريع جداً)
   try {
-    // 2. احتياطي سريع
-    const url2 = `https://translated.net{encodeURIComponent(text)}&langpair=ar|${targetLang}`;
-    const res2 = await fetch(url2);
-    const json2 = await res2.json();
-    const tr2 = json2?.responseData?.translatedText;
-    if (tr2 && !tr2.includes('MYMEMORY WARNING')) return tr2.trim();
+    const { data: dbRows } = await supabase
+      .from('translations_cache')
+      .select('source_text, translated_text')
+      .eq('target_lang', targetLang)
+      .in('source_text', missing);
+
+    (dbRows || []).forEach((r) => {
+      baseDict[r.source_text] = r.translated_text;
+    });
   } catch {}
 
-  return null;
-}
-
-async function translateBatchViaSupabase(textsArray, targetLang) {
-  const cacheKey = `arboon_sb_tr_${targetLang}`;
-  let cache = {};
-  try {
-    cache = JSON.parse(localStorage.getItem(cacheKey) || '{}');
-  } catch {}
-
-  const missing = textsArray.filter((t) => !cache[t]);
-  if (missing.length === 0) return cache;
-
-  // ترجمة جميع النصوص بالتوازي في نفس اللحظة (أقل من ثانية واحدة)
-  await Promise.all(
-    missing.map(async (txt) => {
-      const fastRes = await translateSingleFast(txt, targetLang);
-      if (fastRes) {
-        cache[txt] = fastRes;
-      }
-    })
-  );
-
-  // إذا بقيت أي جملة لم تُترجم، نرسلها للذكاء الاصطناعي في Supabase
-  const stillMissing = missing.filter((t) => !cache[t]);
+  // 3. ترجمة الكلمات الجديدة فقط (التي كتبها أصحاب المحلات لأول مرة) وحفظها للجميع
+  const stillMissing = missing.filter((t) => !baseDict[t]).slice(0, 15);
   if (stillMissing.length > 0) {
     const langName = targetLang === 'fr' ? 'French' : 'English';
     try {
       const { data, error } = await supabase.functions.invoke('ai-assistant', {
         body: {
           action: 'ask_receptionist',
-          businessName: 'AutoTranslator',
+          businessName: 'FastTranslator',
           providerContext:
-            `Translate each Arabic string in this JSON array into ${langName}. Return ONLY a valid JSON object mapping original Arabic string to ${langName} translation:\n` +
+            `Translate each Arabic phrase in this JSON array into natural ${langName}. Return ONLY a JSON object mapping Arabic to ${langName}:\n` +
             JSON.stringify(stillMissing),
-          question: 'Return JSON object only.'
+          question: 'JSON only.'
         }
       });
+
       if (!error && data && data.result) {
         const cleaned = String(data.result).replace(/```json|```/gi, '').trim();
         const s = cleaned.indexOf('{');
         const e = cleaned.lastIndexOf('}');
         if (s !== -1 && e !== -1) {
           const parsed = JSON.parse(cleaned.slice(s, e + 1));
+          const rowsToInsert = [];
           Object.entries(parsed).forEach(([k, v]) => {
-            if (typeof v === 'string' && v.trim()) cache[k.trim()] = v.trim();
+            if (typeof v === 'string' && v.trim()) {
+              baseDict[k.trim()] = v.trim();
+              rowsToInsert.push({
+                source_text: k.trim(),
+                target_lang: targetLang,
+                translated_text: v.trim()
+              });
+            }
           });
+          if (rowsToInsert.length > 0) {
+            await supabase.from('translations_cache').upsert(rowsToInsert, { onConflict: 'source_text,target_lang' });
+          }
         }
       }
     } catch {}
   }
 
   try {
-    localStorage.setItem(cacheKey, JSON.stringify(cache));
+    localStorage.setItem(cacheKey, JSON.stringify(baseDict));
   } catch {}
 
-  return cache;
+  return baseDict;
 }
 
 let activeObserver = null;
@@ -123,6 +188,21 @@ export async function runPageAutoTranslate(targetLang) {
 
   if (targetLang === 'ar') return;
 
+  const applyDictToDom = (textNodes, inputs, dict) => {
+    textNodes.forEach((node) => {
+      const trimmed = node.nodeValue.trim();
+      if (dict[trimmed] && dict[trimmed] !== trimmed) {
+        node.nodeValue = node.nodeValue.replace(trimmed, dict[trimmed]);
+      }
+    });
+    inputs.forEach((el) => {
+      const ph = (el.getAttribute('placeholder') || '').trim();
+      if (ph && dict[ph] && dict[ph] !== ph) {
+        el.setAttribute('placeholder', dict[ph]);
+      }
+    });
+  };
+
   const translateNow = async () => {
     if (isTranslating) return;
     isTranslating = true;
@@ -130,31 +210,18 @@ export async function runPageAutoTranslate(targetLang) {
       const textNodes = collectArabicNodes(document.body);
       const inputs = Array.from(document.querySelectorAll('input[placeholder], textarea[placeholder]'));
 
+      // تطبيق فوري للقاموس المدمج (0 ثانية)
+      applyDictToDom(textNodes, inputs, INSTANT_DICT[targetLang] || {});
+
+      const remainingNodes = collectArabicNodes(document.body);
       const allTexts = new Set();
-      textNodes.forEach((n) => allTexts.add(n.nodeValue.trim()));
-      inputs.forEach((el) => {
-        const ph = (el.getAttribute('placeholder') || '').trim();
-        if (ph && /[\u0600-\u06FF]/.test(ph)) allTexts.add(ph);
-      });
+      remainingNodes.forEach((n) => allTexts.add(n.nodeValue.trim()));
 
       const uniqueList = Array.from(allTexts);
       if (uniqueList.length === 0) return;
 
-      const dict = await translateBatchViaSupabase(uniqueList, targetLang);
-
-      textNodes.forEach((node) => {
-        const trimmed = node.nodeValue.trim();
-        if (dict[trimmed] && dict[trimmed] !== trimmed) {
-          node.nodeValue = node.nodeValue.replace(trimmed, dict[trimmed]);
-        }
-      });
-
-      inputs.forEach((el) => {
-        const ph = (el.getAttribute('placeholder') || '').trim();
-        if (ph && dict[ph] && dict[ph] !== ph) {
-          el.setAttribute('placeholder', dict[ph]);
-        }
-      });
+      const fullDict = await resolveTranslations(uniqueList, targetLang);
+      applyDictToDom(remainingNodes, inputs, fullDict);
     } finally {
       isTranslating = false;
     }
@@ -167,7 +234,7 @@ export async function runPageAutoTranslate(targetLang) {
     clearTimeout(timer);
     timer = setTimeout(() => {
       translateNow();
-    }, 400);
+    }, 300);
   });
 
   activeObserver.observe(document.body, {
@@ -183,4 +250,3 @@ export function applyAutoTranslation(targetLang) {
 
   window.location.reload();
 }
-
