@@ -22,5 +22,35 @@
   <body style="margin:0; background:#f1f5f9; font-family:system-ui, sans-serif;">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
+      <!-- محرك الترجمة الأوتوماتيكي الشامل (مخفي عن واجهة المستخدم) -->
+  <div id="google_translate_element" style="display:none;"></div>
+  <style>
+    /* إخفاء شريط جوجل العلوي والتأثيرات الجانبية */
+    .goog-te-banner-frame.skiptranslate,
+    .goog-te-gadget-icon,
+    #goog-gt-tt,
+    .goog-te-balloon-frame,
+    .VIpgJd-ZVi9od-ORHb-OEVmcd,
+    .VIpgJd-ZVi9od-aZ2wEe-wOHMyf {
+      display: none !important;
+    }
+    body {
+      top: 0px !important;
+    }
+  </style>
+  <script type="text/javascript">
+    function googleTranslateElementInit() {
+      new google.translate.TranslateElement(
+        {
+          pageLanguage: 'ar',
+          includedLanguages: 'ar,fr,en',
+          autoDisplay: false
+        },
+        'google_translate_element'
+      );
+    }
+  </script>
+  <script type="text/javascript" src="//://google.com"></script>
+
   </body>
 </html>
