@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
+import { preCacheTranslations } from './i18n.js';
 
 export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, onStaffUpdated }) {
   const [staffList, setStaffList] = useState([]);
@@ -55,6 +56,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
     if (error) {
       alert('خطأ أثناء إضافة الأخصائي: ' + error.message);
     } else {
+     preCacheTranslations([name.trim(), specialty.trim()]);
       setName('');
       setSpecialty('');
       setPinCode('');
