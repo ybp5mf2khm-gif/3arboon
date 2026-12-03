@@ -10,7 +10,8 @@ import RegisterPage from './RegisterPage.jsx';
 import ClientPage from './ClientPage.jsx';
 import AdminPage from './AdminPage.js';
 import StaffPortalView from './StaffPortalView.jsx';
-import { translations, getSavedLang, translateDynamicTexts } from './i18n.js';
+import { getSavedLang, applyAutoTranslation } from './i18n.js';
+
 export default function App() {
   const [view, setView] = useState('booking');
   const [provider, setProvider] = useState(null);
@@ -21,36 +22,13 @@ export default function App() {
   const [allServices, setAllServices] = useState([]);
   const [allReviews, setAllReviews] = useState([]);
   const [loading, setLoading] = useState(true);
-    const [lang, setLang] = useState(getSavedLang);
-  const t = translations[lang] || translations.ar;
-  const [dynamicDict, setDynamicDict] = useState({});
-  const tr = (text) => (lang === 'ar' || !text ? text : (dynamicDict[String(text).trim()] || text));
 
-  useEffect(() => {
-    if (lang === 'ar') {
-      setDynamicDict({});
-      return;
-    }
-    const textsToTranslate = [];
-    allProviders.forEach((p) => {
-      if (p.business_name) textsToTranslate.push(p.business_name);
-      if (p.bio) textsToTranslate.push(p.bio);
-    });
-    allServices.forEach((s) => {
-      if (s.title) textsToTranslate.push(s.title);
-    });
-    if (textsToTranslate.length > 0) {
-      translateDynamicTexts(textsToTranslate, lang).then((dict) => setDynamicDict(dict));
-    }
-  }, [lang, allProviders, allServices]);
+  const [lang, setLang] = useState(getSavedLang);
 
   const handleLanguageChange = (newLang) => {
     setLang(newLang);
-    try {
-      localStorage.setItem('arboon_lang', newLang);
-    } catch {}
+    applyAutoTranslation(newLang);
   };
-
 
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [loggedInStaff, setLoggedInStaff] = useState(null);
@@ -190,7 +168,7 @@ export default function App() {
     );
   }
 
-    const handleProviderLogin = async (e) => {
+  const handleProviderLogin = async (e) => {
     e.preventDefault();
     setLoginLoading(true);
 
@@ -226,7 +204,6 @@ export default function App() {
     }
   };
 
-
   const getProviderRating = (provId) => {
     const provRevs = allReviews.filter((r) => r.provider_id === provId);
     if (provRevs.length === 0) return { avg: 'جديد', count: 0 };
@@ -247,7 +224,7 @@ export default function App() {
     return null;
   };
 
-    const appFont = { direction: t.dir };
+  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr' };
 
   if (loading) {
     return (
@@ -298,6 +275,7 @@ export default function App() {
               value={lang}
               onChange={(e) => handleLanguageChange(e.target.value)}
               aria-label="Language"
+              className="notranslate"
               style={{
                 padding: '6px 8px',
                 borderRadius: 10,
@@ -362,7 +340,6 @@ export default function App() {
           <ClientPage onBack={() => setView('booking')} />
         </div>
       )}
-
       {!slug && view === 'booking' && (() => {
         const displayedProviders = (aiSearchQuery.trim() && matchedProviders.length > 0)
           ? matchedProviders
@@ -371,14 +348,16 @@ export default function App() {
         return (
           <div style={{ padding: 14, maxWidth: 490, margin: '12px auto' }}>
             <div className="card-modern" style={{ overflow: 'hidden' }}>
-              <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #6366f1 100%)', color: '#ffffff', padding: '30px 22px 26px', textAlign: 'center' }}>
+              <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #6366f1 100%)', color: '#ffffff', padding: '22px 22px 26px', textAlign: 'center' }}>
                 <div style={{ position: 'absolute', top: -50, left: -50, width: 170, height: 170, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.16) 0%, transparent 70%)', pointerEvents: 'none' }} />
                 <div style={{ position: 'absolute', bottom: -60, right: -40, width: 190, height: 190, borderRadius: '50%', background: 'radial-gradient(circle, rgba(16,185,129,0.22) 0%, transparent 70%)', pointerEvents: 'none' }} />
-                                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
                   <select
                     value={lang}
                     onChange={(e) => handleLanguageChange(e.target.value)}
                     aria-label="Language"
+                    className="notranslate"
                     style={{
                       padding: '4px 10px',
                       borderRadius: 999,
@@ -402,7 +381,7 @@ export default function App() {
                     <span className="live-dot-ring" />
                     <span className="live-dot-core" />
                   </span>
-                  <span>{t.platformBadge}</span>
+                  <span>منصة الحجز الفوري وتأكيد المواعيد بالمغرب</span>
                 </div>
 
                 <div style={{ marginBottom: 10 }}>
@@ -418,7 +397,7 @@ export default function App() {
                 </div>
 
                 <p style={{ color: '#e0e7ff', fontSize: 13, lineHeight: 1.7, margin: '0 auto', maxWidth: 360 }}>
-                 {t.heroSubtitle}
+                  احجز موعدك بسهولة مع الصالونات والمشاريع المعتمدة، أو أنشئ صفحة حجز احترافية لمشروعك في دقيقة واحدة.
                 </p>
               </div>
 
@@ -429,7 +408,7 @@ export default function App() {
                   className="btn-modern-primary"
                   style={{ width: '100%', marginBottom: 10, fontSize: 14.5 }}
                 >
-                  {t.createPageFree}
+                  إنشاء صفحة حجز لمشروعك مجاناً
                 </button>
 
                 <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
@@ -443,7 +422,7 @@ export default function App() {
                     className="btn-modern-secondary"
                     style={{ flex: 1 }}
                   >
-                    {t.dashboardBtn}
+                    لوحة التحكم
                   </button>
 
                   <button
@@ -452,19 +431,19 @@ export default function App() {
                     className="btn-modern-secondary"
                     style={{ flex: 1, color: '#4f46e5', borderColor: '#e0e7ff', background: '#f8faff' }}
                   >
-                    {t.trackBookingsBtn}
+                    تتبع حجوزاتي
                   </button>
                 </div>
 
                 {allProviders.length > 0 && (
                   <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
-                      {t.searchTitle}
+                      البحث عن مشروع أو خدمة
                     </div>
                     <form onSubmit={handleAiDirectorySearch} style={{ display: 'flex', gap: 8 }}>
                       <input
                         type="text"
-                        placeholder={t.searchPlaceholder}
+                        placeholder="اكتب اسم المحل أو الخدمة المطلوبة..."
                         value={aiSearchQuery}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -483,7 +462,7 @@ export default function App() {
                         className="btn-modern-primary"
                         style={{ padding: '0 18px', borderRadius: 12, fontSize: 13, whiteSpace: 'nowrap' }}
                       >
-                        {aiSearching ? t.searching : t.searchBtn}
+                        {aiSearching ? 'جاري...' : 'بحث'}
                       </button>
                     </form>
 
@@ -509,11 +488,11 @@ export default function App() {
                     )}
                   </div>
                 )}
-                                             {displayedProviders.length > 0 && (
+                {displayedProviders.length > 0 && (
                   <div style={{ marginBottom: 22 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                       <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>
-                        {t.approvedProjects} ({displayedProviders.length})
+                        المشاريع والصالونات المعتمدة ({displayedProviders.length})
                       </h3>
                       {aiSearchQuery.trim() && matchedProviders.length > 0 && (
                         <button
@@ -526,7 +505,7 @@ export default function App() {
                           className="btn-modern-secondary"
                           style={{ padding: '5px 10px', fontSize: 11, borderRadius: 8 }}
                         >
-                          {t.showAll}
+                          عرض الكل
                         </button>
                       )}
                     </div>
@@ -544,7 +523,7 @@ export default function App() {
                               {p.logo_url ? (
                                 <img
                                   src={p.logo_url}
-                                  alt={tr(p.business_name)}
+                                  alt={p.business_name}
                                   style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', border: '2px solid #e0e7ff', background: '#ffffff' }}
                                 />
                               ) : (
@@ -553,7 +532,7 @@ export default function App() {
                                 </div>
                               )}
                               <div>
-                                <h4 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>{tr(p.business_name)}</h4>
+                                <h4 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>{p.business_name}</h4>
                                 {mapsUrl ? (
                                   <a
                                     href={mapsUrl}
@@ -568,11 +547,11 @@ export default function App() {
                                       textDecoration: 'none'
                                     }}
                                   >
-                                    {t.viewOnMap}
+                                    الموقع على الخريطة ↗
                                   </a>
                                 ) : (
                                   <span style={{ display: 'inline-block', marginTop: 3, fontSize: 11.5, color: '#64748b' }}>
-                                    {t.morocco}
+                                    المغرب
                                   </span>
                                 )}
                               </div>
@@ -583,25 +562,25 @@ export default function App() {
                               className="btn-modern-accent"
                               style={{ textDecoration: 'none', padding: '10px 15px', fontSize: 12.5, whiteSpace: 'nowrap', flexShrink: 0 }}
                             >
-                              {t.bookNow}
+                              احجز الآن
                             </a>
                           </div>
 
                           {p.bio && (
                             <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#475569', background: '#f8fafc', padding: '9px 12px', borderRadius: 11, border: '1px solid #f1f5f9', lineHeight: 1.6 }}>
-                              {tr(p.bio)}
+                              {p.bio}
                             </p>
                           )}
 
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f5f9', fontSize: 12 }}>
                             <div style={{ fontWeight: 700, color: '#0f172a' }}>
-                              {t.ratingLabel} <span style={{ color: '#4f46e5' }}>{ratingObj.count > 0 ? ratingObj.avg : t.newLabel}</span>{' '}
+                              التقييم: <span style={{ color: '#4f46e5' }}>{ratingObj.avg}</span>{' '}
                               <span style={{ color: '#64748b', fontWeight: 600 }}>
-                                ({ratingObj.count > 0 ? ratingObj.count + ' ' + t.reviewsWord : t.newLabel})
+                                ({ratingObj.count > 0 ? ratingObj.count + ' تقييم' : 'جديد'})
                               </span>
                             </div>
                             <a href={'/?p=' + p.slug} style={{ color: '#4f46e5', fontWeight: 700, textDecoration: 'none' }}>
-                              {t.viewAllServices}
+                              عرض جميع الخدمات ↗
                             </a>
                           </div>
 
@@ -609,10 +588,8 @@ export default function App() {
                             <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
                               {pServices.slice(0, 2).map((s) => (
                                 <div key={s.id} style={{ background: '#f8faff', padding: '8px 11px', borderRadius: 10, border: '1px solid #eef2ff', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{tr(s.title)}</span>
-                                  <span style={{ color: '#059669', fontWeight: 700 }}>
-                                    {s.total_price} {t.currency} ({t.depositWord} {s.deposit_amount})
-                                  </span>
+                                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{s.title}</span>
+                                  <span style={{ color: '#059669', fontWeight: 700 }}>{s.total_price} درهم (عربون: {s.deposit_amount})</span>
                                 </div>
                               ))}
                             </div>
@@ -622,20 +599,19 @@ export default function App() {
                     })}
                   </div>
                 )}
-
-                <div style={{ background: '#f8faff', padding: 16, borderRadius: 16, border: '1px solid #e0e7ff', textAlign: t.dir === 'rtl' ? 'right' : 'left' }}>
+                <div style={{ background: '#f8faff', padding: 16, borderRadius: 16, border: '1px solid #e0e7ff', textAlign: lang === 'ar' ? 'right' : 'left' }}>
                   <h4 style={{ margin: '0 0 10px', color: '#312e81', fontSize: 14.5, fontWeight: 800 }}>
-                    {t.howItWorksTitle || 'آلية العمل على منصة عربون'}
+                    آلية العمل على منصة عربون
                   </h4>
                   <div style={{ fontSize: 12.5, color: '#475569', display: 'flex', flexDirection: 'column', gap: 8, lineHeight: 1.6 }}>
                     <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 11, border: '1px solid #eef2ff' }}>
-                      {t.step1Desc || '1. تسجيل المشروع: إضافة شعار المحل، رابط الموقع، وقائمة الخدمات.'}
+                      <strong style={{ color: '#4f46e5' }}>1. تسجيل المشروع:</strong> إضافة شعار المحل، رابط الموقع، وقائمة الخدمات.
                     </div>
                     <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 11, border: '1px solid #eef2ff' }}>
-                      {t.step2Desc || '2. مشاركة الرابط: نشر رابط الحجز الخاص في منصات التواصل الاجتماعي.'}
+                      <strong style={{ color: '#4f46e5' }}>2. مشاركة الرابط:</strong> نشر رابط الحجز الخاص في منصات التواصل الاجتماعي.
                     </div>
                     <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 11, border: '1px solid #eef2ff' }}>
-                      {t.step3Desc || '3. تأكيد المواعيد: استقبال حجوزات الزبائن والتحقق الفوري من وصولات العربون.'}
+                      <strong style={{ color: '#4f46e5' }}>3. تأكيد المواعيد:</strong> استقبال حجوزات الزبائن والتحقق الفوري من وصولات العربون.
                     </div>
                   </div>
                 </div>
@@ -644,6 +620,7 @@ export default function App() {
           </div>
         );
       })()}
+
       {view !== 'register' && view !== 'client' && !(!slug && view === 'booking') && (
         <div style={{ padding: '0 12px 12px' }}>
           {view === 'booking' ? (
@@ -653,7 +630,6 @@ export default function App() {
                   provider={provider}
                   services={services}
                   reviews={reviews}
-                  lang={lang}
                   onSuccess={() => loadProviderDetails(provider)}
                 />
               ) : (
@@ -666,7 +642,7 @@ export default function App() {
                     className="btn-modern-primary"
                     style={{ padding: '11px 22px' }}
                   >
-                    {t.homeBtn}
+                    الانتقال للصفحة الرئيسية
                   </button>
                 </div>
               )}
@@ -681,14 +657,14 @@ export default function App() {
                   }}
                   style={{ background: 'none', border: 'none', color: '#334155', fontSize: 12.5, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}
                 >
-                  {t.dashboardBtn}
+                  دخول صاحب المشروع أو الطاقم
                 </button>
                 <button
                   type="button"
                   onClick={() => setView('register')}
                   style={{ background: 'none', border: 'none', color: '#4f46e5', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
                 >
-                  {t.createPageFree}
+                  إنشاء صفحة حجز لمشروعك مجاناً
                 </button>
               </div>
             </>
