@@ -10,7 +10,7 @@ import RegisterPage from './RegisterPage.jsx';
 import ClientPage from './ClientPage.jsx';
 import AdminPage from './AdminPage.js';
 import StaffPortalView from './StaffPortalView.jsx';
-import { translations, getSavedLang } from './i18n.js';
+import { translations, getSavedLang, translateDynamicTexts } from './i18n.js';
 export default function App() {
   const [view, setView] = useState('booking');
   const [provider, setProvider] = useState(null);
@@ -23,6 +23,26 @@ export default function App() {
   const [loading, setLoading] = useState(true);
     const [lang, setLang] = useState(getSavedLang);
   const t = translations[lang] || translations.ar;
+  const [dynamicDict, setDynamicDict] = useState({});
+  const tr = (text) => (lang === 'ar' || !text ? text : (dynamicDict[String(text).trim()] || text));
+
+  useEffect(() => {
+    if (lang === 'ar') {
+      setDynamicDict({});
+      return;
+    }
+    const textsToTranslate = [];
+    allProviders.forEach((p) => {
+      if (p.business_name) textsToTranslate.push(p.business_name);
+      if (p.bio) textsToTranslate.push(p.bio);
+    });
+    allServices.forEach((s) => {
+      if (s.title) textsToTranslate.push(s.title);
+    });
+    if (textsToTranslate.length > 0) {
+      translateDynamicTexts(textsToTranslate, lang).then((dict) => setDynamicDict(dict));
+    }
+  }, [lang, allProviders, allServices]);
 
   const handleLanguageChange = (newLang) => {
     setLang(newLang);
@@ -524,7 +544,7 @@ export default function App() {
                               {p.logo_url ? (
                                 <img
                                   src={p.logo_url}
-                                  alt={p.business_name}
+                                  alt={tr(p.business_name)}
                                   style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', border: '2px solid #e0e7ff', background: '#ffffff' }}
                                 />
                               ) : (
@@ -533,7 +553,7 @@ export default function App() {
                                 </div>
                               )}
                               <div>
-                                <h4 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>{p.business_name}</h4>
+                                <h4 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>{tr(p.business_name)}</h4>
                                 {mapsUrl ? (
                                   <a
                                     href={mapsUrl}
@@ -569,7 +589,7 @@ export default function App() {
 
                           {p.bio && (
                             <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#475569', background: '#f8fafc', padding: '9px 12px', borderRadius: 11, border: '1px solid #f1f5f9', lineHeight: 1.6 }}>
-                              {p.bio}
+                              {tr(p.bio)}
                             </p>
                           )}
 
@@ -589,7 +609,7 @@ export default function App() {
                             <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
                               {pServices.slice(0, 2).map((s) => (
                                 <div key={s.id} style={{ background: '#f8faff', padding: '8px 11px', borderRadius: 10, border: '1px solid #eef2ff', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{s.title}</span>
+                                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{tr(s.title)}</span>
                                   <span style={{ color: '#059669', fontWeight: 700 }}>{s.total_price} درهم (عربون: {s.deposit_amount})</span>
                                 </div>
                               ))}
