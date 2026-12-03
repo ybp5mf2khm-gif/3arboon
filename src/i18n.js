@@ -114,6 +114,11 @@ export const translations = {
     homeBtn: 'Accueil',
     bookingPageBtn: 'Réservation',
     logoutBtn: 'Déconnexion',
+        howItWorksTitle: 'Comment fonctionne 3arboon',
+    step1Desc: '1. Inscription : Ajoutez votre logo, localisation et liste de services.',
+    step2Desc: '2. Partage du lien : Publiez votre lien de réservation sur vos réseaux.',
+    step3Desc: '3. Confirmation : Recevez les réservations et vérifiez les acomptes.',
+
     // Page de réservation
     bookingPageTitle: 'Réservation',
     reviewsTitle: 'Avis',
@@ -202,6 +207,11 @@ export const translations = {
     homeBtn: 'Home',
     bookingPageBtn: 'Booking',
     logoutBtn: 'Log Out',
+        howItWorksTitle: 'How 3arboon Works',
+    step1Desc: '1. Register Business: Add your logo, location, and service list.',
+    step2Desc: '2. Share Your Link: Post your booking link on social media.',
+    step3Desc: '3. Confirm Bookings: Receive appointments and verify deposits.',
+
     // Booking page
     bookingPageTitle: 'Booking Page',
     reviewsTitle: 'Reviews',
