@@ -100,7 +100,7 @@ export default function StatsTab({ bookings, services, provider }) {
     // استخراج أهدأ يوم عمل وأكثر يوم ازدحاماً (مع استثناء أيام العطلة الأسبوعية)
   const weeklyOff = Array.isArray(provider?.weekly_off) ? provider.weekly_off : [];
   const workingDayIndices = [0, 1, 2, 3, 4, 5, 6].filter((idx) => !weeklyOff.includes(idx));
-  const candidateDays = workingDayIndices.length > 0 ? workingDayIndices :;
+  const candidateDays = workingDayIndices.length > 0 ? workingDayIndices : Array.from({ length: 7 }, (_, i) => i);
 
   let minDayIdx = candidateDays[0];
   let maxDayIdx = candidateDays[0];
