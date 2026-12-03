@@ -237,7 +237,10 @@ export default function App() {
             <span className="live-dot-ring" />
             <span className="live-dot-core" />
           </span>
-          <span style={{ color: '#4f46e5', fontWeight: 800, fontSize: 14 }}>جاري تحميل منصة عربون...</span>
+                 <span style={{ color: '#4f46e5', fontWeight: 800, fontSize: 14 }}>
+            {lang === 'fr' ? 'Chargement de 3arboon...' : lang === 'en' ? 'Loading 3arboon...' : 'جاري تحميل منصة عربون...'}
+          </span>
+
         </div>
       </div>
     );
