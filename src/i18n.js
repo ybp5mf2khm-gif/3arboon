@@ -153,10 +153,6 @@ export function applyAutoTranslation(targetLang) {
     localStorage.setItem('arboon_lang', targetLang);
   } catch {}
 
-  if (targetLang === 'ar') {
-    window.location.reload();
-    return;
-  }
-
-  runPageAutoTranslate(targetLang);
+  window.location.reload();
 }
+
