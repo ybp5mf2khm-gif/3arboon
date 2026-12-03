@@ -118,7 +118,6 @@ export default function StatsTab({ bookings, services, provider }) {
     setLoadingAi(true);
     try {
       const topSrv = sortedServiceStats.at(0);
-      const summaryData =
             const offDaysText = weeklyOff.length > 0
         ? weeklyOff.map((d) => dayNames[d]).join('، ')
         : 'لا يوجد';
