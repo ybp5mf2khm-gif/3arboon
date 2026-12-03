@@ -37,6 +37,10 @@ const INSTANT_DICT = {
     'الأخصائي المفضل (اختياري)': 'Spécialiste préféré (optionnel)',
     'أي أخصائي متاح (توزيع تلقائي — أسرع موعد)': 'N’importe quel spécialiste (Attribution auto)',
     'الاسم الكامل': 'Nom complet',
+      'جاري تحميل منصة عربون...': 'Chargement de 3arboon...',
+  'أدخل اسمك الكامل': 'Entrez votre nom complet',
+  'اسمك': 'Votre nom',
+  'اكتب تعليقك باختصار (اختياري)': 'Votre commentaire (optionnel)',
     'رقم الهاتف (واتساب)': 'Téléphone (WhatsApp)',
     'إرفاق صورة وصل التحويل': 'Joindre le reçu de virement',
     'تأكيد الحجز وإرسال الوصل': 'Confirmer la réservation',
@@ -53,6 +57,10 @@ const INSTANT_DICT = {
     'تتبع حجوزاتي': 'My Bookings',
     'البحث عن مشروع أو خدمة': 'Search for a business or service',
     'اكتب اسم المحل أو الخدمة المطلوبة...': 'Enter salon name or service...',
+      'جاري تحميل منصة عربون...': 'Loading 3arboon...',
+  'أدخل اسمك الكامل': 'Enter your full name',
+  'اسمك': 'Your name',
+  'اكتب تعليقك باختصار (اختياري)': 'Short comment (optional)',
     'بحث': 'Search',
     'جاري...': 'Searching...',
     'عرض الكل': 'Show All',
@@ -203,19 +211,25 @@ export async function runPageAutoTranslate(targetLang) {
     });
   };
 
-  const translateNow = async () => {
+   const translateNow = async () => {
     if (isTranslating) return;
     isTranslating = true;
     try {
       const textNodes = collectArabicNodes(document.body);
       const inputs = Array.from(document.querySelectorAll('input[placeholder], textarea[placeholder]'));
 
-      // تطبيق فوري للقاموس المدمج (0 ثانية)
       applyDictToDom(textNodes, inputs, INSTANT_DICT[targetLang] || {});
 
       const remainingNodes = collectArabicNodes(document.body);
       const allTexts = new Set();
       remainingNodes.forEach((n) => allTexts.add(n.nodeValue.trim()));
+
+      inputs.forEach((el) => {
+        const ph = (el.getAttribute('placeholder') || '').trim();
+        if (ph && /[\u0600-\u06FF]/.test(ph)) {
+          allTexts.add(ph);
+        }
+      });
 
       const uniqueList = Array.from(allTexts);
       if (uniqueList.length === 0) return;
@@ -226,6 +240,7 @@ export async function runPageAutoTranslate(targetLang) {
       isTranslating = false;
     }
   };
+
 
   await translateNow();
 
