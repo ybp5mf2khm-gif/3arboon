@@ -10,6 +10,7 @@ import RegisterPage from './RegisterPage.jsx';
 import ClientPage from './ClientPage.jsx';
 import AdminPage from './AdminPage.js';
 import StaffPortalView from './StaffPortalView.jsx';
+import { translations, getSavedLang } from './i18n.js';
 export default function App() {
   const [view, setView] = useState('booking');
   const [provider, setProvider] = useState(null);
@@ -20,6 +21,16 @@ export default function App() {
   const [allServices, setAllServices] = useState([]);
   const [allReviews, setAllReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+    const [lang, setLang] = useState(getSavedLang);
+  const t = translations[lang] || translations.ar;
+
+  const handleLanguageChange = (newLang) => {
+    setLang(newLang);
+    try {
+      localStorage.setItem('arboon_lang', newLang);
+    } catch {}
+  };
+
 
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [loggedInStaff, setLoggedInStaff] = useState(null);
@@ -216,7 +227,7 @@ export default function App() {
     return null;
   };
 
-  const appFont = { direction: 'rtl' };
+    const appFont = { direction: t.dir };
 
   if (loading) {
     return (
@@ -263,6 +274,27 @@ export default function App() {
           />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <select
+              value={lang}
+              onChange={(e) => handleLanguageChange(e.target.value)}
+              aria-label="Language"
+              style={{
+                padding: '6px 8px',
+                borderRadius: 10,
+                border: '1px solid #e0e7ff',
+                background: '#f8faff',
+                color: '#312e81',
+                fontSize: 11.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: 'inherit'
+              }}
+            >
+              <option value="ar">العربية</option>
+              <option value="fr">FR</option>
+              <option value="en">EN</option>
+            </select>
+
             {view === 'dashboard' && isUnlocked && (
               <button
                 type="button"
@@ -322,13 +354,35 @@ export default function App() {
               <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #6366f1 100%)', color: '#ffffff', padding: '30px 22px 26px', textAlign: 'center' }}>
                 <div style={{ position: 'absolute', top: -50, left: -50, width: 170, height: 170, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.16) 0%, transparent 70%)', pointerEvents: 'none' }} />
                 <div style={{ position: 'absolute', bottom: -60, right: -40, width: 190, height: 190, borderRadius: '50%', background: 'radial-gradient(circle, rgba(16,185,129,0.22) 0%, transparent 70%)', pointerEvents: 'none' }} />
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+                  <select
+                    value={lang}
+                    onChange={(e) => handleLanguageChange(e.target.value)}
+                    aria-label="Language"
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      border: '1px solid rgba(255,255,255,0.35)',
+                      background: 'rgba(255,255,255,0.16)',
+                      color: '#ffffff',
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit'
+                    }}
+                  >
+                    <option value="ar" style={{ color: '#0f172a' }}>العربية</option>
+                    <option value="fr" style={{ color: '#0f172a' }}>Français</option>
+                    <option value="en" style={{ color: '#0f172a' }}>English</option>
+                  </select>
+                </div>
 
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(255, 255, 255, 0.14)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255, 255, 255, 0.25)', padding: '5px 14px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, marginBottom: 14 }}>
                   <span className="live-dot-wrap">
                     <span className="live-dot-ring" />
                     <span className="live-dot-core" />
                   </span>
-                  <span>منصة الحجز الفوري وتأكيد المواعيد بالمغرب</span>
+                  <span>{t.platformBadge}</span>
                 </div>
 
                 <div style={{ marginBottom: 10 }}>
@@ -344,7 +398,7 @@ export default function App() {
                 </div>
 
                 <p style={{ color: '#e0e7ff', fontSize: 13, lineHeight: 1.7, margin: '0 auto', maxWidth: 360 }}>
-                  احجز موعدك بسهولة مع الصالونات والمشاريع المعتمدة، أو أنشئ صفحة حجز احترافية لمشروعك في دقيقة واحدة.
+                 {t.heroSubtitle}
                 </p>
               </div>
 
@@ -355,7 +409,7 @@ export default function App() {
                   className="btn-modern-primary"
                   style={{ width: '100%', marginBottom: 10, fontSize: 14.5 }}
                 >
-                  إنشاء صفحة حجز لمشروعك مجاناً
+                  {t.createPageFree}
                 </button>
 
                 <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
@@ -369,7 +423,7 @@ export default function App() {
                     className="btn-modern-secondary"
                     style={{ flex: 1 }}
                   >
-                    لوحة التحكم
+                    {t.dashboardBtn}
                   </button>
 
                   <button
@@ -378,19 +432,19 @@ export default function App() {
                     className="btn-modern-secondary"
                     style={{ flex: 1, color: '#4f46e5', borderColor: '#e0e7ff', background: '#f8faff' }}
                   >
-                    تتبع حجوزاتي
+                    {t.trackBookingsBtn}
                   </button>
                 </div>
 
                 {allProviders.length > 0 && (
                   <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
-                      البحث عن مشروع أو خدمة
+                      {t.searchTitle}
                     </div>
                     <form onSubmit={handleAiDirectorySearch} style={{ display: 'flex', gap: 8 }}>
                       <input
                         type="text"
-                        placeholder="اكتب اسم المحل أو الخدمة المطلوبة..."
+                        placeholder={t.searchPlaceholder}
                         value={aiSearchQuery}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -409,7 +463,7 @@ export default function App() {
                         className="btn-modern-primary"
                         style={{ padding: '0 18px', borderRadius: 12, fontSize: 13, whiteSpace: 'nowrap' }}
                       >
-                        {aiSearching ? 'جاري...' : 'بحث'}
+                        {aiSearching ? t.searching : t.searchBtn}
                       </button>
                     </form>
 
@@ -611,7 +665,7 @@ export default function App() {
                   onClick={() => setView('register')}
                   style={{ background: 'none', border: 'none', color: '#4f46e5', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
                 >
-                  إنشاء صفحة حجز لمشروعك مجاناً
+                  {t.createPageFree}
                 </button>
               </div>
             </>
