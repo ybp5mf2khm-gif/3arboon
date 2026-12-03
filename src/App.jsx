@@ -10,7 +10,7 @@ import RegisterPage from './RegisterPage.jsx';
 import ClientPage from './ClientPage.jsx';
 import AdminPage from './AdminPage.js';
 import StaffPortalView from './StaffPortalView.jsx';
-import { getSavedLang, applyAutoTranslation } from './i18n.js';
+import { getSavedLang, applyAutoTranslation, runPageAutoTranslate } from './i18n.js';
 
 export default function App() {
   const [view, setView] = useState('booking');
@@ -78,9 +78,12 @@ export default function App() {
     setLoading(false);
   };
 
-  useEffect(() => {
-    loadData();
+   useEffect(() => {
+    loadData().then(() => {
+      if (lang !== 'ar') runPageAutoTranslate(lang);
+    });
   }, []);
+
 
   const handleAiDirectorySearch = async (e) => {
     e.preventDefault();
