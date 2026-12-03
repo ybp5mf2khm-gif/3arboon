@@ -46,7 +46,7 @@ export default function StatsTab({ bookings, services }) {
 
   // تحليل الأيام والساعات والأخصائيين لاكتشاف الأوقات الهادئة
   const dayNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-  const dayCounts =;
+  const dayCounts = Array(7).fill(0);
   let morningCount = 0; // قبل 13:00
   let eveningCount = 0; // من 13:00 فما فوق
   const staffCounts = {};
