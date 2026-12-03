@@ -496,6 +496,14 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     if (isSelectedDateClosed) return alert('المحل مغلق في هذا التاريخ. يرجى اختيار يوم آخر.');
     if (!time) return alert('يرجى اختيار ساعة ودقيقة الموعد المتاحة.');
     if (!file) return alert('يرجى إرفاق صورة وصل تحويل العربون.');
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+    if (!allowedTypes.includes(file.type)) {
+      return alert('يرجى إرفاق صورة صالحة بصيغة JPG أو PNG أو WEBP فقط.');
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      return alert('حجم صورة الوصل كبير جداً. الحد الأقصى المسموح به هو 3 ميجابايت.');
+    }
+
 
     setLoading(true);
     setMsg('جاري التحقق من الموعد وصلاحية الوصل...');
