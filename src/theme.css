@@ -312,4 +312,39 @@ body {
   .btn-modern-accent {
     color: #ffffff !important;
   }
+    /* معالجة صيغ RGB التي يحولها المتصفح تلقائياً */
+  div[style*="background: rgb(248, 250, 255)"],
+  div[style*="background: rgb(248, 250, 252)"],
+  div[style*="background: rgb(241, 245, 249)"],
+  div[style*="background: rgb(238, 242, 255)"] {
+    background: #172033 !important;
+    border-color: #26334d !important;
+    color: #f1f5f9 !important;
+  }
+
+  /* إبراز عناوين المحلات والخدمات في الوضع الليلي */
+  h1, h2, h3, h4,
+  h4[style],
+  span[style*="color: rgb(15, 23, 42)"],
+  div[style*="color: rgb(15, 23, 42)"] {
+    color: #f8fafc !important;
+  }
+
+  /* تفتيح النصوص الرمادية والنيلي الداكن في الوضع الليلي */
+  span[style*="color: rgb(100, 116, 139)"],
+  div[style*="color: rgb(71, 85, 105)"],
+  p[style*="color: rgb(71, 85, 105)"] {
+    color: #94a3b8 !important;
+  }
+
+  strong[style*="color: rgb(79, 70, 229)"],
+  a[style*="color: rgb(79, 70, 229)"],
+  span[style*="color: rgb(79, 70, 229)"] {
+    color: #a5b4fc !important;
+  }
+
+  span[style*="color: rgb(5, 150, 105)"] {
+    color: #34d399 !important;
+  }
+
 }
