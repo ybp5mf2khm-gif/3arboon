@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { supabase } from './supabaseClient';
 
-export default function StatsTab({ bookings, services }) {
+export default function StatsTab({ bookings, services, provider }) {
+  
   const [period, setPeriod] = useState('all'); // all | today | month | custom
   const [customDate, setCustomDate] = useState('');
 
@@ -96,13 +97,18 @@ export default function StatsTab({ bookings, services }) {
   const confirmRate = totalFiltered > 0 ? Math.round((confirmedCount / totalFiltered) * 100) : 0;
   const avgOrderValue = confirmedCount > 0 ? Math.round(confirmedTotal / confirmedCount) : 0;
 
-  // استخراج أهدأ يوم وأكثر يوم ازدحاماً
-  let minDayIdx = 0;
-  let maxDayIdx = 0;
-  for (let i = 1; i < 7; i++) {
+    // استخراج أهدأ يوم عمل وأكثر يوم ازدحاماً (مع استثناء أيام العطلة الأسبوعية)
+  const weeklyOff = Array.isArray(provider?.weekly_off) ? provider.weekly_off : [];
+  const workingDayIndices = [0, 1, 2, 3, 4, 5, 6].filter((idx) => !weeklyOff.includes(idx));
+  const candidateDays = workingDayIndices.length > 0 ? workingDayIndices :;
+
+  let minDayIdx = candidateDays[0];
+  let maxDayIdx = candidateDays[0];
+  candidateDays.forEach((i) => {
     if (dayCounts[i] < dayCounts[minDayIdx]) minDayIdx = i;
     if (dayCounts[i] > dayCounts[maxDayIdx]) maxDayIdx = i;
-  }
+  });
+
   const quietestDay = dayNames[minDayIdx];
   const busiestDay = dayNames[maxDayIdx];
   const quietPeriod = morningCount <= eveningCount ? 'الفترة الصباحية (قبل 13:00)' : 'الفترة المسائية (بعد 13:00)';
@@ -118,6 +124,7 @@ export default function StatsTab({ bookings, services }) {
         `أكثر يوم ازدحاماً: ${busiestDay} (${dayCounts[maxDayIdx]} حجز) | أهدأ يوم: ${quietestDay} (${dayCounts[minDayIdx]} حجز)\n` +
         `الأوقات الأقل إقبالاً: ${quietPeriod} (صباحاً: ${morningCount}، مساءً: ${eveningCount})\n` +
         `الخدمة الأكثر طلباً: ${topSrv && topSrv.count > 0 ? `${topSrv.title} (${topSrv.count} مرة)` : 'لا توجد بيانات كافية بعد'}\n` +
+        أيام العطلة الأسبوعية (المحل مغلق): ${weeklyOff.map(d => dayNames[d]).join('، ') || 'لا يوجد'}\n' +
         (topStaffEntry ? `الأخصائي الأكثر حجوزات: ${topStaffEntry[0]} (${topStaffEntry[1]} موعد)` : '');
 
       const { data, error } = await supabase.functions.invoke('ai-assistant', {
