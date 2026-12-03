@@ -250,3 +250,18 @@ export function applyAutoTranslation(targetLang) {
 
   window.location.reload();
 }
+export async function preCacheTranslations(textsArray) {
+  const cleanTexts = [...new Set(
+    (textsArray || [])
+      .map((t) => String(t || '').trim())
+      .filter((t) => t && /[\u0600-\u06FF]/.test(t))
+  )];
+
+  if (cleanTexts.length === 0) return;
+
+  // تشغيل الترجمة للفرنسية والإنجليزية في الخلفية بصمت دون تعطيل المستخدم
+  Promise.all([
+    resolveTranslations(cleanTexts, 'fr'),
+    resolveTranslations(cleanTexts, 'en')
+  ]).catch(() => {});
+}
