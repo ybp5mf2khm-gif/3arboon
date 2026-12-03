@@ -6,6 +6,7 @@ import jsQR from 'jsqr';
 import PremiumTab from './PremiumTab';
 import SubscriptionBanner from './SubscriptionBanner';
 import StaffDrawer from './StaffDrawer';
+import { preCacheTranslations } from './i18n.js';
 
 const ALL_HALF_HOURS = [];
 for (let h = 8; h <= 23; h++) {
@@ -359,6 +360,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     setAddingSuggestedIdx(null);
     if (error) return alert('خطأ في الإضافة: ' + error.message);
     setSuggestedServices((prev) => prev.filter((_, i) => i !== idx));
+        preCacheTranslations([srv.title]);
     onRefresh();
   };
 
@@ -567,6 +569,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     setSaving(false);
 
     if (error) return alert('خطأ في الإضافة: ' + error.message);
+    preCacheTranslations([title]);
     setTitle('');
     setPrice('');
     setDeposit('');
@@ -695,6 +698,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
     setSavingSettings(false);
     if (error) return alert('خطأ أثناء الحفظ: ' + error.message);
+    preCacheTranslations([bizName, bio]);
     alert('تم حفظ أوقات العمل والإعدادات بنجاح.');
     onRefresh();
   };
