@@ -346,5 +346,74 @@ body {
   span[style*="color: rgb(5, 150, 105)"] {
     color: #34d399 !important;
   }
+  /* 1. تحويل النماذج (form) والحاويات البيضاء أو ذات الخلفية الفاتحة إلى داكن */
+  form[style*="background"],
+  section[style*="background"],
+  div[style*="background: rgb(254, 252, 232)"],
+  div[style*="background: rgb(255, 251, 235)"],
+  div[style*="background: rgb(239, 246, 255)"],
+  div[style*="background: rgb(236, 253, 245)"],
+  div[style*="background: rgb(254, 242, 242)"] {
+    background: #172033 !important;
+    border-color: #26334d !important;
+    color: #f1f5f9 !important;
+  }
+
+  /* 2. معالجة الأزرار ذات الخلفية البيضاء المضمنة في الفلاتر والتبويبات */
+  button[style*="background: rgb(255, 255, 255)"],
+  button[style*="background:#fff"],
+  button[style*="background: #fff"],
+  button[style*="background: #ffffff"] {
+    background: #1e293b !important;
+    color: #f1f5f9 !important;
+    border-color: #334155 !important;
+  }
+
+  /* 3. إبراز جميع العناوين والنصوص النيلية والزرقاء الداكنة التي تختفي في الوضع الليلي */
+  [style*="color: rgb(49, 46, 129)"],
+  [style*="color: rgb(30, 58, 138)"],
+  [style*="color: rgb(30, 64, 175)"],
+  [style*="color: rgb(29, 78, 216)"],
+  [style*="color: #1e3a8a"],
+  [style*="color: #1e40af"],
+  [style*="color: #1d4ed8"] {
+    color: #a5b4fc !important;
+  }
+
+  /* 4. إبراز النصوص البنية والصفراء الداكنة (مثل بطاقة عربون قيد الانتظار) */
+  [style*="color: rgb(133, 77, 14)"],
+  [style*="color: rgb(161, 98, 7)"],
+  [style*="color: rgb(146, 64, 14)"],
+  [style*="color: rgb(180, 83, 9)"],
+  [style*="color: #854d0e"],
+  [style*="color: #a16207"],
+  [style*="color: #92400e"],
+  [style*="color: #b45309"] {
+    color: #fbbf24 !important;
+  }
+
+  /* 5. إبراز النصوص الحمراء في التنبيهات المرفوضة */
+  [style*="color: rgb(153, 27, 27)"],
+  [style*="color: rgb(185, 28, 28)"] {
+    color: #fca5a5 !important;
+  }
+
+  /* 6. ضمان وضوح جميع النصوص داخل النماذج والبطاقات الداكنة */
+  form strong,
+  form label,
+  form span,
+  form div,
+  div[style*="background: rgb(17, 24, 39)"] strong,
+  div[style*="background: rgb(23, 32, 51)"] strong {
+    color: #f1f5f9;
+  }
+
+  /* استثناء الشارات الملونة الفاتحة لتبقى نصوصها مقروءة بوضوح */
+  span[style*="background: rgb(236, 253, 245)"],
+  span[style*="background: rgb(254, 243, 199)"],
+  span[style*="background: rgb(224, 231, 255)"] {
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+  }
 
 }
