@@ -1,3 +1,5 @@
+import { supabase } from './supabaseClient';
+
 export const translations = {
   ar: {
     dir: 'rtl',
@@ -275,7 +277,7 @@ export async function translateDynamicTexts(textsArray, targetLang) {
   const uniqueTexts = [...new Set((textsArray || []).map((t) => String(t || '').trim()).filter(Boolean))];
   if (uniqueTexts.length === 0) return {};
 
-  const cacheKey = `arboon_tr_cache_${targetLang}`;
+  const cacheKey = `arboon_tr_v2_${targetLang}`;
   let cachedMap = {};
   try {
     cachedMap = JSON.parse(localStorage.getItem(cacheKey) || '{}');
@@ -287,31 +289,49 @@ export async function translateDynamicTexts(textsArray, targetLang) {
   const langLabel = targetLang === 'fr' ? 'French' : 'English';
 
   try {
-    // ترجمة سريعة ومجانية عبر واجهة Google Translate العامة للنصوص القصيرة
-    const results = await Promise.all(
-      missingTexts.map(async (text) => {
-        try {
-          const url = `https://googleapis.com{targetLang}&dt=t&q=${encodeURIComponent(text)}`;
-          const res = await fetch(url);
-          const data = await res.json();
-          const translated = Array.isArray(data?.[0])
-            ? data[0].map((part) => part?.[0] || '').join('')
-            : text;
-          return [text, translated || text];
-        } catch {
-          return [text, text];
-        }
-      })
-    );
-
-    results.forEach(([orig, tr]) => {
-      cachedMap[orig] = tr;
+    // 1. المحاولة الأساسية عبر الذكاء الاصطناعي الخاص بالمنصة (Supabase Edge Function)
+    const { data, error } = await supabase.functions.invoke('ai-assistant', {
+      body: {
+        action: 'ask_receptionist',
+        businessName: 'Translator',
+        providerContext: `Translate each line below into natural ${langLabel}. Return ONLY a valid JSON object mapping the exact Arabic string to its ${langLabel} translation, with no markdown or extra text:\n${JSON.stringify(missingTexts)}`,
+        question: 'Return JSON translation map only.'
+      }
     });
 
-    try {
-      localStorage.setItem(cacheKey, JSON.stringify(cachedMap));
-    } catch {}
+    if (!error && data && data.result) {
+      const rawJson = String(data.result).replace(/```json|```/g, '').trim();
+      const parsed = JSON.parse(rawJson);
+      if (parsed && typeof parsed === 'object') {
+        Object.entries(parsed).forEach(([k, v]) => {
+          if (v && typeof v === 'string') cachedMap[k.trim()] = v.trim();
+        });
+      }
+    }
   } catch {}
 
-  return cachedMap;
+  // 2. احتياطي سريع لأي نص لم يُترجم بعد عبر واجهة MyMemory المفتوحة (تدعم CORS)
+  const stillMissing = missingTexts.filter((txt) => !cachedMap[txt]);
+  if (stillMissing.length > 0) {
+    await Promise.all(
+      stillMissing.map(async (text) => {
+        try {
+          const url = `https://translated.net{encodeURIComponent(text)}&langpair=ar|${targetLang}`;
+          const res = await fetch(url);
+          const json = await res.json();
+          const trText = json?.responseData?.translatedText;
+          if (trText && !trText.includes('MYMEMORY WARNING')) {
+            cachedMap[text] = trText;
+          }
+        } catch {}
+      })
+    );
+  }
+
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify(cachedMap));
+  } catch {}
+
+  return { ...cachedMap };
 }
+
