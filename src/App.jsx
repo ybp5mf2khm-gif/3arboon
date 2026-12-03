@@ -509,11 +509,11 @@ export default function App() {
                     )}
                   </div>
                 )}
-                {displayedProviders.length > 0 && (
+                               {displayedProviders.length > 0 && (
                   <div style={{ marginBottom: 22 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                       <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>
-                        المشاريع والصالونات المعتمدة ({displayedProviders.length})
+                        {t.approvedProjects} ({displayedProviders.length})
                       </h3>
                       {aiSearchQuery.trim() && matchedProviders.length > 0 && (
                         <button
@@ -526,7 +526,7 @@ export default function App() {
                           className="btn-modern-secondary"
                           style={{ padding: '5px 10px', fontSize: 11, borderRadius: 8 }}
                         >
-                          عرض الكل
+                          {t.showAll}
                         </button>
                       )}
                     </div>
@@ -544,7 +544,7 @@ export default function App() {
                               {p.logo_url ? (
                                 <img
                                   src={p.logo_url}
-                                  alt={tr(p.business_name)}
+                                  alt={p.business_name}
                                   style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', border: '2px solid #e0e7ff', background: '#ffffff' }}
                                 />
                               ) : (
@@ -568,11 +568,11 @@ export default function App() {
                                       textDecoration: 'none'
                                     }}
                                   >
-                                    الموقع على الخريطة ↗
+                                    {t.viewOnMap}
                                   </a>
                                 ) : (
                                   <span style={{ display: 'inline-block', marginTop: 3, fontSize: 11.5, color: '#64748b' }}>
-                                    المغرب
+                                    {t.morocco}
                                   </span>
                                 )}
                               </div>
@@ -583,7 +583,7 @@ export default function App() {
                               className="btn-modern-accent"
                               style={{ textDecoration: 'none', padding: '10px 15px', fontSize: 12.5, whiteSpace: 'nowrap', flexShrink: 0 }}
                             >
-                              احجز الآن
+                              {t.bookNow}
                             </a>
                           </div>
 
@@ -595,13 +595,13 @@ export default function App() {
 
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f5f9', fontSize: 12 }}>
                             <div style={{ fontWeight: 700, color: '#0f172a' }}>
-                              التقييم: <span style={{ color: '#4f46e5' }}>{ratingObj.avg}</span>{' '}
+                              {t.ratingLabel} <span style={{ color: '#4f46e5' }}>{ratingObj.count > 0 ? ratingObj.avg : t.newLabel}</span>{' '}
                               <span style={{ color: '#64748b', fontWeight: 600 }}>
-                                ({ratingObj.count > 0 ? ratingObj.count + ' تقييم' : 'جديد'})
+                                ({ratingObj.count > 0 ? ratingObj.count + ' ' + t.reviewsWord : t.newLabel})
                               </span>
                             </div>
                             <a href={'/?p=' + p.slug} style={{ color: '#4f46e5', fontWeight: 700, textDecoration: 'none' }}>
-                              عرض جميع الخدمات ↗
+                              {t.viewAllServices}
                             </a>
                           </div>
 
@@ -610,7 +610,9 @@ export default function App() {
                               {pServices.slice(0, 2).map((s) => (
                                 <div key={s.id} style={{ background: '#f8faff', padding: '8px 11px', borderRadius: 10, border: '1px solid #eef2ff', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                                   <span style={{ fontWeight: 700, color: '#0f172a' }}>{tr(s.title)}</span>
-                                  <span style={{ color: '#059669', fontWeight: 700 }}>{s.total_price} درهم (عربون: {s.deposit_amount})</span>
+                                  <span style={{ color: '#059669', fontWeight: 700 }}>
+                                    {s.total_price} {t.currency} ({t.depositWord} {s.deposit_amount})
+                                  </span>
                                 </div>
                               ))}
                             </div>
@@ -621,19 +623,19 @@ export default function App() {
                   </div>
                 )}
 
-                <div style={{ background: '#f8faff', padding: 16, borderRadius: 16, border: '1px solid #e0e7ff', textAlign: 'right' }}>
+                <div style={{ background: '#f8faff', padding: 16, borderRadius: 16, border: '1px solid #e0e7ff', textAlign: t.dir === 'rtl' ? 'right' : 'left' }}>
                   <h4 style={{ margin: '0 0 10px', color: '#312e81', fontSize: 14.5, fontWeight: 800 }}>
-                    آلية العمل على منصة عربون
+                    {t.howItWorksTitle}
                   </h4>
                   <div style={{ fontSize: 12.5, color: '#475569', display: 'flex', flexDirection: 'column', gap: 8, lineHeight: 1.6 }}>
                     <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 11, border: '1px solid #eef2ff' }}>
-                      <strong style={{ color: '#4f46e5' }}>1. تسجيل المشروع:</strong> إضافة شعار المحل، رابط الموقع، وقائمة الخدمات.
+                      {t.step1Desc}
                     </div>
                     <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 11, border: '1px solid #eef2ff' }}>
-                      <strong style={{ color: '#4f46e5' }}>2. مشاركة الرابط:</strong> نشر رابط الحجز الخاص في منصات التواصل الاجتماعي.
+                      {t.step2Desc}
                     </div>
                     <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 11, border: '1px solid #eef2ff' }}>
-                      <strong style={{ color: '#4f46e5' }}>3. تأكيد المواعيد:</strong> استقبال حجوزات الزبائن والتحقق الفوري من وصولات العربون.
+                      {t.step3Desc}
                     </div>
                   </div>
                 </div>
@@ -651,6 +653,7 @@ export default function App() {
                   provider={provider}
                   services={services}
                   reviews={reviews}
+                  lang={lang}
                   onSuccess={() => loadProviderDetails(provider)}
                 />
               ) : (
@@ -663,7 +666,7 @@ export default function App() {
                     className="btn-modern-primary"
                     style={{ padding: '11px 22px' }}
                   >
-                    الانتقال للصفحة الرئيسية
+                    {t.homeBtn}
                   </button>
                 </div>
               )}
@@ -678,7 +681,7 @@ export default function App() {
                   }}
                   style={{ background: 'none', border: 'none', color: '#334155', fontSize: 12.5, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}
                 >
-                  دخول صاحب المشروع أو الطاقم
+                  {t.dashboardBtn}
                 </button>
                 <button
                   type="button"
