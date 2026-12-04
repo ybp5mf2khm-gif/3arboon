@@ -10,39 +10,52 @@ export default function AdminPage() {
   const [filterType, setFilterType] = useState('all'); // all | inactive | premium | expired
   const [updatingId, setUpdatingId] = useState(null);
 
-  const ADMIN_PIN = '2026';
-
   useEffect(() => {
     const link = document.createElement('link');
-    link.href = ['https:', '', 'fonts.googleapis.com', 'css2?family=Cairo:wght@400;600;700;800&display=swap'].join('/');
+    link.href = ['https:', '', 'https://googleapis.com', 'css2?family=Cairo:wght@400;600;700;800&display=swap'].join('/');
     link.rel = 'stylesheet';
     document.head.appendChild(link);
   }, []);
 
-  const handleLogin = (e) => {
+  const callAdminRpc = async (action, targetId = null, payload = {}) => {
+    const { data, error } = await supabase.rpc('admin_action_secure', {
+      p_pin: pinInput.trim(),
+      p_action: action,
+      p_target_id: targetId,
+      p_payload: payload
+    });
+    if (error) throw error;
+    return data;
+  };
+
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (pinInput === ADMIN_PIN) {
-      setIsAuthenticated(true);
-      fetchProviders();
-    } else {
-      alert('الرمز السري غير صحيح!');
+    setLoading(true);
+    try {
+      const res = await callAdminRpc('list');
+      if (res?.status === 'locked') {
+        alert(`تم إيقاف الدخول مؤقتاً. يرجى المحاولة بعد ${res.minutes_left || 15} دقيقة.`);
+      } else if (res?.status === 'ok') {
+        setIsAuthenticated(true);
+        setProviders(Array.isArray(res.providers) ? res.providers : []);
+      } else {
+        alert('الرمز السري غير صحيح!');
+      }
+    } catch (err) {
+      alert('حدث خطأ في الاتصال: ' + err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   const fetchProviders = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('providers')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        alert('خطأ من قاعدة البيانات: ' + error.message);
-      } else {
-        setProviders(Array.isArray(data) ? data : []);
+      const res = await callAdminRpc('list');
+      if (res?.status === 'ok') {
+        setProviders(Array.isArray(res.providers) ? res.providers : []);
       }
-    } catch (err) {
+    } catch {
       alert('حدث خطأ في الاتصال');
     }
     setLoading(false);
@@ -51,18 +64,19 @@ export default function AdminPage() {
   const toggleAccountStatus = async (id, currentStatus) => {
     const newStatus = !currentStatus;
     setUpdatingId(id);
-    const { error } = await supabase
-      .from('providers')
-      .update({ is_active: newStatus })
-      .eq('id', id);
-
-    setUpdatingId(null);
-    if (error) {
-      alert('فشل تحديث الحالة: ' + error.message);
-    } else {
-      setProviders(providers.map(p =>
-        p.id === id ? { ...p, is_active: newStatus } : p
-      ));
+    try {
+      const res = await callAdminRpc('toggle_active', id, { is_active: newStatus });
+      if (res?.status === 'ok') {
+        setProviders(providers.map(p =>
+          p.id === id ? { ...p, is_active: newStatus } : p
+        ));
+      } else {
+        alert('فشل تحديث الحالة');
+      }
+    } catch (err) {
+      alert('فشل تحديث الحالة: ' + err.message);
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -76,40 +90,41 @@ export default function AdminPage() {
     const baseDate = (!isNaN(currentExp.getTime()) && currentExp > now) ? currentExp : now;
     const newExpiry = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
 
-    const { error } = await supabase
-      .from('providers')
-      .update({
-        is_active: true,
+    try {
+      const res = await callAdminRpc('activate_plan', provider.id, {
         plan_type: planName,
         plan_expires_at: newExpiry
-      })
-      .eq('id', provider.id);
-
-    setUpdatingId(null);
-    if (error) {
-      alert('فشل تحديث الباقة: ' + error.message);
-    } else {
-      setProviders(providers.map(p =>
-        p.id === provider.id
-          ? { ...p, is_active: true, plan_type: planName, plan_expires_at: newExpiry }
-          : p
-      ));
-      alert('تم تفعيل باقة ' + label + ' بنجاح ✅');
+      });
+      if (res?.status === 'ok') {
+        setProviders(providers.map(p =>
+          p.id === provider.id
+            ? { ...p, is_active: true, plan_type: planName, plan_expires_at: newExpiry }
+            : p
+        ));
+        alert('تم تفعيل باقة ' + label + ' بنجاح ✅');
+      } else {
+        alert('فشل تحديث الباقة');
+      }
+    } catch (err) {
+      alert('فشل تحديث الباقة: ' + err.message);
+    } finally {
+      setUpdatingId(null);
     }
   };
 
   const deleteProvider = async (id, name) => {
     if (!window.confirm('هل أنت متأكد من حذف حساب "' + (name || 'هذا المشترك') + '" نهائياً؟')) return;
 
-    const { error } = await supabase
-      .from('providers')
-      .delete()
-      .eq('id', id);
-
-    if (!error) {
-      setProviders(providers.filter(p => p.id !== id));
+    try {
+      const res = await callAdminRpc('delete_provider', id);
+      if (res?.status === 'ok') {
+        setProviders(providers.filter(p => p.id !== id));
+      }
+    } catch (err) {
+      alert('تعذر الحذف: ' + err.message);
     }
   };
+
 
   const now = new Date();
   const isProviderExpired = (p) => {
