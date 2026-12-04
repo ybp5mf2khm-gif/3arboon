@@ -612,11 +612,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
       const receiptPublicUrl = urlData.publicUrl;
 
-      const { data: insertedBooking, error: insErr } = await supabase
-        .from('bookings')
-        .insert([{
+                const { data: insertedBooking, error: insErr } = await supabase.rpc('create_booking_secure', {
+        p_booking: {
           provider_id: provider.id,
-          service_id: serviceId,
+          service_id: selectedServiceId,
           client_name: name,
           client_phone: phone,
           booking_date: date,
@@ -624,11 +623,9 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           staff_id: finalStaffObj ? finalStaffObj.id : null,
           staff_name: finalStaffObj ? finalStaffObj.name : null,
           receipt_url: receiptPublicUrl,
-          status: 'pending',
-          receipt_hash: fileHash || null
-        }])
-        .select('id')
-        .single();
+          status: 'pending'
+        }
+      });
                  if (insErr) {
         await supabase.storage.from('receipts').remove([fileName]).catch(() => {});
 
