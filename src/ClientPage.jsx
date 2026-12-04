@@ -21,15 +21,27 @@ export default function ClientPage({ onBack }) {
   const [updatingBooking, setUpdatingBooking] = useState(false);
 
 
-  const loadClientData = async (clientPhone) => {
+   const loadClientData = async (clientPhone) => {
     const cleanPhone = String(clientPhone || '').replace(/\s+/g, '');
 
-    const { data: bks } = await supabase
-      .from('bookings')
-      .select('*, providers(business_name, slug, phone, logo_url), services(title, total_price, deposit_amount)')
-      .eq('client_phone', cleanPhone)
-      .order('created_at', { ascending: false });
-    setMyBookings(bks || []);
+    const { data: bks } = await supabase.rpc('get_client_bookings_by_phone', {
+      p_phone: cleanPhone
+    });
+
+    const formattedBookings = (bks || []).map((row) => ({
+      ...row,
+      providers: {
+        business_name: row.business_name,
+        slug: row.slug,
+        phone: row.provider_phone
+      },
+      services: {
+        title: row.service_title,
+        deposit_amount: row.deposit_amount,
+        total_price: row.total_price
+      }
+    }));
+    setMyBookings(formattedBookings);
 
     const { data: activeProvs } = await supabase
       .from('providers')
@@ -44,21 +56,22 @@ export default function ClientPage({ onBack }) {
     const cleanPhone = phone.trim().replace(/\s+/g, '');
 
     try {
-      const { data, error } = await supabase
-        .from('clients')
-        .insert([{
-          full_name: fullName.trim(),
-          phone: cleanPhone,
-          pin_code: pinCode.trim()
-        }])
-        .select()
-        .single();
+      const { data: res, error } = await supabase.rpc('verify_client_auth', {
+        p_mode: 'register',
+        p_phone: cleanPhone,
+        p_pin: pinCode.trim(),
+        p_full_name: fullName.trim()
+      });
 
-      if (error) {
+      if (error) throw error;
+      if (!res || res.status === 'invalid_input') {
+        throw new Error('يرجى إدخال رقم هاتف ورمز سري صحيحين.');
+      }
+      if (res.status === 'exists') {
         throw new Error('رقم الهاتف مسجل مسبقاً! جرب تسجيل الدخول.');
       }
 
-      setClient(data);
+      setClient(res.client);
       await loadClientData(cleanPhone);
     } catch (err) {
       alert(err.message);
@@ -73,21 +86,21 @@ export default function ClientPage({ onBack }) {
     const cleanPhone = phone.trim().replace(/\s+/g, '');
 
     try {
-      const { data, error } = await supabase
-        .from('clients')
-        .select('*')
-        .eq('phone', cleanPhone)
-        .single();
+      const { data: res, error } = await supabase.rpc('verify_client_auth', {
+        p_mode: 'login',
+        p_phone: cleanPhone,
+        p_pin: pinCode.trim()
+      });
 
-      if (error || !data) {
+      if (error) throw error;
+      if (!res || res.status === 'not_found') {
         throw new Error('رقم الهاتف غير مسجل. أنشئ حساباً جديداً أولاً.');
       }
-
-      if (String(data.pin_code) !== String(pinCode).trim()) {
+      if (res.status === 'wrong_pin') {
         throw new Error('الرمز السري غير صحيح!');
       }
 
-      setClient(data);
+      setClient(res.client);
       await loadClientData(cleanPhone);
     } catch (err) {
       alert(err.message);
@@ -95,6 +108,7 @@ export default function ClientPage({ onBack }) {
       setLoading(false);
     }
   };
+
 
   const handleSmartOfferSearch = async (e) => {
     e.preventDefault();
