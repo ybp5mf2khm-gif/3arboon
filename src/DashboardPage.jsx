@@ -540,6 +540,17 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   };
 
   const updateStatus = async (b, newStatus) => {
+        if (newStatus === 'confirmed') {
+      const note = String(b.ai_note || '');
+      const isVerifiedOk = note.includes('✅');
+      if (!isVerifiedOk) {
+        const proceed = window.confirm(
+          '⚠️ تنبيه: لم يتم التحقق من سلامة هذا الوصل بالذكاء الاصطناعي بعد (أو الوصل غير مطابق).\n\nاضغط "إلغاء" للضغط على زر (إعادة فحص الوصل) أولاً، أو "موافق" إذا راجعت الوصل يدوياً وتؤكده على مسؤوليتك.'
+        );
+        if (!proceed) return;
+      }
+    }
+
     setUpdatingId(b.id);
        const { data, error } = await supabase.rpc('provider_update_booking_secure', {
       p_provider_id: provider.id,
