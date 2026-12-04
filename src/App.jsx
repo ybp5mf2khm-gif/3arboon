@@ -35,6 +35,7 @@ export default function App() {
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [pinInput, setPinInput] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+const [sessionPin, setSessionPin] = useState('');
 
   const [aiSearchQuery, setAiSearchQuery] = useState('');
   const [aiSearching, setAiSearching] = useState(false);
@@ -202,17 +203,22 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
 
       } else if (res.status === 'wrong_pin') {
         alert('الرمز السري غير صحيح.');
-      } else if (res.status === 'ok' && res.role === 'owner') {
-        await loadProviderDetails(res.provider);
+           } else if (res.status === 'ok' && res.role === 'owner') {
+        const cleanPin = pinInput.trim();
+        setSessionPin(cleanPin);
+        await loadProviderDetails(res.provider, cleanPin);
         setLoggedInStaff(null);
         setIsUnlocked(true);
         setPinInput('');
       } else if (res.status === 'ok' && res.role === 'staff') {
+        const cleanPin = pinInput.trim();
+        setSessionPin(cleanPin);
         setProvider(res.provider);
         setLoggedInStaff(res.staff);
         setIsUnlocked(true);
         setPinInput('');
       }
+
     } catch (err) {
       alert('حدث خطأ أثناء تسجيل الدخول: ' + err.message);
     } finally {
@@ -733,16 +739,18 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
                     </button>
                   </form>
                 </div>
-              ) : loggedInStaff ? (
-                <StaffPortalView staffMember={loggedInStaff} provider={provider} />
-              ) : (
-                <DashboardPage
-                  provider={provider}
-                  bookings={bookings}
-                  services={services}
-                  onRefresh={() => loadProviderDetails(provider)}
-                />
-              )}
+                      ) : loggedInStaff ? (
+             <StaffPortalView staffMember={loggedInStaff} provider={provider} staffPin={sessionPin} />
+           ) : (
+             <DashboardPage
+               provider={provider}
+               bookings={bookings}
+               services={services}
+               ownerPin={sessionPin}
+               onRefresh={() => loadProviderDetails(provider, sessionPin)}
+             />
+           )}
+
             </>
           )}
         </div>
