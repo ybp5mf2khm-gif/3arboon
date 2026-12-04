@@ -702,14 +702,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           }
 
           const approved = aiRes.auto_approve === true && !isDuplicateRef;
-          await supabase
-            .from('bookings')
-            .update({
-              status: approved ? 'confirmed' : 'pending',
-              ai_note: aiReportText || null,
-              transaction_ref: extractedRef || null
-            })
-            .eq('id', insertedBooking.id);
+                  await supabase.rpc('save_receipt_audit_secure', {
+            p_booking_id: insertedBooking.id,
+            p_ai_note: aiReportText || null,
+            p_auto_approve: approved,
+            p_transaction_ref: extractedRef || null
+          });
 
           if (approved) {
             setBookedInfo((prev) => prev && prev.bookingId === insertedBooking.id ? { ...prev, autoConfirmed: true } : prev);
