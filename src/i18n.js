@@ -280,3 +280,12 @@ export async function preCacheTranslations(textsArray) {
     resolveTranslations(cleanTexts, 'en')
   ]).catch(() => {});
 }
+export function safeErrorMessage(err, fallback = 'حدث خطأ غير متوقع، يرجى المحاولة مرة أخرى.') {
+  const raw = String(err?.message || err || '');
+  if (!raw) return fallback;
+  // السماح فقط بالرسائل العربية الواضحة الموجهة للمستخدم
+  if (/[\u0600-\u06FF]/.test(raw) && !raw.includes('violates') && !raw.includes('column') && !raw.includes('relation') && !raw.includes('RPC')) {
+    return raw;
+  }
+  return fallback;
+}
