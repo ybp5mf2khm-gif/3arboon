@@ -145,72 +145,63 @@ export default function ClientPage({ onBack }) {
     }
   };
   const handleRescheduleBooking = async (booking) => {
-    if (!newBookingDate || !newBookingTime) {
-      return alert('يرجى اختيار التاريخ والساعة الجديدة.');
-    }
-    setUpdatingBooking(true);
-    try {
-      const { data: conflicts } = await supabase
-        .from('bookings')
-        .select('id')
-        .eq('provider_id', booking.provider_id)
-        .eq('booking_date', newBookingDate)
-        .eq('booking_time', newBookingTime)
-        .neq('status', 'rejected')
-        .neq('id', booking.id);
+  if (!newBookingDate || !newBookingTime) {
+    return alert('يرجى اختيار التاريخ والساعة الجديدة.');
+  }
+  setUpdatingBooking(true);
+  try {
+    const { data: res, error } = await supabase.rpc('update_client_booking_secure', {
+      p_booking_id: booking.id,
+      p_client_phone: client?.phone || '',
+      p_action: 'reschedule',
+      p_new_date: newBookingDate,
+      p_new_time: newBookingTime
+    });
 
-      if (conflicts && conflicts.length > 0) {
-        setUpdatingBooking(false);
-        return alert('عذراً، هذا التوقيت محجوز مسبقاً. يرجى اختيار ساعة أخرى.');
-      }
-
-      const { error } = await supabase
-        .from('bookings')
-                .update({
-          booking_date: newBookingDate,
-          booking_time: newBookingTime,
-          status: 'pending',
-          ai_note: `طلب تعديل موعد من الزبون إلى ${newBookingDate} الساعة ${newBookingTime} (بانتظار تأكيد المحل)`
-        })
-        .eq('id', booking.id);
-
-      if (error) throw error;
-
-      alert('تم إرسال طلب تعديل الموعد إلى صاحب المحل بانتظار التأكيد.');
-
-      setRescheduleId(null);
-      if (client) await loadClientData(client.phone);
-    } catch (err) {
-      alert('تعذر تعديل الموعد: ' + err.message);
-    } finally {
+    if (error) throw error;
+    if (res?.status === 'conflict') {
       setUpdatingBooking(false);
+      return alert('عذراً، هذا التوقيت محجوز مسبقاً. يرجى اختيار ساعة أخرى.');
     }
-  };
-
-  const handleCancelBooking = async (booking) => {
-    if (!window.confirm('هل أنت متأكد من رغبتك في إلغاء هذا الموعد؟ سيتم تحرير التوقيت لزبون آخر.')) {
-      return;
+    if (res?.status !== 'ok') {
+      throw new Error('تعذر التحقق من ملكية الحجز.');
     }
-    setUpdatingBooking(true);
-    try {
-      const { error } = await supabase
-        .from('bookings')
-        .update({
-          status: 'rejected',
-          ai_note: 'تم إلغاء الموعد من طرف الزبون'
-        })
-        .eq('id', booking.id);
 
-      if (error) throw error;
+    alert('تم إرسال طلب تعديل الموعد إلى صاحب المحل بانتظار التأكيد.');
+    setRescheduleId(null);
+    if (client) await loadClientData(client.phone);
+  } catch {
+    alert('تعذر تعديل الموعد حالياً، يرجى المحاولة لاحقاً.');
+  } finally {
+    setUpdatingBooking(false);
+  }
+};
 
-      alert('تم إلغاء الموعد وإتاحة التوقيت.');
-      if (client) await loadClientData(client.phone);
-    } catch (err) {
-      alert('تعذر إلغاء الموعد: ' + err.message);
-    } finally {
-      setUpdatingBooking(false);
+const handleCancelBooking = async (booking) => {
+  if (!window.confirm('هل أنت متأكد من رغبتك في إلغاء هذا الموعد؟ سيتم تحرير التوقيت لزبون آخر.')) {
+    return;
+  }
+  setUpdatingBooking(true);
+  try {
+    const { data: res, error } = await supabase.rpc('update_client_booking_secure', {
+      p_booking_id: booking.id,
+      p_client_phone: client?.phone || '',
+      p_action: 'cancel'
+    });
+
+    if (error || res?.status !== 'ok') {
+      throw new Error('تعذر إلغاء الموعد');
     }
-  };
+
+    alert('تم إلغاء الموعد وإتاحة التوقيت.');
+    if (client) await loadClientData(client.phone);
+  } catch {
+    alert('تعذر إلغاء الموعد حالياً، يرجى المحاولة لاحقاً.');
+  } finally {
+    setUpdatingBooking(false);
+  }
+};
+
 
   const getWhatsAppProviderUrl = (b) => {
     const prov = b.providers;
