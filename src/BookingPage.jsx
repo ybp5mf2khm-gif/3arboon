@@ -638,7 +638,36 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         throw insErr;
       }
 
+      let aiReportText = '';
+      let isAutoConfirmed = false;
 
+      if (receiptPublicUrl && insertedBooking && insertedBooking.id) {
+        try {
+          setMsg('جاري فحص وصل التحويل بالذكاء الاصطناعي...');
+          const expectedAmt = selectedSrv ? selectedSrv.deposit_amount : 'غير محدد';
+          const { data: aiRes, error: aiErr } = await supabase.functions.invoke('ai-assistant', {
+            body: {
+              action: 'verify_receipt',
+              receiptUrl: receiptPublicUrl,
+              expectedAmount: expectedAmt
+            }
+          });
+
+          if (!aiErr && aiRes && aiRes.result) {
+            aiReportText = String(aiRes.result).trim();
+            isAutoConfirmed = aiRes.auto_approve === true;
+
+            await supabase.rpc('save_receipt_audit_secure', {
+              p_booking_id: insertedBooking.id,
+              p_ai_note: aiReportText,
+              p_auto_approve: isAutoConfirmed,
+              p_transaction_ref: aiRes.transaction_ref || null
+            });
+          }
+        } catch (err) {
+          console.error('Auto verify error:', err);
+        }
+      }
 
       const shortCode = insertedBooking && insertedBooking.id
         ? String(insertedBooking.id).slice(0, 8).toUpperCase()
@@ -654,8 +683,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         depositAmount: selectedSrv ? selectedSrv.deposit_amount : '',
         date,
         time,
-        autoConfirmed: false,
-        aiReport: ''
+        autoConfirmed: isAutoConfirmed,
+        aiReport: aiReportText
       };
 
       setBookedInfo(newTicketObj);
@@ -667,33 +696,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setSelectedHour('');
       setSelectedMinute('00');
       setFile(null);
-          if (receiptPublicUrl && insertedBooking && insertedBooking.id) {
-        try {
-          setMsg('جاري فحص وصل التحويل بالذكاء الاصطناعي...');
-          const expectedAmt = selectedSrv ? selectedSrv.deposit_amount : 'غير محدد';
-          const { data: aiRes, error: aiErr } = await supabase.functions.invoke('ai-assistant', {
-            body: {
-              action: 'verify_receipt',
-              receiptUrl: receiptPublicUrl,
-              expectedAmount: expectedAmt
-            }
-          });
-
-          if (!aiErr && aiRes && aiRes.result) {
-            await supabase.rpc('save_receipt_audit_secure', {
-              p_booking_id: insertedBooking.id,
-              p_ai_note: aiRes.result,
-              p_auto_approve: aiRes.auto_approve === true,
-              p_transaction_ref: aiRes.transaction_ref || null
-            });
-          }
-        } catch (err) {
-          console.error('Auto verify error:', err);
-        }
-      }
-
       if (onSuccess) onSuccess();
-
 
     } catch (err) {
       setMsg('خطأ: ' + err.message);
