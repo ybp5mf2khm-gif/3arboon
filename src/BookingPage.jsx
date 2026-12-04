@@ -615,7 +615,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                 const { data: insertedBooking, error: insErr } = await supabase.rpc('create_booking_secure', {
         p_booking: {
           provider_id: provider.id,
-          service_id: selectedServiceId,
+          service_id: serviceId,
           client_name: name,
           client_phone: phone,
           booking_date: date,
