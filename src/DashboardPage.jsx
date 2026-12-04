@@ -15,7 +15,7 @@ for (let h = 8; h <= 23; h++) {
   ALL_HALF_HOURS.push(hh + ':30');
 }
 
-export default function DashboardPage({ provider, bookings, services, onRefresh }) {
+export default function DashboardPage({ provider, bookings, services, ownerPin, onRefresh }) {
   const [tab, setTab] = useState('bookings');
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
@@ -283,10 +283,16 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       if (data && data.error) throw new Error(data.error);
       if (data && data.result) {
         setReceiptReports((prev) => ({ ...prev, [b.id]: data.result }));
-        const updates = { ai_note: data.result };
-        if (data.auto_approve === true) updates.status = 'confirmed';
-        await supabase.from('bookings').update(updates).eq('id', b.id);
-        if (onRefresh) onRefresh();
+                 const nextStatus = data.auto_approve === true ? 'confirmed' : b.status;
+       await supabase.rpc('provider_update_booking_secure', {
+         p_provider_id: provider.id,
+         p_pin: ownerPin || '',
+         p_booking_id: b.id,
+         p_action: nextStatus,
+         p_ai_note: data.result
+       });
+       if (onRefresh) onRefresh();
+
       }
     } catch (err) {
       alert('تعذر فحص الوصل: ' + err.message);
@@ -535,18 +541,19 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
   const updateStatus = async (b, newStatus) => {
     setUpdatingId(b.id);
-    const { data, error } = await supabase
-      .from('bookings')
-      .update({ status: newStatus })
-      .eq('id', b.id)
-      .select();
+       const { data, error } = await supabase.rpc('provider_update_booking_secure', {
+      p_provider_id: provider.id,
+      p_pin: ownerPin || '',
+      p_booking_id: b.id,
+      p_action: newStatus
+    });
 
     setUpdatingId(null);
 
-    if (error) return alert('خطأ: ' + error.message);
-    if (!data || data.length === 0) {
-      return alert('لم يتم حفظ التغيير. تأكد من صلاحيات التحديث.');
+    if (error || !data) {
+      return alert('لم يتم حفظ التغيير، تأكد من صلاحيات التحديث.');
     }
+
 
     if (onRefresh) await onRefresh();
 
