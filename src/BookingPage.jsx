@@ -667,51 +667,32 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setSelectedHour('');
       setSelectedMinute('00');
       setFile(null);
-      if (onSuccess) onSuccess();
-
-      const plan = String(provider.plan_type || 'trial').toLowerCase();
-      const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
-      const canAutoVerify = !isExpired && (plan === 'premium' || plan === 'trial');
-
-                  if (receiptPublicUrl && insertedBooking && insertedBooking.id) {
+          if (receiptPublicUrl && insertedBooking && insertedBooking.id) {
         try {
           setMsg('جاري فحص وصل التحويل بالذكاء الاصطناعي...');
+          const expectedAmt = selectedSrv ? selectedSrv.deposit_amount : 'غير محدد';
           const { data: aiRes, error: aiErr } = await supabase.functions.invoke('ai-assistant', {
             body: {
               action: 'verify_receipt',
               receiptUrl: receiptPublicUrl,
-              expectedAmount: selectedSrv ? selectedSrv.deposit_amount : 0
+              expectedAmount: expectedAmt
             }
           });
 
-          if (!aiErr && aiRes) {
-            let parsedObj = typeof aiRes === 'object' ? { ...aiRes } : {};
-            const rawStr = String(aiRes.result || aiRes.summary || (typeof aiRes === 'string' ? aiRes : '')).trim();
-
-            const firstBrace = rawStr.indexOf('{');
-            const lastBrace = rawStr.lastIndexOf('}');
-            if (firstBrace !== -1 && lastBrace !== -1) {
-              try {
-                const jsonPart = JSON.parse(rawStr.slice(firstBrace, lastBrace + 1));
-                parsedObj = { ...parsedObj, ...jsonPart };
-              } catch {}
-            }
-
-            const aiReportText = String(parsedObj.summary || rawStr || 'تم استلام الوصل بانتظار المراجعة.').trim();
-            const extractedRef = String(parsedObj.transaction_ref || '').trim();
-            const isValid = Boolean(parsedObj.is_valid_receipt === true && parsedObj.amount_matches === true);
-
+          if (!aiErr && aiRes && aiRes.result) {
             await supabase.rpc('save_receipt_audit_secure', {
               p_booking_id: insertedBooking.id,
-              p_ai_note: aiReportText,
-              p_auto_approve: isValid,
-              p_transaction_ref: extractedRef || null
+              p_ai_note: aiRes.result,
+              p_auto_approve: aiRes.auto_approve === true,
+              p_transaction_ref: aiRes.transaction_ref || null
             });
           }
         } catch (err) {
           console.error('Auto verify error:', err);
         }
       }
+
+      if (onSuccess) onSuccess();
 
 
     } catch (err) {
