@@ -673,7 +673,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
       const canAutoVerify = !isExpired && (plan === 'premium' || plan === 'trial');
 
-              if (canAutoVerify && insertedBooking && insertedBooking.id) {
+                  if (receiptPublicUrl && insertedBooking && insertedBooking.id) {
         try {
           setMsg('جاري فحص وصل التحويل بالذكاء الاصطناعي...');
           const { data: aiRes, error: aiErr } = await supabase.functions.invoke('ai-assistant', {
