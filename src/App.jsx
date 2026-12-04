@@ -187,6 +187,9 @@ export default function App() {
         alert('لم يتم العثور على حساب بهذا البريد الإلكتروني أو رقم الهاتف.');
       } else if (res.status === 'inactive') {
         alert('حسابك بانتظار التفعيل من طرف إدارة المنصة.');
+      } else if (res.status === 'locked') {
+        alert(`تم إيقاف الدخول مؤقتاً بسبب تكرار إدخال رمز خاطئ. يرجى المحاولة بعد ${res.minutes_left || 15} دقيقة.`);
+
       } else if (res.status === 'wrong_pin') {
         alert('الرمز السري غير صحيح.');
       } else if (res.status === 'ok' && res.role === 'owner') {
