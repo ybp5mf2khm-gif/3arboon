@@ -103,13 +103,13 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
     const fetchBookedSlots = async () => {
       setCheckingSlots(true);
-           const { data: dayBookings } = await supabase.rpc('get_public_booked_slots', {
+         const { data, error } = await supabase.rpc('get_public_booked_slots', {
         p_provider_id: provider.id,
         p_date: date
       });
 
-
       setCheckingSlots(false);
+
       if (!error && Array.isArray(data)) {
         setDayBookingsData(data);
 
@@ -523,6 +523,39 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           return alert('تنبيه: صورة هذا الوصل استُخدمت مسبقاً في حجز آخر. يرجى إرفاق وصل تحويل جديد.');
         }
       }
+      const triggerConflictSuggestion = (conflictTime) => {
+        const updatedBooked = [...new Set([...bookedTimes, conflictTime])];
+        setBookedTimes(updatedBooked);
+
+        const targetMins = timeToMinutes(conflictTime);
+        const startMins = timeToMinutes(effectiveStart);
+        const endMins = timeToMinutes(effectiveEnd);
+        const candidates = [];
+
+        hourOptions.forEach((hh) => {
+          minuteOptions.forEach((mm) => {
+            const cand = `${hh}:${mm}`;
+            const cMins = timeToMinutes(cand);
+            if (cMins >= startMins && cMins <= endMins && !updatedBooked.includes(cand)) {
+              candidates.push(cand);
+            }
+          });
+        });
+
+        const nearest = candidates.length > 0
+          ? candidates.reduce((best, curr) =>
+              Math.abs(timeToMinutes(curr) - targetMins) < Math.abs(timeToMinutes(best) - targetMins) ? curr : best
+            , candidates.at(0))
+          : null;
+
+        setTime('');
+        setSelectedHour('');
+        setTimeNotice({
+          type: 'busy',
+          text: `عذراً، حُجزت الساعة ${conflictTime} للتو من طرف زبون آخر.`,
+          suggested: nearest
+        });
+      };
 
       const { data: existing } = await supabase
         .from('bookings')
@@ -543,11 +576,13 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           return inShift && !isBusy;
         });
 
-        if (availableStaff.length === 0 && staffList.length > 1) {
+               if (availableStaff.length === 0 && staffList.length > 1) {
           setLoading(false);
           setMsg('');
-          return alert('عذراً، جميع الأخصائيين مشغولون في هذا التوقيت. يرجى اختيار ساعة أخرى.');
+          triggerConflictSuggestion(time);
+          return;
         }
+
 
         if (availableStaff.length > 0) {
           finalStaffObj = availableStaff.sort((a, b) => {
@@ -560,10 +595,11 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         const isBusy = (existing || []).some(
           (row) => String(row.staff_id) === String(finalStaffObj.id) || (!row.staff_id && !row.staff_name)
         );
-        if (isBusy) {
+                if (isBusy) {
           setLoading(false);
           setMsg('');
-          return alert('عذراً، هذا التوقيت محجوز مسبقاً لهذا الأخصائي. يرجى اختيار ساعة أخرى.');
+          triggerConflictSuggestion(time);
+          return;
         }
       }
 
@@ -593,18 +629,18 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         }])
         .select('id')
         .single();
-            if (insErr) {
-        // حذف صورة الوصل المرفوعة إذا تم رفض الحجز بسبب التضارب اللحظي
+                 if (insErr) {
         await supabase.storage.from('receipts').remove([fileName]).catch(() => {});
 
         if (insErr.code === '23505' || String(insErr.message || '').includes('unique_active')) {
-          setBookedTimes((prev) => [...prev, time]);
-          setTime('');
-          setSelectedHour('');
-          throw new Error('عذراً، قام زبون آخر بحجز هذا التوقيت للتو في نفس اللحظة. يرجى اختيار ساعة أخرى.');
+          triggerConflictSuggestion(time);
+          setMsg('');
+          setLoading(false);
+          return;
         }
         throw insErr;
       }
+
 
 
       const shortCode = insertedBooking && insertedBooking.id
