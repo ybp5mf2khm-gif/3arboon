@@ -673,47 +673,44 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       const isExpired = provider.plan_expires_at ? new Date() > new Date(provider.plan_expires_at) : false;
       const canAutoVerify = !isExpired && (plan === 'premium' || plan === 'trial');
 
-      if (canAutoVerify && insertedBooking && insertedBooking.id) {
-        supabase.functions.invoke('ai-assistant', {
-          body: {
-            action: 'verify_receipt',
-            receiptUrl: receiptPublicUrl,
-            expectedAmount: selectedSrv ? selectedSrv.deposit_amount : 0
-          }
-        }).then(async ({ data: aiRes, error: aiErr }) => {
-          if (aiErr || !aiRes) return;
-          let aiReportText = aiRes.result || '';
-          const extractedRef = String(aiRes.transaction_ref || '').trim();
-          let isDuplicateRef = false;
-
-          if (extractedRef && extractedRef.length >= 4) {
-            const { data: dupRef } = await supabase
-              .from('bookings')
-              .select('id')
-              .eq('transaction_ref', extractedRef)
-              .neq('status', 'rejected')
-              .neq('id', insertedBooking.id)
-              .limit(1);
-
-            if (dupRef && dupRef.length > 0) {
-              isDuplicateRef = true;
-              aiReportText = `تنبيه تكرار: رقم مرجع هذه العملية (${extractedRef}) استُخدم مسبقاً في حجز آخر.`;
+          if (canAutoVerify && insertedBooking && insertedBooking.id) {
+        try {
+          setMsg('جاري فحص وصل التحويل بالذكاء الاصطناعي...');
+          const { data: aiRes, error: aiErr } = await supabase.functions.invoke('ai-assistant', {
+            body: {
+              action: 'verify_receipt',
+              receiptUrl: receiptPublicUrl,
+              expectedAmount: selectedSrv ? selectedSrv.deposit_amount : 0
             }
-          }
-
-          const approved = aiRes.auto_approve === true && !isDuplicateRef;
-                  await supabase.rpc('save_receipt_audit_secure', {
-            p_booking_id: insertedBooking.id,
-            p_ai_note: aiReportText || null,
-            p_auto_approve: approved,
-            p_transaction_ref: extractedRef || null
           });
 
-          if (approved) {
-            setBookedInfo((prev) => prev && prev.bookingId === insertedBooking.id ? { ...prev, autoConfirmed: true } : prev);
+          if (!aiErr && aiRes) {
+            let parsedObj = aiRes;
+            if (typeof aiRes.result === 'string') {
+              try {
+                const cleaned = aiRes.result.replace(/```json|```/gi, '').trim();
+                parsedObj = JSON.parse(cleaned);
+              } catch {
+                parsedObj = { summary: aiRes.result };
+              }
+            }
+
+            const aiReportText = String(parsedObj.summary || aiRes.result || '').trim();
+            const extractedRef = String(parsedObj.transaction_ref || '').trim();
+            const isValid = Boolean(parsedObj.is_valid_receipt && parsedObj.amount_matches);
+
+            if (aiReportText) {
+              await supabase.rpc('save_receipt_audit_secure', {
+                p_booking_id: insertedBooking.id,
+                p_ai_note: aiReportText,
+                p_auto_approve: isValid,
+                p_transaction_ref: extractedRef || null
+              });
+            }
           }
-        }).catch(() => {});
+        } catch {}
       }
+
     } catch (err) {
       setMsg('خطأ: ' + err.message);
     } finally {
