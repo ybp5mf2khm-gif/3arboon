@@ -648,6 +648,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           const { data: aiRes, error: aiErr } = await supabase.functions.invoke('ai-assistant', {
             body: {
               action: 'verify_receipt',
+              bookingId: insertedBooking.id,
               receiptUrl: receiptPublicUrl,
               expectedAmount: expectedAmt
             }
