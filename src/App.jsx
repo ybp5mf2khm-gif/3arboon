@@ -44,15 +44,25 @@ export default function App() {
   const params = new URLSearchParams(window.location.search);
   const isAdminRoute = params.get('admin') === 'true';
   const slug = params.get('p');
-  const loadProviderDetails = async (prov) => {
-    setProvider(prov);
-    const { data: srvs } = await supabase.from('services').select('*').eq('provider_id', prov.id);
-    setServices(srvs || []);
-    const { data: bks } = await supabase.from('bookings').select('*').eq('provider_id', prov.id).order('created_at', { ascending: false });
+const loadProviderDetails = async (prov, verifiedPin = '') => {
+  setProvider(prov);
+  const { data: srvs } = await supabase.from('services').select('*').eq('provider_id', prov.id);
+  setServices(srvs || []);
+
+  if (verifiedPin) {
+    const { data: bks } = await supabase.rpc('get_provider_bookings_secure', {
+      p_provider_id: prov.id,
+      p_pin: verifiedPin
+    });
     setBookings(bks || []);
-    const { data: revs } = await supabase.from('reviews').select('*').eq('provider_id', prov.id).order('created_at', { ascending: false });
-    setReviews(revs || []);
-  };
+  } else {
+    setBookings([]);
+  }
+
+  const { data: revs } = await supabase.from('reviews').select('*').eq('provider_id', prov.id).order('created_at', { ascending: false });
+  setReviews(revs || []);
+};
+
 
   const loadDirectory = async () => {
     const { data: provs } = await supabase.from('providers').select('*').eq('is_active', true);
