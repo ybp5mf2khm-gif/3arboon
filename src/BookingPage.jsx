@@ -103,12 +103,11 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
     const fetchBookedSlots = async () => {
       setCheckingSlots(true);
-      const { data, error } = await supabase
-        .from('bookings')
-        .select('booking_time, status, staff_id, staff_name')
-        .eq('provider_id', provider.id)
-        .eq('booking_date', date)
-        .neq('status', 'rejected');
+           const { data: dayBookings } = await supabase.rpc('get_public_booked_slots', {
+        p_provider_id: provider.id,
+        p_date: date
+      });
+
 
       setCheckingSlots(false);
       if (!error && Array.isArray(data)) {
