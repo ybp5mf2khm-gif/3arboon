@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 
-export default function StaffPortalView({ staffMember, provider }) {
+export default function StaffPortalView({ staffMember, provider, staffPin }) {
   const [bookings, setBookings] = useState([]);
   const [servicesMap, setServicesMap] = useState({});
   const [loading, setLoading] = useState(true);
@@ -26,21 +26,18 @@ export default function StaffPortalView({ staffMember, provider }) {
       setServicesMap(sMap);
 
       // 2. جلب حجوزات هذا الأخصائي (سواء برقم المعرف أو بالاسم)
-      let query = supabase
-        .from('bookings')
-        .select('*')
-        .eq('provider_id', provider.id)
-        .neq('status', 'rejected')
-        .or(`staff_id.eq.${staffMember.id},staff_name.eq.${staffMember.name}`)
-        .order('booking_date', { ascending: true })
-        .order('booking_time', { ascending: true });
+       const { data } = await supabase.rpc('get_staff_bookings_secure', {
+      p_staff_id: staffMember.id,
+      p_pin: staffPin || ''
+    });
 
-      if (filterDate) {
-        query = query.eq('booking_date', filterDate);
-      }
+    const filtered = (data || []).filter((b) => {
+      if (b.status === 'rejected') return false;
+      if (filterDate && b.booking_date !== filterDate) return false;
+      return true;
+    });
 
-      const { data } = await query;
-      setBookings(data || []);
+    setBookings(filtered);
       setLoading(false);
     };
 
