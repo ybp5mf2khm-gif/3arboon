@@ -38,6 +38,72 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+    const [clientSession, setClientSession] = useState(() => {
+    try {
+      const saved = localStorage.getItem('arboon_client_session');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [authMode, setAuthMode] = useState('register');
+  const [authName, setAuthName] = useState('');
+  const [authPhone, setAuthPhone] = useState('');
+  const [authPin, setAuthPin] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+
+  useEffect(() => {
+    if (clientSession) {
+      setName(clientSession.full_name || '');
+      setPhone(clientSession.phone || '');
+    }
+  }, [clientSession]);
+
+  const handleQuickClientAuth = async (e) => {
+    e.preventDefault();
+    const cleanPhone = authPhone.trim().replace(/\s+/g, '');
+    if (cleanPhone.length < 8 || authPin.trim().length < 4) {
+      return alert('يرجى إدخال رقم هاتف صحيح ورمز سري من 4 أرقام على الأقل.');
+    }
+    if (authMode === 'register' && authName.trim().length < 2) {
+      return alert('يرجى إدخال الاسم الكامل.');
+    }
+
+    setAuthLoading(true);
+    try {
+      const { data: res, error } = await supabase.rpc('verify_client_auth', {
+        p_mode: authMode,
+        p_phone: cleanPhone,
+        p_pin: authPin.trim(),
+        p_full_name: authName.trim()
+      });
+
+      if (error) throw error;
+      if (!res || res.status === 'invalid_input') {
+        throw new Error('بيانات غير صالحة، تأكد من الرقم والرمز السري.');
+      }
+      if (res.status === 'exists') {
+        setAuthMode('login');
+        throw new Error('هذا الرقم مسجل مسبقاً! تم تحويلك لتسجيل الدخول، أدخل رمزك السري.');
+      }
+      if (res.status === 'not_found') {
+        setAuthMode('register');
+        throw new Error('هذا الرقم غير مسجل بعد. تم تحويلك لإنشاء حساب جديد.');
+      }
+      if (res.status === 'wrong_pin') {
+        throw new Error('الرمز السري غير صحيح!');
+      }
+
+      localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
+      setClientSession(res.client);
+      setAuthPin('');
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
   const [file, setFile] = useState(null);
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(false);
@@ -491,6 +557,9 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   };
   const handleSubmit = async (e) => {
     e.preventDefault();
+        if (!clientSession || !clientSession.phone) {
+      return alert('يرجى تسجيل الدخول أو إنشاء حساب زبون في الخطوة 3 لإتمام الحجز ومتابعة مواعيدك.');
+    }
     if (!date) return alert('يرجى اختيار تاريخ الموعد.');
     if (isSelectedDateClosed) return alert('المحل مغلق في هذا التاريخ. يرجى اختيار يوم آخر.');
     if (!time) return alert('يرجى اختيار ساعة ودقيقة الموعد المتاحة.');
@@ -1444,16 +1513,104 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               3. البيانات الشخصية وتحويل العربون
             </strong>
 
-            <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>الاسم الكامل</label>
-            <input
-              type="text"
-              placeholder="أدخل اسمك الكامل"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              required
-            />
+                       {!clientSession ? (
+              <div style={{ background: '#ffffff', border: '1.5px solid #c7d2fe', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 4 }}>
+                  تسجيل الدخول أو إنشاء حساب زبون للمتابعة
+                </div>
+                <p style={{ fontSize: 11.5, color: '#64748b', margin: '0 0 10px', lineHeight: 1.5 }}>
+                  أنشئ حسابك السريع لتأكيد حجزك وتتبع تذكرتك وحالة موعدك في أي وقت:
+                </p>
+
+                <div style={{ display: 'flex', gap: 6, marginBottom: 10, background: '#f1f5f9', padding: 4, borderRadius: 10 }}>
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('register')}
+                    style={{
+                      flex: 1, padding: '7px 6px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
+                      background: authMode === 'register' ? '#4f46e5' : 'transparent',
+                      color: authMode === 'register' ? '#ffffff' : '#64748b'
+                    }}
+                  >
+                    حساب جديد
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('login')}
+                    style={{
+                      flex: 1, padding: '7px 6px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
+                      background: authMode === 'login' ? '#4f46e5' : 'transparent',
+                      color: authMode === 'login' ? '#ffffff' : '#64748b'
+                    }}
+                  >
+                    لدي حساب مسبقاً
+                  </button>
+                </div>
+
+                {authMode === 'register' && (
+                  <input
+                    type="text"
+                    placeholder="الاسم الكامل *"
+                    value={authName}
+                    onChange={(e) => setAuthName(e.target.value)}
+                    className="input-modern"
+                    style={{ marginBottom: 8 }}
+                  />
+                )}
+
+                <input
+                  type="tel"
+                  placeholder="رقم الهاتف (واتساب) 06XXXXXXXX *"
+                  value={authPhone}
+                  onChange={(e) => setAuthPhone(e.target.value)}
+                  className="input-modern"
+                  style={{ marginBottom: 8 }}
+                />
+
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="اختر رمزاً سرياً (4 أرقام) *"
+                  value={authPin}
+                  onChange={(e) => setAuthPin(e.target.value)}
+                  className="input-modern"
+                  style={{ marginBottom: 10, textAlign: 'center', letterSpacing: 4, fontWeight: 800 }}
+                />
+
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={handleQuickClientAuth}
+                  className="btn-modern-primary"
+                  style={{ width: '100%', padding: 11, fontSize: 13 }}
+                >
+                  {authLoading ? 'جاري التحقق...' : authMode === 'register' ? 'إنشاء الحساب والمتابعة للحجز' : 'تسجيل الدخول والمتابعة'}
+                </button>
+              </div>
+            ) : (
+              <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 12, padding: '10px 12px', marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <span style={{ fontSize: 11, color: '#065f46', fontWeight: 700, display: 'block' }}>مسجل كزبون موثق:</span>
+                  <strong style={{ fontSize: 13.5, color: '#0f172a' }}>{clientSession.full_name}</strong>
+                  <span style={{ fontSize: 12, color: '#059669', fontFamily: 'monospace', display: 'block' }}>{clientSession.phone}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.removeItem('arboon_client_session');
+                    setClientSession(null);
+                    setName('');
+                    setPhone('');
+                  }}
+                  className="btn-modern-secondary"
+                  style={{ padding: '5px 10px', fontSize: 11 }}
+                >
+                  تغيير الحساب
+                </button>
+              </div>
+            )}
+
 
             <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>رقم الهاتف (واتساب)</label>
             <input
