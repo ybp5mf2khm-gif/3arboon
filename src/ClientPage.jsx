@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from './supabaseClient';
+import React, { useState, useEffect } from 'react';
 
 export default function ClientPage({ onBack }) {
   const [mode, setMode] = useState('login');
@@ -19,6 +20,18 @@ export default function ClientPage({ onBack }) {
   const [newBookingDate, setNewBookingDate] = useState('');
   const [newBookingTime, setNewBookingTime] = useState('');
   const [updatingBooking, setUpdatingBooking] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('arboon_client_session');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.phone) {
+          setClient(parsed);
+          loadClientData(parsed.phone);
+        }
+      }
+    } catch {}
+  }, []);
 
 
    const loadClientData = async (clientPhone) => {
@@ -72,6 +85,7 @@ export default function ClientPage({ onBack }) {
       }
 
       setClient(res.client);
+          localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
       await loadClientData(cleanPhone);
     } catch (err) {
       alert(err.message);
@@ -101,6 +115,7 @@ export default function ClientPage({ onBack }) {
       }
 
       setClient(res.client);
+          localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
       await loadClientData(cleanPhone);
     } catch (err) {
       alert(err.message);
@@ -247,7 +262,12 @@ const handleCancelBooking = async (booking) => {
             </div>
             <button
               type="button"
-              onClick={() => { setClient(null); setPinCode(''); }}
+                          onClick={() => {
+              localStorage.removeItem('arboon_client_session');
+              setClient(null);
+              setPinCode('');
+            }}
+
               className="btn-modern-secondary"
               style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)', padding: '7px 14px', fontSize: 12 }}
             >
