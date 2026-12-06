@@ -22,6 +22,19 @@ export default function ClientPage({ onBack }) {
   const [newBookingTime, setNewBookingTime] = useState('');
   const [updatingBooking, setUpdatingBooking] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
+  const [ticketQrUrl, setTicketQrUrl] = useState('');
+
+useEffect(() => {
+  if (!selectedTicket) {
+    setTicketQrUrl('');
+    return;
+  }
+  const code = '3RB-' + String(selectedTicket.id).slice(0, 8).toUpperCase();
+  generateQrDataUrl(code)
+    .then((url) => setTicketQrUrl(url))
+    .catch(() => setTicketQrUrl(''));
+}, [selectedTicket]);
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem('arboon_client_session');
@@ -620,11 +633,17 @@ const handleCancelBooking = async (booking) => {
         3RB-{String(selectedTicket.id).slice(0, 8).toUpperCase()}
       </div>
 
-           <img
-     src={generateQrDataUrl('3RB-' + String(selectedTicket.id).slice(0, 8).toUpperCase(), 200)}
-     alt="QR Ticket"
-     style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', padding: 8, background: '#ffffff', margin: '0 auto 12px', display: 'block' }}
-   />
+             {ticketQrUrl ? (
+     <img
+       src={ticketQrUrl}
+       alt="QR Ticket"
+       style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', padding: 8, background: '#ffffff', margin: '0 auto 12px', display: 'block' }}
+     />
+   ) : (
+     <div style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#64748b' }}>
+       جاري توليد الرمز...
+     </div>
+   )}
 
 
       <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: 10, fontSize: 12.5, textAlign: 'right', marginBottom: 14, lineHeight: 1.7 }}>
