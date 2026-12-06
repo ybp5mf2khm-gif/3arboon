@@ -499,7 +499,7 @@ export default function App() {
                 <p style={{ margin: '0 0 14px', fontSize: 12.5, opacity: 0.75 }}>
                   اختر الصالون أو المشروع المناسب واحجز موعدك مباشرة.
                 </p>
-                                {(() => {
+                                             {(() => {
                   const nowTime = Date.now();
                   const featuredProviders = allProviders.filter((p) => {
                     if (!p.is_featured) return false;
@@ -513,10 +513,10 @@ export default function App() {
                   return (
                     <div style={{ marginBottom: 18 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                        <span style={{ fontSize: 12, fontWeight: 900, color: '#d97706' }}>
-                          مشاريع مميزة
+                        <span style={{ fontSize: 12.5, fontWeight: 800, color: '#4f46e5' }}>
+                          مشاريع مختارة
                         </span>
-                        <span style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.7 }}>
+                        <span style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.65 }}>
                           مساحة إعلانية
                         </span>
                       </div>
@@ -532,8 +532,8 @@ export default function App() {
                                 position: 'relative',
                                 padding: 14,
                                 borderRadius: 16,
-                                border: '1.5px solid rgba(245, 158, 11, 0.5)',
-                                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(79, 70, 229, 0.06) 100%)'
+                                border: '1.5px solid rgba(99, 102, 241, 0.45)',
+                                background: 'linear-gradient(135deg, rgba(79, 70, 229, 0.08) 0%, rgba(16, 185, 129, 0.05) 100%)'
                               }}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
@@ -542,10 +542,10 @@ export default function App() {
                                     <img
                                       src={fp.logo_url}
                                       alt={fp.business_name}
-                                      style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2px solid #f59e0b', background: '#ffffff' }}
+                                      style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2px solid #6366f1', background: '#ffffff' }}
                                     />
                                   ) : (
-                                    <div style={{ width: 48, height: 48, borderRadius: 14, background: 'linear-gradient(135deg, #d97706, #f59e0b)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 19, flexShrink: 0 }}>
+                                    <div style={{ width: 48, height: 48, borderRadius: 14, background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 19, flexShrink: 0 }}>
                                       {fpLetter}
                                     </div>
                                   )}
@@ -558,11 +558,11 @@ export default function App() {
                                       <span style={{
                                         fontSize: 10,
                                         fontWeight: 800,
-                                        padding: '2px 7px',
+                                        padding: '2px 8px',
                                         borderRadius: 999,
-                                        background: 'rgba(245, 158, 11, 0.16)',
-                                        color: '#f59e0b',
-                                        border: '1px solid rgba(245, 158, 11, 0.35)'
+                                        background: 'rgba(99, 102, 241, 0.14)',
+                                        color: '#818cf8',
+                                        border: '1px solid rgba(99, 102, 241, 0.35)'
                                       }}>
                                         مُروَّج
                                       </span>
@@ -577,7 +577,7 @@ export default function App() {
 
                                 <a
                                   href={'/?p=' + fp.slug}
-                                  className="btn-modern-primary"
+                                  className="btn-modern-accent"
                                   style={{ textDecoration: 'none', padding: '9px 14px', fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0 }}
                                 >
                                   احجز الآن
@@ -590,6 +590,7 @@ export default function App() {
                     </div>
                   );
                 })()}
+
 
                 {allProviders.length > 0 && (
                   <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
