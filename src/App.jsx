@@ -499,6 +499,98 @@ export default function App() {
                 <p style={{ margin: '0 0 14px', fontSize: 12.5, opacity: 0.75 }}>
                   اختر الصالون أو المشروع المناسب واحجز موعدك مباشرة.
                 </p>
+                                {(() => {
+                  const nowTime = Date.now();
+                  const featuredProviders = allProviders.filter((p) => {
+                    if (!p.is_featured) return false;
+                    if (!p.featured_until) return true;
+                    const exp = new Date(p.featured_until).getTime();
+                    return !isNaN(exp) && exp > nowTime;
+                  });
+
+                  if (featuredProviders.length === 0) return null;
+
+                  return (
+                    <div style={{ marginBottom: 18 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <span style={{ fontSize: 12, fontWeight: 900, color: '#d97706' }}>
+                          مشاريع مميزة
+                        </span>
+                        <span style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.7 }}>
+                          مساحة إعلانية
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {featuredProviders.map((fp) => {
+                          const fpLetter = String(fp.business_name || 'ع').trim().charAt(0);
+                          return (
+                            <div
+                              key={fp.id}
+                              className="card-modern-hover"
+                              style={{
+                                position: 'relative',
+                                padding: 14,
+                                borderRadius: 16,
+                                border: '1.5px solid rgba(245, 158, 11, 0.5)',
+                                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(79, 70, 229, 0.06) 100%)'
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+                                  {fp.logo_url ? (
+                                    <img
+                                      src={fp.logo_url}
+                                      alt={fp.business_name}
+                                      style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2px solid #f59e0b', background: '#ffffff' }}
+                                    />
+                                  ) : (
+                                    <div style={{ width: 48, height: 48, borderRadius: 14, background: 'linear-gradient(135deg, #d97706, #f59e0b)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 19, flexShrink: 0 }}>
+                                      {fpLetter}
+                                    </div>
+                                  )}
+
+                                  <div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                      <strong style={{ fontSize: 15, fontWeight: 900 }}>
+                                        {fp.business_name}
+                                      </strong>
+                                      <span style={{
+                                        fontSize: 10,
+                                        fontWeight: 800,
+                                        padding: '2px 7px',
+                                        borderRadius: 999,
+                                        background: 'rgba(245, 158, 11, 0.16)',
+                                        color: '#f59e0b',
+                                        border: '1px solid rgba(245, 158, 11, 0.35)'
+                                      }}>
+                                        مُروَّج
+                                      </span>
+                                    </div>
+                                    {fp.bio && (
+                                      <p style={{ margin: '4px 0 0', fontSize: 12, opacity: 0.85, lineHeight: 1.45 }}>
+                                        {fp.bio.length > 65 ? fp.bio.slice(0, 65) + '...' : fp.bio}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <a
+                                  href={'/?p=' + fp.slug}
+                                  className="btn-modern-primary"
+                                  style={{ textDecoration: 'none', padding: '9px 14px', fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0 }}
+                                >
+                                  احجز الآن
+                                </a>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {allProviders.length > 0 && (
                   <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
