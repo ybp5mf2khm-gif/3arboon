@@ -174,7 +174,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       setScannedBooking(null);
       setScanError('لم يتم العثور على حجز مطابق للبيانات المدخلة.');
     }
-
+};
 
   const startCameraScan = async () => {
     setScanError('');
