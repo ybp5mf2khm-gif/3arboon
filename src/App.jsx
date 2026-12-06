@@ -48,6 +48,7 @@ export default function App() {
   const [aiSearching, setAiSearching] = useState(false);
   const [aiSearchResult, setAiSearchResult] = useState('');
   const [matchedProviders, setMatchedProviders] = useState([]);
+    const [activeHowStep, setActiveHowStep] = useState(0);
 
   const params = new URLSearchParams(window.location.search);
   const isAdminRoute = params.get('admin') === 'true';
@@ -486,75 +487,144 @@ export default function App() {
                 >
                   إنشاء صفحة حجز لمشروعك مجاناً
                 </button>
-
-                {/* شرح آلية العمل العصري والمختصر في أعلى الصفحة */}
+                {/* شريط المسار الانسيابي التفاعلي (Modern Interactive Timeline) */}
                 <div style={{
-                  background: '#f8faff',
-                  border: '1px solid #e0e7ff',
-                  borderRadius: 16,
-                  padding: '12px 10px',
-                  marginBottom: 18
+                  position: 'relative',
+                  background: 'linear-gradient(145deg, rgba(79, 70, 229, 0.08) 0%, rgba(16, 185, 129, 0.06) 100%)',
+                  border: '1px solid rgba(99, 102, 241, 0.28)',
+                  borderRadius: 18,
+                  padding: '16px 14px 14px',
+                  marginBottom: 18,
+                  overflow: 'hidden'
                 }}>
                   <div style={{
-                    fontSize: 11.5,
-                    fontWeight: 800,
-                    color: '#312e81',
-                    textAlign: 'center',
-                    marginBottom: 10
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 14
                   }}>
-                    كيف تعمل منصة عربون في 3 خطوات؟
+                    <span style={{ fontSize: 12, fontWeight: 900, color: '#a5b4fc', letterSpacing: 0.2 }}>
+                      كيف تبدأ على عربون؟
+                    </span>
+                    <span style={{
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      color: '#34d399',
+                      background: 'rgba(16, 185, 129, 0.14)',
+                      border: '1px solid rgba(52, 211, 153, 0.3)',
+                      padding: '2px 9px',
+                      borderRadius: 999
+                    }}>
+                      في أقل من دقيقة
+                    </span>
                   </div>
 
+                  {/* المسار المتصل */}
+                  <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                    <div style={{
+                      position: 'absolute',
+                      top: 17,
+                      right: '16%',
+                      left: '16%',
+                      height: 2.5,
+                      background: 'linear-gradient(90deg, #10b981 0%, #6366f1 50%, #4f46e5 100%)',
+                      borderRadius: 99,
+                      opacity: 0.45,
+                      zIndex: 0
+                    }} />
+
+                    {[
+                      {
+                        step: '01',
+                        title: 'أنشئ صفحتك',
+                        detail: 'سجّل اسم مشروعك، أضف خدماتك، وحدد قيمة العربون وساعات العمل في 60 ثانية.'
+                      },
+                      {
+                        step: '02',
+                        title: 'شارك الرابط',
+                        detail: 'ضع رابط صفحتك في بايو إنستغرام وتيك توك أو أرسله مباشرة لزبائنك في واتساب.'
+                      },
+                      {
+                        step: '03',
+                        title: 'أكّد الحجوزات',
+                        detail: 'استقبل طلبات الحجز مع فحص تلقائي لوصل التحويل وتذكرة QR لكل زبون.'
+                      }
+                    ].map((item, idx) => {
+                      const isSelected = activeHowStep === idx;
+                      return (
+                        <button
+                          key={item.step}
+                          type="button"
+                          onClick={() => setActiveHowStep(idx)}
+                          style={{
+                            position: 'relative',
+                            zIndex: 1,
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            cursor: 'pointer',
+                            fontFamily: 'inherit'
+                          }}
+                        >
+                          <span style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: '50%',
+                            background: isSelected
+                              ? 'linear-gradient(135deg, #4f46e5 0%, #10b981 100%)'
+                              : 'rgba(30, 41, 59, 0.9)',
+                            border: isSelected ? '2px solid #ffffff' : '1.5px solid rgba(129, 140, 248, 0.45)',
+                            color: '#ffffff',
+                            fontSize: 12,
+                            fontWeight: 900,
+                            fontFamily: 'monospace',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxShadow: isSelected ? '0 0 0 4px rgba(99, 102, 241, 0.25)' : 'none',
+                            transform: isSelected ? 'scale(1.08)' : 'scale(1)',
+                            transition: 'all 0.22s ease'
+                          }}>
+                            {item.step}
+                          </span>
+
+                          <span style={{
+                            marginTop: 7,
+                            fontSize: 11.5,
+                            fontWeight: isSelected ? 900 : 700,
+                            color: isSelected ? '#ffffff' : '#94a3b8',
+                            transition: 'color 0.2s ease'
+                          }}>
+                            {item.title}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* بطاقة الشرح التفاعلية للخطوة المختارة */}
                   <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: 6,
-                    position: 'relative'
+                    marginTop: 12,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    background: 'rgba(15, 23, 42, 0.55)',
+                    border: '1px solid rgba(148, 163, 184, 0.18)',
+                    fontSize: 12,
+                    lineHeight: 1.6,
+                    color: '#e2e8f0',
+                    textAlign: 'center'
                   }}>
                     {[
-                      { num: '1', title: 'أنشئ صفحتك', desc: 'أضف خدماتك وأوقاتك' },
-                      { num: '2', title: 'شارك الرابط', desc: 'في واتساب وإنستغرام' },
-                      { num: '3', title: 'أكّد المواعيد', desc: 'تحقق فوري من العربون' }
-                    ].map((st) => (
-                      <div
-                        key={st.num}
-                        style={{
-                          background: '#ffffff',
-                          border: '1px solid #eef2ff',
-                          borderRadius: 12,
-                          padding: '9px 6px',
-                          textAlign: 'center',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center'
-                        }}
-                      >
-                        <span style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: '50%',
-                          background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
-                          color: '#ffffff',
-                          fontSize: 11.5,
-                          fontWeight: 900,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          marginBottom: 5,
-                          boxShadow: '0 3px 8px rgba(79, 70, 229, 0.25)'
-                        }}>
-                          {st.num}
-                        </span>
-                        <strong style={{ fontSize: 11.5, fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: 2 }}>
-                          {st.title}
-                        </strong>
-                        <span style={{ fontSize: 10, color: '#64748b', lineHeight: 1.35 }}>
-                          {st.desc}
-                        </span>
-                      </div>
-                    ))}
+                      'سجّل اسم مشروعك، أضف خدماتك، وحدد قيمة العربون وساعات العمل في 60 ثانية.',
+                      'ضع رابط صفحتك في بايو إنستغرام وتيك توك أو أرسله مباشرة لزبائنك في واتساب.',
+                      'استقبل طلبات الحجز مع فحص تلقائي لوصل التحويل وتذكرة QR لكل زبون.'
+                    ][activeHowStep]}
                   </div>
                 </div>
+
 
                 {allProviders.length > 0 && (
                   <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
