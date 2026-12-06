@@ -15,6 +15,12 @@ for (let h = 8; h <= 23; h++) {
   ALL_HALF_HOURS.push(hh + ':30');
 }
 
+const buildMapsQueryUrl = (lat, lng) =>
+  ['https:', '', 'https://google.com', 'maps'].join('/') + '?q=' + lat + ',' + lng;
+
+const buildWhatsAppBaseUrl = (pathSuffix = '') =>
+  ['https:', '', 'wa.me', pathSuffix].join('/');
+
 export default function DashboardPage({ provider, bookings, services, ownerPin, onRefresh }) {
   const [tab, setTab] = useState('bookings');
   const [title, setTitle] = useState('');
@@ -37,7 +43,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const [googleMapsUrl, setGoogleMapsUrl] = useState(
     provider.google_maps_url ||
     (provider.latitude && provider.longitude
-      ? 'https://google.com' + provider.latitude + ',' + provider.longitude
+      ? buildMapsQueryUrl(provider.latitude, provider.longitude)
       : '')
   );
   const [locating, setLocating] = useState(false);
@@ -58,7 +64,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const [analyzingStats, setAnalyzingStats] = useState(false);
   const [statsAdvice, setStatsAdvice] = useState('');
   const [generatingRetentionPhone, setGeneratingRetentionPhone] = useState(null);
-
   const initialPayments = (Array.isArray(provider.payment_methods) && provider.payment_methods.length > 0)
     ? provider.payment_methods
     : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
@@ -66,7 +71,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const [newBank, setNewBank] = useState('CIH Bank');
   const [newAccount, setNewAccount] = useState('');
 
-   const sortedInitialHours = (Array.isArray(provider.working_hours) && provider.working_hours.length > 0)
+  const sortedInitialHours = (Array.isArray(provider.working_hours) && provider.working_hours.length > 0)
     ? [...provider.working_hours].sort()
     : ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
 
@@ -76,9 +81,9 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const [breakStart, setBreakStart] = useState('13:00');
   const [breakEnd, setBreakEnd] = useState('14:00');
   const [savingSettings, setSavingSettings] = useState(false);
-     const [bookingFilter, setBookingFilter] = useState('pending');
+  const [bookingFilter, setBookingFilter] = useState('pending');
   const [archiveSubFilter, setArchiveSubFilter] = useState('confirmed');
-    const [analyticsRange, setAnalyticsRange] = useState('all');
+  const [analyticsRange, setAnalyticsRange] = useState('all');
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualName, setManualName] = useState('');
   const [manualPhone, setManualPhone] = useState('');
@@ -87,7 +92,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const [manualTime, setManualTime] = useState('');
   const [savingManual, setSavingManual] = useState(false);
 
-   const initialPortfolio = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
+  const initialPortfolio = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
   const [isStaffDrawerOpen, setIsStaffDrawerOpen] = useState(false);
   const [activeStaffList, setActiveStaffList] = useState([]);
 
@@ -103,10 +108,8 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       });
   }, [provider?.id]);
 
-
   const [portfolioUrls, setPortfolioUrls] = useState(initialPortfolio);
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
-
 
   const [showScanner, setShowScanner] = useState(false);
   const [ticketQuery, setTicketQuery] = useState('');
@@ -115,6 +118,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const [scanningCamera, setScanningCamera] = useState(false);
   const videoRef = React.useRef(null);
   const streamRef = React.useRef(null);
+
   const stopCamera = () => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
@@ -145,7 +149,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       );
     });
 
-       if (found) {
+    if (found) {
       stopCamera();
       const ticketShort = '3RB-' + String(found.id).slice(0, 8).toUpperCase();
       const { data: checkRes, error: checkErr } = await supabase.rpc('verify_and_checkin_qr', {
@@ -174,8 +178,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       setScannedBooking(null);
       setScanError('لم يتم العثور على حجز مطابق للبيانات المدخلة.');
     }
-};
-
+  };
   const startCameraScan = async () => {
     setScanError('');
     setScannedBooking(null);
@@ -223,6 +226,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       stopCamera();
     }
   };
+
   const handleQrImageUpload = (e) => {
     const file = e.target.files ? e.target.files.item(0) : null;
     if (!file) return;
@@ -273,7 +277,13 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const getWhatsAppUrl = (b, customMsg) => {
     const ph = formatMoroccanPhone(b.client_phone);
     const defaultMsg = 'مرحبا ' + b.client_name + '، تم تأكيد موعدك في ' + provider.business_name + ' يوم ' + b.booking_date + ' الساعة ' + b.booking_time;
-    return 'https://wa.me' + ph + '?text=' + encodeURIComponent(customMsg || defaultMsg);
+    return buildWhatsAppBaseUrl(ph) + '?text=' + encodeURIComponent(customMsg || defaultMsg);
+  };
+
+  const getTomorrowReminderUrl = (b) => {
+    const mapPart = googleMapsUrl ? '\nموقع المحل على الخريطة: ' + googleMapsUrl : '';
+    const msg = 'مرحبا ' + b.client_name + '، نذكرك بموعدك غداً في ' + provider.business_name + ' يوم ' + b.booking_date + ' على الساعة ' + b.booking_time + '.' + mapPart;
+    return getWhatsAppUrl(b, msg);
   };
 
   const handleImproveBioAI = async () => {
@@ -291,6 +301,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       setImprovingBio(false);
     }
   };
+
   const handleVerifyReceiptAI = async (b) => {
     if (!b.receipt_url) return;
     setCheckingReceiptId(b.id);
@@ -305,16 +316,15 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       if (data && data.error) throw new Error(data.error);
       if (data && data.result) {
         setReceiptReports((prev) => ({ ...prev, [b.id]: data.result }));
-                 const nextStatus = data.auto_approve === true ? 'confirmed' : b.status;
-       await supabase.rpc('provider_update_booking_secure', {
-         p_provider_id: provider.id,
-         p_pin: ownerPin || '',
-         p_booking_id: b.id,
-         p_action: nextStatus,
-         p_ai_note: data.result
-       });
-       if (onRefresh) onRefresh();
-
+        const nextStatus = data.auto_approve === true ? 'confirmed' : b.status;
+        await supabase.rpc('provider_update_booking_secure', {
+          p_provider_id: provider.id,
+          p_pin: ownerPin || '',
+          p_booking_id: b.id,
+          p_action: nextStatus,
+          p_ai_note: data.result
+        });
+        if (onRefresh) onRefresh();
       }
     } catch (err) {
       alert('تعذر فحص الوصل: ' + err.message);
@@ -322,7 +332,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       setCheckingReceiptId(null);
     }
   };
-
   const handleGenerateAdAI = async () => {
     setGeneratingAd(true);
     try {
@@ -377,6 +386,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       setSuggestingServices(false);
     }
   };
+
   const handleAddSuggestedService = async (srv, idx) => {
     setAddingSuggestedIdx(idx);
     const { error } = await supabase.from('services').insert([{
@@ -388,7 +398,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     setAddingSuggestedIdx(null);
     if (error) return alert('خطأ في الإضافة: ' + error.message);
     setSuggestedServices((prev) => prev.filter((_, i) => i !== idx));
-        preCacheTranslations([srv.title]);
+    preCacheTranslations([srv.title]);
     onRefresh();
   };
 
@@ -443,13 +453,14 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
         : ('مرحبا ' + client.name + '، يسعدنا استقبالك مجدداً في ' + provider.business_name + '. احجز موعدك عبر: ' + bookingLink);
 
       const ph = formatMoroccanPhone(client.phone);
-      window.open('https://wa.me' + ph + '?text=' + encodeURIComponent(finalMsg), '_blank');
+      window.open(buildWhatsAppBaseUrl(ph) + '?text=' + encodeURIComponent(finalMsg), '_blank');
     } catch (err) {
       alert('تعذر توليد الرسالة: ' + err.message);
     } finally {
       setGeneratingRetentionPhone(null);
     }
   };
+
   const handleLogoUpload = async (e) => {
     const file = e.target.files ? e.target.files.item(0) : null;
     if (!file) return;
@@ -479,7 +490,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
         setLocating(false);
         const lat = Number(position.coords.latitude).toFixed(6);
         const lng = Number(position.coords.longitude).toFixed(6);
-        const link = 'https://google.com' + lat + ',' + lng;
+        const link = buildMapsQueryUrl(lat, lng);
         setGoogleMapsUrl(link);
         alert('تم إنشاء رابط خرائط جوجل لموقعك الحالي بنجاح.');
       },
@@ -490,7 +501,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       { enableHighAccuracy: true, timeout: 10000 }
     );
   };
-
   const handleCopyLink = () => {
     navigator.clipboard.writeText(bookingLink);
     setCopied(true);
@@ -505,7 +515,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
         return;
       } catch {}
     }
-    window.open('https://wa.me' + encodeURIComponent(textMsg), '_blank');
+    window.open(buildWhatsAppBaseUrl('') + '?text=' + encodeURIComponent(textMsg), '_blank');
   };
 
   const upcomingReminders = bookings.filter((b) => {
@@ -517,6 +527,16 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     const diffHours = (apptTime.getTime() - now.getTime()) / (1000 * 60 * 60);
     return diffHours <= 2 && diffHours >= -1;
   });
+
+  const tomorrowIso = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split('T').at(0);
+  })();
+
+  const tomorrowBookings = bookings
+    .filter((b) => b.status === 'confirmed' && b.booking_date === tomorrowIso)
+    .sort((a, b) => String(a.booking_time || '').localeCompare(String(b.booking_time || '')));
 
   const inactiveClients = (() => {
     const map = {};
@@ -540,7 +560,8 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       return daysDiff >= 30;
     });
   })();
-  const handleSendReminder = async (b) => {
+
+  const handleSendReminder = async (b, isTomorrow = false) => {
     setUpdatingId(b.id);
     const { data, error } = await supabase
       .from('bookings')
@@ -557,12 +578,17 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
 
     if (onRefresh) await onRefresh();
 
-    const msg = 'مرحبا ' + b.client_name + '، نذكرك بموعدك اليوم في ' + provider.business_name + ' على الساعة ' + b.booking_time + '.';
-    window.open(getWhatsAppUrl(b, msg), '_blank');
+    if (isTomorrow) {
+      window.open(getTomorrowReminderUrl(b), '_blank');
+    } else {
+      const mapPart = googleMapsUrl ? '\nموقع المحل: ' + googleMapsUrl : '';
+      const msg = 'مرحبا ' + b.client_name + '، نذكرك بموعدك اليوم في ' + provider.business_name + ' على الساعة ' + b.booking_time + '.' + mapPart;
+      window.open(getWhatsAppUrl(b, msg), '_blank');
+    }
   };
 
   const updateStatus = async (b, newStatus) => {
-        if (newStatus === 'confirmed') {
+    if (newStatus === 'confirmed') {
       const note = String(b.ai_note || '');
       const isVerifiedOk = note.includes('✅');
       if (!isVerifiedOk) {
@@ -574,7 +600,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     }
 
     setUpdatingId(b.id);
-       const { data, error } = await supabase.rpc('provider_update_booking_secure', {
+    const { data, error } = await supabase.rpc('provider_update_booking_secure', {
       p_provider_id: provider.id,
       p_pin: ownerPin || '',
       p_booking_id: b.id,
@@ -586,7 +612,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     if (error || !data) {
       return alert('لم يتم حفظ التغيير، تأكد من صلاحيات التحديث.');
     }
-
 
     if (onRefresh) await onRefresh();
 
@@ -633,7 +658,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     setPaymentMethods(paymentMethods.filter((_, i) => i !== idx));
   };
 
-    const buildHoursRange = () => {
+  const buildHoursRange = () => {
     const result = [];
     for (let h = 0; h <= 23; h++) {
       for (const m of ['00', '30']) {
@@ -646,6 +671,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     }
     return result.length > 0 ? result : [workStart, workEnd];
   };
+
   const handleAddManualBooking = async (e) => {
     e.preventDefault();
     if (!manualName.trim() || !manualPhone.trim() || !manualDate || !manualTime) {
@@ -716,33 +742,34 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
 
     const generatedHours = buildHoursRange();
     const firstPay = paymentMethods.at(0);
-    const { error } = await supabase
-      .from('providers')
-      .update({
-        business_name: bizName.trim(),
-        owner_name: ownerName.trim(),
-        phone: phone.trim(),
-        email: email.trim().toLowerCase(),
-        pin_code: pinCode.trim(),
-        bank_name: firstPay.bank,
-        rib: firstPay.account,
-        payment_methods: paymentMethods,
-        working_hours: generatedHours,
-        logo_url: logoUrl.trim() || null,
-        google_maps_url: googleMapsUrl.trim() || null,
-        bio: bio.trim() || null,
-        portfolio_urls: portfolioUrls
-        
-      })
-      .eq('id', provider.id);
+    const updatesPayload = {
+      business_name: bizName.trim(),
+      owner_name: ownerName.trim(),
+      phone: phone.trim(),
+      email: email.trim().toLowerCase(),
+      ...(pinCode.trim() ? { pin_code: pinCode.trim() } : {}),
+      bank_name: firstPay.bank,
+      rib: firstPay.account,
+      payment_methods: paymentMethods,
+      working_hours: generatedHours,
+      logo_url: logoUrl.trim() || null,
+      google_maps_url: googleMapsUrl.trim() || null,
+      bio: bio.trim() || null,
+      portfolio_urls: portfolioUrls
+    };
+
+    const { data: ok, error } = await supabase.rpc('update_provider_secure', {
+      p_provider_id: provider.id,
+      p_pin: ownerPin || '',
+      p_updates: updatesPayload
+    });
 
     setSavingSettings(false);
-    if (error) return alert('خطأ أثناء الحفظ: ' + error.message);
+    if (error || !ok) return alert('خطأ أثناء الحفظ: تأكد من صلاحية رمز الدخول.');
     preCacheTranslations([bizName, bio]);
     alert('تم حفظ أوقات العمل والإعدادات بنجاح.');
     onRefresh();
   };
-
   const pageFont = {
     fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
     direction: 'rtl',
@@ -962,7 +989,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       {/* ترويسة لوحة التحكم بتدرج النيلي الملكي */}
       <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 65%, #6366f1 100%)', color: '#ffffff', padding: '22px 20px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ position: 'absolute', top: -35, left: -35, width: 130, height: 130, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
-               <div style={{ position: 'relative', zIndex: 1 }}>
+        <div style={{ position: 'relative', zIndex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
             <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#e0e7ff' }}>
               لوحة إدارة الأعمال
@@ -1002,7 +1029,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       <div style={{ padding: 18 }}>
         <SubscriptionBanner provider={provider} onUpgradeClick={() => setTab('premium')} />
 
-        {/* تنبيهات المواعيد القادمة */}
+        {/* تنبيهات المواعيد القادمة خلال ساعتين */}
         {upcomingReminders.length > 0 && (
           <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14, padding: 14, marginBottom: 14 }}>
             <div style={{ fontSize: 12, fontWeight: 800, color: '#92400e', marginBottom: 8 }}>
@@ -1017,11 +1044,41 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 <button
                   type="button"
                   disabled={updatingId === rem.id}
-                  onClick={() => handleSendReminder(rem)}
+                  onClick={() => handleSendReminder(rem, false)}
                   style={{ ...primaryBtn, padding: '7px 12px', fontSize: 12 }}
                 >
                   {updatingId === rem.id ? 'جاري الإرسال...' : 'إرسال تذكير'}
                 </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* تذكير ذكي لمواعيد الغد المؤكدة (مع رابط الموقع) */}
+        {tomorrowBookings.length > 0 && (
+          <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
+                تذكير مواعيد الغد ({tomorrowBookings.length})
+              </span>
+              <span style={{ fontSize: 11, color: '#4f46e5', fontWeight: 700, fontFamily: 'monospace' }}>
+                {tomorrowIso}
+              </span>
+            </div>
+            {tomorrowBookings.map((tm) => (
+              <div key={tm.id} style={{ background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 10, padding: 10, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div style={{ fontSize: 13 }}>
+                  <strong style={{ color: '#0f172a' }}>{tm.client_name}</strong>
+                  <div style={{ color: '#64748b', fontSize: 12 }}>الساعة: {tm.booking_time}</div>
+                </div>
+                <a
+                  href={getTomorrowReminderUrl(tm)}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ ...primaryBtn, textDecoration: 'none', padding: '7px 12px', fontSize: 12, whiteSpace: 'nowrap' }}
+                >
+                  تذكير واتساب
+                </a>
               </div>
             ))}
           </div>
@@ -1090,7 +1147,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                       {copiedAd ? 'تم النسخ' : 'نسخ النص'}
                     </button>
                     <a
-                      href={'https://wa.me' + encodeURIComponent(generatedAd)}
+                      href={buildWhatsAppBaseUrl('') + '?text=' + encodeURIComponent(generatedAd)}
                       target="_blank"
                       rel="noreferrer"
                       className="btn-modern-secondary"
@@ -1110,7 +1167,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
             { id: 'bookings', label: `الحجوزات (${bookings.length})` },
             { id: 'services', label: `الخدمات (${services.length})` },
             { id: 'stats', label: 'التقارير' },
-      { id: 'analytics', label: 'التحليلات' },
+            { id: 'analytics', label: 'التحليلات' },
             { id: 'premium', label: 'الاشتراك' },
             { id: 'settings', label: 'الإعدادات' }
           ].map((item) => {
@@ -1198,7 +1255,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
             )}
           </div>
         )}
-                     {tab === 'bookings' && (() => {
+        {tab === 'bookings' && (() => {
           const now = new Date();
           const pad2 = (n) => String(n).padStart(2, '0');
           const currentStamp = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
@@ -1234,7 +1291,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
               ) || String(b.created_at || '').localeCompare(String(a.created_at || ''))
             );
 
-      
           const archiveConfirmedList = archivedBookings
             .filter((b) => b.status === 'confirmed')
             .sort((a, b) => String(b.booking_date + b.booking_time).localeCompare(String(a.booking_date + a.booking_time)));
@@ -1302,14 +1358,13 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                         style={{ ...inputStyle, flex: 1, background: '#ffffff' }}
                         required
                       />
-                                           <input
+                      <input
                         type="time"
                         value={manualTime}
                         onChange={(e) => setManualTime(e.target.value)}
                         style={{ ...inputStyle, flex: 1, background: '#ffffff', direction: 'ltr' }}
                         required
                       />
-
                     </div>
                     <button type="submit" disabled={savingManual} className="btn-modern-primary" style={{ width: '100%', padding: 10 }}>
                       {savingManual ? 'جاري التسجيل...' : 'تأكيد وحفظ الموعد'}
@@ -1317,6 +1372,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                   </form>
                 )}
               </div>
+
               {/* أداة التحقق من التذاكر (مسح QR أو بحث) */}
               <div style={{ marginBottom: 14 }}>
                 <button
@@ -1335,7 +1391,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 >
                   {showScanner ? 'إغلاق التحقق من التذاكر' : 'التحقق من تذكرة (مسح QR أو بحث)'}
                 </button>
-
                 {showScanner && (
                   <div style={{ background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, marginTop: 10 }}>
                     <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
@@ -1535,12 +1590,11 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
 
                   <div style={{ fontSize: 13, color: '#334155', fontWeight: 600, marginTop: 6 }}>
                     التاريخ: {b.booking_date} | الساعة: {b.booking_time}
-                                      {b.staff_name && (
-                    <div style={{ fontSize: 12, color: '#4f46e5', fontWeight: 800, marginTop: 3 }}>
-                      الأخصائي: {b.staff_name}
-                    </div>
-                  )}
-
+                    {b.staff_name && (
+                      <div style={{ fontSize: 12, color: '#4f46e5', fontWeight: 800, marginTop: 3 }}>
+                        الأخصائي: {b.staff_name}
+                      </div>
+                    )}
                   </div>
                   <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, fontFamily: 'monospace' }}>
                     {b.client_phone}
@@ -1632,7 +1686,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                       <button
                         type="button"
                         disabled={updatingId === b.id}
-                        onClick={() => handleSendReminder(b)}
+                        onClick={() => handleSendReminder(b, false)}
                         style={{ ...secondaryBtn, padding: '8px 10px', fontSize: 12, color: b.reminder_sent ? '#94a3b8' : '#0f172a' }}
                       >
                         {b.reminder_sent ? 'تم التذكير' : 'تذكير'}
@@ -1655,8 +1709,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
             </div>
           );
         })()}
-
-                      {tab === 'analytics' && (() => {
+        {tab === 'analytics' && (() => {
           const rangeDays = analyticsRange === '7d' ? 7 : analyticsRange === '30d' ? 30 : null;
           const cutoffIso = (() => {
             if (!rangeDays) return null;
@@ -1674,8 +1727,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
           const rejectedOnly = scopedBookings.filter((b) => b.status === 'rejected');
           const validBookings = scopedBookings.filter((b) => b.status !== 'rejected');
 
-
-          // خريطة الخدمات لحساب العائدات المالية وأكثر الخدمات طلباً
           const serviceLookup = {};
           (services || []).forEach((s) => {
             serviceLookup[String(s.id)] = {
@@ -1709,7 +1760,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
           const rankedServices = Object.values(serviceLookup).sort((a, b) => b.count - a.count);
           const maxServiceCount = Math.max(1, ...rankedServices.map((s) => s.count));
 
-          // حساب الزبائن الفريدين ونسبة الزبائن العائدين
           const clientMap = {};
           validBookings.forEach((b) => {
             const key = String(b.client_phone || b.client_name || '').replace(/\D/g, '') || String(b.client_name || '').trim();
@@ -1734,7 +1784,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
             ? Math.round((confirmedOnly.length / scopedBookings.length) * 100)
             : 0;
 
-          // ساعة الذروة
           const hourCounts = {};
           validBookings.forEach((b) => {
             const hr = String(b.booking_time || '').split(':').at(0);
@@ -1743,7 +1792,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
           const peakHourEntry = Object.entries(hourCounts).sort((a, b) => b.at(1) - a.at(1)).at(0);
           const peakHourLabel = peakHourEntry ? `${peakHourEntry.at(0)}:00` : '--:--';
 
-          // بيانات المبيان المنحني لآخر 14 يوماً
           const last14Days = Array.from({ length: 14 }, (_, idx) => {
             const d = new Date();
             d.setDate(d.getDate() - (13 - idx));
@@ -1754,7 +1802,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
           });
           const maxTrendCount = Math.max(1, ...last14Days.map((d) => d.count));
 
-          // إحداثيات SVG للمبيان المنحني
           const svgW = 340;
           const svgH = 110;
           const padX = 14;
@@ -1767,14 +1814,12 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
           const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
           const areaPath = `${linePath} L ${points.at(-1).x.toFixed(1)} ${svgH - 6} L ${points.at(0).x.toFixed(1)} ${svgH - 6} Z`;
 
-          // بيانات المبيان الدائري لحالات الحجوزات
           const totalAll = Math.max(1, scopedBookings.length);
           const confPct = Math.round((confirmedOnly.length / totalAll) * 100);
           const pendPct = Math.round((pendingOnly.length / totalAll) * 100);
           const rejPct = Math.max(0, 100 - confPct - pendPct);
           return (
             <div>
-                            {/* شريط اختيار الخط الزمني للتحليلات */}
               <div style={{ display: 'flex', gap: 6, marginBottom: 12, background: '#f1f5f9', padding: 4, borderRadius: 12, border: '1px solid #e2e8f0' }}>
                 {[
                   { id: '7d', label: 'آخر 7 أيام' },
@@ -1804,8 +1849,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 ))}
               </div>
 
-
-              {/* 4 بطاقات مؤشرات مالية وسلوكية */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 14 }}>
                 <div className="card-modern" style={{ padding: 13, background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff' }}>
                   <div style={{ fontSize: 11, color: '#c7d2fe', fontWeight: 700 }}>العائد المتوقع (المؤكد)</div>
@@ -1832,7 +1875,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 </div>
               </div>
 
-              {/* مبيان منحني (SVG Area Chart): تطور المواعيد خلال آخر 14 يوماً */}
               <div className="card-modern" style={{ padding: 15, marginBottom: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <strong style={{ fontSize: 13.5, color: '#312e81' }}>منحنى تطور الحجوزات (آخر 14 يوماً)</strong>
@@ -1870,7 +1912,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 </div>
               </div>
 
-              {/* مبيان دائري مجوّف (Donut Chart): توزيع حالات المواعيد */}
               <div className="card-modern" style={{ padding: 15, marginBottom: 14 }}>
                 <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
                   توزيع حالات المواعيد
@@ -1918,7 +1959,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                   </div>
                 </div>
               </div>
-              {/* تحليل الخدمات الأكثر طلباً */}
               <div className="card-modern" style={{ padding: 15, marginBottom: 14 }}>
                 <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
                   الخدمات الأكثر طلباً وعوائدها
@@ -1960,7 +2000,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 )}
               </div>
 
-              {/* مبيان أيام الأسبوع */}
               {(() => {
                 const dayNames = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
                 const dayStats = dayNames.map((name, idx) => ({ name, count: 0, idx }));
@@ -2014,7 +2053,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 );
               })()}
 
-              {/* قائمة الزبائن الأوفياء وإنفاقهم */}
               <div className="card-modern" style={{ padding: 15 }}>
                 <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 10 }}>
                   أفضل الزبائن وفاءً وإنفاقاً
@@ -2070,8 +2108,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
             </div>
           );
         })()}
-
-
         {tab === 'services' && (
           <div>
             <div style={sectionCard}>
@@ -2192,7 +2228,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 </div>
                 <input
                   type="text"
-                  placeholder="https://google.com..."
+                  placeholder={buildMapsQueryUrl('31.63', '-8.00')}
                   style={{ ...inputStyle, background: '#ffffff', direction: 'ltr', textAlign: 'left' }}
                   value={googleMapsUrl}
                   onChange={(e) => {
@@ -2220,7 +2256,8 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                 />
-                                <div style={{ marginTop: 8 }}>
+
+                <div style={{ marginTop: 8 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
                       معرض صور الأعمال / المحل (حتى 4 صور)
@@ -2263,7 +2300,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                     </div>
                   )}
                 </div>
-              
               </div>
               <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>الحسابات البنكية وطرق الدفع</strong>
@@ -2295,7 +2331,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 </div>
               </div>
 
-                            <div style={sectionCard}>
+              <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 6, fontSize: 13.5, color: '#312e81' }}>
                   أوقات العمل اليومية
                 </strong>
@@ -2354,8 +2390,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                   </div>
                 )}
               </div>
-
-
               <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>بيانات الحساب</strong>
                 <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>اسم المشروع</label>
@@ -2374,7 +2408,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 <input type="password" maxLength={6} placeholder="••••••" style={{ ...inputStyle, background: '#ffffff', textAlign: 'center', letterSpacing: 6, fontWeight: 800 }} value={pinCode} onChange={(e) => setPinCode(e.target.value)} required />
               </div>
 
-                          <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ width: '100%', padding: 14, fontSize: 14.5 }}>
+              <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ width: '100%', padding: 14, fontSize: 14.5 }}>
                 {savingSettings ? 'جاري الحفظ...' : 'حفظ الإعدادات'}
               </button>
             </form>
@@ -2392,4 +2426,3 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     </div>
   );
 }
-
