@@ -487,29 +487,6 @@ export default function App() {
                   إنشاء صفحة حجز لمشروعك مجاناً
                 </button>
 
-                <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsUnlocked(false);
-                      setLoggedInStaff(null);
-                      setView('dashboard');
-                    }}
-                    className="btn-modern-secondary"
-                    style={{ flex: 1 }}
-                  >
-                    لوحة التحكم
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setView('client')}
-                    className="btn-modern-secondary"
-                    style={{ flex: 1, color: '#4f46e5', borderColor: '#e0e7ff', background: '#f8faff' }}
-                  >
-                    تتبع حجوزاتي
-                  </button>
-                </div>
 
                 {allProviders.length > 0 && (
                   <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
