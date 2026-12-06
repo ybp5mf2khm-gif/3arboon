@@ -24,18 +24,25 @@ export default function App() {
   const [loading, setLoading] = useState(true);
 
   const [lang, setLang] = useState(getSavedLang);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'info') => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast((prev) => (prev && prev.message === message ? null : prev));
+    }, 3400);
+  };
 
   const handleLanguageChange = (newLang) => {
     setLang(newLang);
     applyAutoTranslation(newLang);
   };
-
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [loggedInStaff, setLoggedInStaff] = useState(null);
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [pinInput, setPinInput] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
-const [sessionPin, setSessionPin] = useState('');
+  const [sessionPin, setSessionPin] = useState('');
 
   const [aiSearchQuery, setAiSearchQuery] = useState('');
   const [aiSearching, setAiSearching] = useState(false);
@@ -45,25 +52,25 @@ const [sessionPin, setSessionPin] = useState('');
   const params = new URLSearchParams(window.location.search);
   const isAdminRoute = params.get('admin') === 'true';
   const slug = params.get('p');
-const loadProviderDetails = async (prov, verifiedPin = '') => {
-  setProvider(prov);
-  const { data: srvs } = await supabase.from('services').select('*').eq('provider_id', prov.id);
-  setServices(srvs || []);
 
-  if (verifiedPin) {
-    const { data: bks } = await supabase.rpc('get_provider_bookings_secure', {
-      p_provider_id: prov.id,
-      p_pin: verifiedPin
-    });
-    setBookings(bks || []);
-  } else {
-    setBookings([]);
-  }
+  const loadProviderDetails = async (prov, verifiedPin = '') => {
+    setProvider(prov);
+    const { data: srvs } = await supabase.from('services').select('*').eq('provider_id', prov.id);
+    setServices(srvs || []);
 
-  const { data: revs } = await supabase.from('reviews').select('*').eq('provider_id', prov.id).order('created_at', { ascending: false });
-  setReviews(revs || []);
-};
+    if (verifiedPin) {
+      const { data: bks } = await supabase.rpc('get_provider_bookings_secure', {
+        p_provider_id: prov.id,
+        p_pin: verifiedPin
+      });
+      setBookings(bks || []);
+    } else {
+      setBookings([]);
+    }
 
+    const { data: revs } = await supabase.from('reviews').select('*').eq('provider_id', prov.id).order('created_at', { ascending: false });
+    setReviews(revs || []);
+  };
 
   const loadDirectory = async () => {
     const { data: provs } = await supabase.from('providers').select('*').eq('is_active', true);
@@ -89,13 +96,11 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
     setLoading(false);
   };
 
-   useEffect(() => {
+  useEffect(() => {
     loadData().then(() => {
       if (lang !== 'ar') runPageAutoTranslate(lang);
     });
   }, []);
-
-
   const handleAiDirectorySearch = async (e) => {
     e.preventDefault();
     const q = aiSearchQuery.trim();
@@ -195,21 +200,21 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
       if (error) throw error;
 
       if (!res || res.status === 'not_found') {
-        alert('لم يتم العثور على حساب بهذا البريد الإلكتروني أو رقم الهاتف.');
+        showToast('لم يتم العثور على حساب بهذا البريد الإلكتروني أو رقم الهاتف.', 'error');
       } else if (res.status === 'inactive') {
-        alert('حسابك بانتظار التفعيل من طرف إدارة المنصة.');
+        showToast('حسابك بانتظار التفعيل من طرف إدارة المنصة.', 'warning');
       } else if (res.status === 'locked') {
-        alert(`تم إيقاف الدخول مؤقتاً بسبب تكرار إدخال رمز خاطئ. يرجى المحاولة بعد ${res.minutes_left || 15} دقيقة.`);
-
+        showToast(`تم إيقاف الدخول مؤقتاً. يرجى المحاولة بعد ${res.minutes_left || 15} دقيقة.`, 'error');
       } else if (res.status === 'wrong_pin') {
-        alert('الرمز السري غير صحيح.');
-           } else if (res.status === 'ok' && res.role === 'owner') {
+        showToast('الرمز السري غير صحيح.', 'error');
+      } else if (res.status === 'ok' && res.role === 'owner') {
         const cleanPin = pinInput.trim();
         setSessionPin(cleanPin);
         await loadProviderDetails(res.provider, cleanPin);
         setLoggedInStaff(null);
         setIsUnlocked(true);
         setPinInput('');
+        showToast('تم تسجيل الدخول إلى لوحة التحكم بنجاح.', 'success');
       } else if (res.status === 'ok' && res.role === 'staff') {
         const cleanPin = pinInput.trim();
         setSessionPin(cleanPin);
@@ -217,10 +222,10 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
         setLoggedInStaff(res.staff);
         setIsUnlocked(true);
         setPinInput('');
+        showToast(`مرحباً ${res.staff?.name || ''}، تم الدخول لبوابة الأخصائي.`, 'success');
       }
-
     } catch (err) {
-      alert('حدث خطأ أثناء تسجيل الدخول: ' + err.message);
+      showToast('حدث خطأ أثناء تسجيل الدخول: ' + err.message, 'error');
     } finally {
       setLoginLoading(false);
     }
@@ -245,28 +250,74 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
     }
     return null;
   };
-
-  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr' };
+  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr', paddingBottom: !slug ? 76 : 16 };
 
   if (loading) {
     return (
-      <div style={{ ...appFont, textAlign: 'center', marginTop: 100 }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: '#ffffff', padding: '12px 22px', borderRadius: 999, boxShadow: '0 8px 24px rgba(79,70,229,0.12)', border: '1px solid #e0e7ff' }}>
-          <span className="live-dot-wrap">
-            <span className="live-dot-ring" />
-            <span className="live-dot-core" />
-          </span>
-                 <span style={{ color: '#4f46e5', fontWeight: 800, fontSize: 14 }}>
-            {lang === 'fr' ? 'Chargement de 3arboon...' : lang === 'en' ? 'Loading 3arboon...' : 'جاري تحميل منصة عربون...'}
-          </span>
+      <div style={{ ...appFont, maxWidth: 490, margin: '14px auto', padding: '0 14px' }}>
+        <div className="card-modern" style={{ overflow: 'hidden', padding: 0 }}>
+          <div style={{ height: 185, background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+            <div style={{ width: 140, height: 22, borderRadius: 999, background: 'rgba(255,255,255,0.18)' }} />
+            <div style={{ width: 190, height: 30, borderRadius: 12, background: 'rgba(255,255,255,0.22)' }} />
+            <div style={{ width: '80%', height: 14, borderRadius: 8, background: 'rgba(255,255,255,0.15)' }} />
+          </div>
 
+          <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ height: 46, borderRadius: 14, background: '#e2e8f0', opacity: 0.7 }} />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ flex: 1, height: 42, borderRadius: 13, background: '#e2e8f0', opacity: 0.6 }} />
+              <div style={{ flex: 1, height: 42, borderRadius: 13, background: '#e2e8f0', opacity: 0.6 }} />
+            </div>
+
+            {[1, 2].map((sk) => (
+              <div key={sk} style={{ border: '1px solid #e2e8f0', borderRadius: 18, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div style={{ width: 50, height: 50, borderRadius: 16, background: '#e2e8f0', opacity: 0.75 }} />
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ width: '55%', height: 16, borderRadius: 8, background: '#e2e8f0', opacity: 0.8 }} />
+                    <div style={{ width: '35%', height: 12, borderRadius: 6, background: '#e2e8f0', opacity: 0.55 }} />
+                  </div>
+                  <div style={{ width: 76, height: 34, borderRadius: 11, background: '#e2e8f0', opacity: 0.7 }} />
+                </div>
+                <div style={{ width: '90%', height: 12, borderRadius: 6, background: '#e2e8f0', opacity: 0.5 }} />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     );
   }
   return (
     <div style={appFont}>
+      {toast && (
+        <div
+          onClick={() => setToast(null)}
+          style={{
+            position: 'fixed',
+            top: 16,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 10000,
+            width: 'calc(100% - 28px)',
+            maxWidth: 440,
+            padding: '12px 16px',
+            borderRadius: 14,
+            fontSize: 13,
+            fontWeight: 800,
+            textAlign: 'center',
+            cursor: 'pointer',
+            boxShadow: '0 12px 30px rgba(15, 23, 42, 0.22)',
+            background: toast.type === 'error' ? '#fef2f2' : toast.type === 'success' ? '#ecfdf5' : '#312e81',
+            color: toast.type === 'error' ? '#991b1b' : toast.type === 'success' ? '#065f46' : '#ffffff',
+            border: toast.type === 'error' ? '1px solid #fecaca' : toast.type === 'success' ? '1px solid #a7f3d0' : '1px solid #4f46e5'
+          }}
+        >
+          {toast.message}
+        </div>
+      )}
+
       <InstallAppBanner />
+
       {(slug || view !== 'booking') && (
         <div style={{
           maxWidth: 470,
@@ -326,6 +377,7 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
                   setLoggedInStaff(null);
                   setLoginIdentifier('');
                   setPinInput('');
+                  showToast('تم تسجيل الخروج بنجاح.');
                 }}
                 className="btn-modern-secondary"
                 style={{ padding: '7px 12px', fontSize: 12, borderColor: '#fecaca', background: '#fef2f2', color: '#b91c1c' }}
@@ -353,7 +405,6 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
           </div>
         </div>
       )}
-
       {view === 'register' && (
         <div style={{ padding: '0 12px 12px' }}>
           <RegisterPage onCancel={() => setView('booking')} />
@@ -365,6 +416,7 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
           <ClientPage onBack={() => setView('booking')} />
         </div>
       )}
+
       {!slug && view === 'booking' && (() => {
         const displayedProviders = (aiSearchQuery.trim() && matchedProviders.length > 0)
           ? matchedProviders
@@ -425,7 +477,6 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
                   احجز موعدك بسهولة مع الصالونات والمشاريع المعتمدة، أو أنشئ صفحة حجز احترافية لمشروعك في دقيقة واحدة.
                 </p>
               </div>
-
               <div style={{ padding: 20 }}>
                 <button
                   type="button"
@@ -739,21 +790,83 @@ const loadProviderDetails = async (prov, verifiedPin = '') => {
                     </button>
                   </form>
                 </div>
-                      ) : loggedInStaff ? (
-             <StaffPortalView staffMember={loggedInStaff} provider={provider} staffPin={sessionPin} />
-           ) : (
-             <DashboardPage
-               provider={provider}
-               bookings={bookings}
-               services={services}
-               ownerPin={sessionPin}
-               onRefresh={() => loadProviderDetails(provider, sessionPin)}
-             />
-           )}
-
+              ) : loggedInStaff ? (
+                <StaffPortalView staffMember={loggedInStaff} provider={provider} staffPin={sessionPin} />
+              ) : (
+                <DashboardPage
+                  provider={provider}
+                  bookings={bookings}
+                  services={services}
+                  ownerPin={sessionPin}
+                  onRefresh={() => loadProviderDetails(provider, sessionPin)}
+                />
+              )}
             </>
           )}
         </div>
+      )}
+      {!slug && (
+        <nav
+          aria-label="التنقل السريع"
+          style={{
+            position: 'fixed',
+            bottom: 0,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: '100%',
+            maxWidth: 490,
+            background: '#ffffff',
+            borderTop: '1px solid #e2e8f0',
+            boxShadow: '0 -6px 20px rgba(15, 23, 42, 0.06)',
+            display: 'flex',
+            justifyContent: 'space-around',
+            alignItems: 'center',
+            padding: '8px 10px',
+            zIndex: 9990,
+            boxSizing: 'border-box'
+          }}
+        >
+          {[
+            { id: 'booking', label: 'الرئيسية', icon: '⌂' },
+            { id: 'client', label: 'تتبع حجوزاتي', icon: '✓' },
+            { id: 'dashboard', label: 'لوحة التحكم', icon: '⚙' }
+          ].map((navItem) => {
+            const isCurrent = view === navItem.id;
+            return (
+              <button
+                key={navItem.id}
+                type="button"
+                onClick={() => {
+                  if (navItem.id === 'dashboard') {
+                    setIsUnlocked(false);
+                    setLoggedInStaff(null);
+                  }
+                  setView(navItem.id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                style={{
+                  flex: 1,
+                  background: isCurrent ? '#eef2ff' : 'transparent',
+                  border: 'none',
+                  borderRadius: 12,
+                  padding: '6px 4px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 2,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  color: isCurrent ? '#4f46e5' : '#64748b',
+                  fontWeight: isCurrent ? 800 : 600,
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                <span style={{ fontSize: 16, lineHeight: 1 }}>{navItem.icon}</span>
+                <span style={{ fontSize: 11.5 }}>{navItem.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       )}
 
       <ChatBotWidget
