@@ -108,7 +108,6 @@ body {
 .btn-modern-accent:active:not(:disabled) {
   transform: scale(0.95) translateY(2px);
 }
-
 /* بطاقة تفاعلية ناعمة */
 .card-modern {
   background: #ffffff;
@@ -129,6 +128,15 @@ body {
   0% { transform: scale(0.9); opacity: 0.9; }
   70% { transform: scale(2.1); opacity: 0; }
   100% { transform: scale(2.1); opacity: 0; }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+}
+
+.skeleton-box {
+  animation: skeletonPulse 1.6s ease-in-out infinite;
 }
 
 .live-dot-wrap {
@@ -174,7 +182,6 @@ body {
   border-color: #4f46e5;
   box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12);
 }
-
 /* =========================================================
    الوضع الليلي التلقائي المتوافق مع المتصفح (Auto Dark Mode)
    ========================================================= */
@@ -193,6 +200,19 @@ body {
   body {
     background: radial-gradient(circle at top right, #171c3a 0%, #090d16 55%, #060911 100%) !important;
     color: #f8fafc !important;
+  }
+
+  nav[aria-label="التنقل السريع"] {
+    background: rgba(17, 24, 39, 0.96) !important;
+    backdrop-filter: blur(10px);
+    border-top-color: #1f2937 !important;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5) !important;
+  }
+
+  nav[aria-label="التنقل السريع"] button[style*="background: rgb(238, 242, 255)"],
+  nav[aria-label="التنقل السريع"] button[style*="background: #eef2ff"] {
+    background: #1e1b4b !important;
+    color: #a5b4fc !important;
   }
 
   .card-modern {
@@ -241,7 +261,6 @@ body {
     background: #0f172a !important;
     border-color: #6366f1 !important;
   }
-
   /* تحويل الحاويات والخلفيات البيضاء والفاتحة المضمنة إلى داكن متناسق */
   div[style*="background: rgb(255, 255, 255)"],
   div[style*="background:#ffffff"],
@@ -312,7 +331,8 @@ body {
   .btn-modern-accent {
     color: #ffffff !important;
   }
-    /* معالجة صيغ RGB التي يحولها المتصفح تلقائياً */
+
+  /* معالجة صيغ RGB التي يحولها المتصفح تلقائياً */
   div[style*="background: rgb(248, 250, 255)"],
   div[style*="background: rgb(248, 250, 252)"],
   div[style*="background: rgb(241, 245, 249)"],
@@ -322,15 +342,12 @@ body {
     color: #f1f5f9 !important;
   }
 
-  /* إبراز عناوين المحلات والخدمات في الوضع الليلي */
-  h1, h2, h3, h4,
   h4[style],
   span[style*="color: rgb(15, 23, 42)"],
   div[style*="color: rgb(15, 23, 42)"] {
     color: #f8fafc !important;
   }
 
-  /* تفتيح النصوص الرمادية والنيلي الداكن في الوضع الليلي */
   span[style*="color: rgb(100, 116, 139)"],
   div[style*="color: rgb(71, 85, 105)"],
   p[style*="color: rgb(71, 85, 105)"] {
@@ -346,7 +363,7 @@ body {
   span[style*="color: rgb(5, 150, 105)"] {
     color: #34d399 !important;
   }
-  /* 1. تحويل النماذج (form) والحاويات البيضاء أو ذات الخلفية الفاتحة إلى داكن */
+
   form[style*="background"],
   section[style*="background"],
   div[style*="background: rgb(254, 252, 232)"],
@@ -359,7 +376,6 @@ body {
     color: #f1f5f9 !important;
   }
 
-  /* 2. معالجة الأزرار ذات الخلفية البيضاء المضمنة في الفلاتر والتبويبات */
   button[style*="background: rgb(255, 255, 255)"],
   button[style*="background:#fff"],
   button[style*="background: #fff"],
@@ -369,7 +385,6 @@ body {
     border-color: #334155 !important;
   }
 
-  /* 3. إبراز جميع العناوين والنصوص النيلية والزرقاء الداكنة التي تختفي في الوضع الليلي */
   [style*="color: rgb(49, 46, 129)"],
   [style*="color: rgb(30, 58, 138)"],
   [style*="color: rgb(30, 64, 175)"],
@@ -380,7 +395,6 @@ body {
     color: #a5b4fc !important;
   }
 
-  /* 4. إبراز النصوص البنية والصفراء الداكنة (مثل بطاقة عربون قيد الانتظار) */
   [style*="color: rgb(133, 77, 14)"],
   [style*="color: rgb(161, 98, 7)"],
   [style*="color: rgb(146, 64, 14)"],
@@ -392,13 +406,11 @@ body {
     color: #fbbf24 !important;
   }
 
-  /* 5. إبراز النصوص الحمراء في التنبيهات المرفوضة */
   [style*="color: rgb(153, 27, 27)"],
   [style*="color: rgb(185, 28, 28)"] {
     color: #fca5a5 !important;
   }
 
-  /* 6. ضمان وضوح جميع النصوص داخل النماذج والبطاقات الداكنة */
   form strong,
   form label,
   form span,
@@ -408,12 +420,17 @@ body {
     color: #f1f5f9;
   }
 
-  /* استثناء الشارات الملونة الفاتحة لتبقى نصوصها مقروءة بوضوح */
+  /* تأمين نصوص البطاقات الرقمية ورمز QR ومنع تداخلها */
+  img[alt="QR Code"],
+  img[alt="QR Ticket"] {
+    background: #ffffff !important;
+    padding: 8px !important;
+  }
+
   span[style*="background: rgb(236, 253, 245)"],
   span[style*="background: rgb(254, 243, 199)"],
   span[style*="background: rgb(224, 231, 255)"] {
     background: #1e293b !important;
     border: 1px solid #334155 !important;
   }
-
 }
