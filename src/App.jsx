@@ -15,7 +15,7 @@ import { getSavedLang, applyAutoTranslation, runPageAutoTranslate } from './i18n
 
 export default function App() {
   const [view, setView] = useState('booking');
-    const [portalEntered, setPortalEntered] = useState(false);
+  const [portalEntered, setPortalEntered] = useState(false);
   const [provider, setProvider] = useState(null);
   const [services, setServices] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -50,7 +50,6 @@ export default function App() {
   const [aiSearching, setAiSearching] = useState(false);
   const [aiSearchResult, setAiSearchResult] = useState('');
   const [matchedProviders, setMatchedProviders] = useState([]);
-    const [activeHowStep, setActiveHowStep] = useState(0);
 
   const params = new URLSearchParams(window.location.search);
   const isAdminRoute = params.get('admin') === 'true';
@@ -253,7 +252,7 @@ export default function App() {
     }
     return null;
   };
-  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr', paddingBottom: !slug ? 76 : 16 };
+  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr', paddingBottom: (!slug && portalEntered) ? 76 : 16 };
 
   if (loading) {
     return (
@@ -266,23 +265,23 @@ export default function App() {
           </div>
 
           <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ height: 46, borderRadius: 14, background: '#e2e8f0', opacity: 0.7 }} />
+            <div className="skeleton-box" style={{ height: 46, borderRadius: 14, background: '#e2e8f0' }} />
             <div style={{ display: 'flex', gap: 8 }}>
-              <div style={{ flex: 1, height: 42, borderRadius: 13, background: '#e2e8f0', opacity: 0.6 }} />
-              <div style={{ flex: 1, height: 42, borderRadius: 13, background: '#e2e8f0', opacity: 0.6 }} />
+              <div className="skeleton-box" style={{ flex: 1, height: 42, borderRadius: 13, background: '#e2e8f0' }} />
+              <div className="skeleton-box" style={{ flex: 1, height: 42, borderRadius: 13, background: '#e2e8f0' }} />
             </div>
 
             {[1, 2].map((sk) => (
               <div key={sk} style={{ border: '1px solid #e2e8f0', borderRadius: 18, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ width: 50, height: 50, borderRadius: 16, background: '#e2e8f0', opacity: 0.75 }} />
+                  <div className="skeleton-box" style={{ width: 50, height: 50, borderRadius: 16, background: '#e2e8f0' }} />
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <div style={{ width: '55%', height: 16, borderRadius: 8, background: '#e2e8f0', opacity: 0.8 }} />
-                    <div style={{ width: '35%', height: 12, borderRadius: 6, background: '#e2e8f0', opacity: 0.55 }} />
+                    <div className="skeleton-box" style={{ width: '55%', height: 16, borderRadius: 8, background: '#e2e8f0' }} />
+                    <div className="skeleton-box" style={{ width: '35%', height: 12, borderRadius: 6, background: '#e2e8f0' }} />
                   </div>
-                  <div style={{ width: 76, height: 34, borderRadius: 11, background: '#e2e8f0', opacity: 0.7 }} />
+                  <div className="skeleton-box" style={{ width: 76, height: 34, borderRadius: 11, background: '#e2e8f0' }} />
                 </div>
-                <div style={{ width: '90%', height: 12, borderRadius: 6, background: '#e2e8f0', opacity: 0.5 }} />
+                <div className="skeleton-box" style={{ width: '90%', height: 12, borderRadius: 6, background: '#e2e8f0' }} />
               </div>
             ))}
           </div>
@@ -344,6 +343,7 @@ export default function App() {
               } else {
                 setIsUnlocked(false);
                 setLoggedInStaff(null);
+                setPortalEntered(false);
                 setView('booking');
               }
             }}
@@ -397,6 +397,7 @@ export default function App() {
                 } else {
                   setIsUnlocked(false);
                   setLoggedInStaff(null);
+                  setPortalEntered(false);
                   setView('booking');
                 }
               }}
@@ -408,17 +409,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {view === 'register' && (
-        <div style={{ padding: '0 12px 12px' }}>
-          <RegisterPage onCancel={() => setView('booking')} />
-        </div>
-      )}
 
-      {view === 'client' && (
-        <div style={{ padding: '0 12px 12px' }}>
-          <ClientPage onBack={() => setView('booking')} />
-        </div>
-      )}
       {!slug && !portalEntered && view === 'booking' && (
         <LandingPortal
           lang={lang}
@@ -448,9 +439,29 @@ export default function App() {
           }}
         />
       )}
+      {view === 'register' && (
+        <div style={{ padding: '0 12px 12px' }}>
+          <RegisterPage
+            onCancel={() => {
+              setPortalEntered(false);
+              setView('booking');
+            }}
+          />
+        </div>
+      )}
 
-           {!slug && portalEntered && view === 'booking' && (() => {
+      {view === 'client' && (
+        <div style={{ padding: '0 12px 12px' }}>
+          <ClientPage
+            onBack={() => {
+              setPortalEntered(false);
+              setView('booking');
+            }}
+          />
+        </div>
+      )}
 
+      {!slug && portalEntered && view === 'booking' && (() => {
         const displayedProviders = (aiSearchQuery.trim() && matchedProviders.length > 0)
           ? matchedProviders
           : allProviders;
@@ -462,7 +473,25 @@ export default function App() {
                 <div style={{ position: 'absolute', top: -50, left: -50, width: 170, height: 170, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.16) 0%, transparent 70%)', pointerEvents: 'none' }} />
                 <div style={{ position: 'absolute', bottom: -60, right: -40, width: 190, height: 190, borderRadius: '50%', background: 'radial-gradient(circle, rgba(16,185,129,0.22) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <button
+                    type="button"
+                    onClick={() => setPortalEntered(false)}
+                    style={{
+                      background: 'rgba(255,255,255,0.16)',
+                      border: '1px solid rgba(255,255,255,0.35)',
+                      color: '#ffffff',
+                      padding: '4px 11px',
+                      borderRadius: 999,
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit'
+                    }}
+                  >
+                    تغيير المسار ↺
+                  </button>
+
                   <select
                     value={lang}
                     onChange={(e) => handleLanguageChange(e.target.value)}
@@ -486,18 +515,11 @@ export default function App() {
                   </select>
                 </div>
 
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(255, 255, 255, 0.14)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255, 255, 255, 0.25)', padding: '5px 14px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, marginBottom: 14 }}>
-                  <span className="live-dot-wrap">
-                    <span className="live-dot-ring" />
-                    <span className="live-dot-core" />
-                  </span>
-                  <span>منصة الحجز الفوري وتأكيد المواعيد بالمغرب</span>
-                </div>
-
                 <div style={{ marginBottom: 10 }}>
                   <ArboonLogo
                     variant="light"
                     onClick={() => {
+                      setPortalEntered(false);
                       setView('booking');
                       setAiSearchQuery('');
                       setAiSearchResult('');
@@ -507,32 +529,10 @@ export default function App() {
                 </div>
 
                 <p style={{ color: '#e0e7ff', fontSize: 13, lineHeight: 1.7, margin: '0 auto', maxWidth: 360 }}>
-                  احجز موعدك بسهولة مع الصالونات والمشاريع المعتمدة، أو أنشئ صفحة حجز احترافية لمشروعك في دقيقة واحدة.
+                  تصفح الصالونات والمشاريع المعتمدة بالمغرب واحجز موعدك بسهولة في ثوانٍ.
                 </p>
               </div>
               <div style={{ padding: 20 }}>
-                <button
-                  type="button"
-                  onClick={() => setView('register')}
-                  className="btn-modern-primary"
-                  style={{ width: '100%', marginBottom: 10, fontSize: 14.5 }}
-                >
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
-                    اختر المحل أو ابحث عن خدمتك
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPortalEntered(false)}
-                    className="btn-modern-secondary"
-                    style={{ padding: '5px 11px', fontSize: 11.5, borderRadius: 10 }}
-                  >
-                    تغيير المسار ↺
-                  </button>
-                </div>
-
-
-
                 {allProviders.length > 0 && (
                   <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
@@ -587,7 +587,7 @@ export default function App() {
                   </div>
                 )}
                 {displayedProviders.length > 0 && (
-                  <div style={{ marginBottom: 22 }}>
+                  <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                       <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>
                         المشاريع والصالونات المعتمدة ({displayedProviders.length})
@@ -697,12 +697,11 @@ export default function App() {
                     })}
                   </div>
                 )}
-             
+              </div>
             </div>
           </div>
         );
       })()}
-
       {view !== 'register' && view !== 'client' && !(!slug && view === 'booking') && (
         <div style={{ padding: '0 12px 12px' }}>
           {view === 'booking' ? (
@@ -727,19 +726,7 @@ export default function App() {
                     الانتقال للصفحة الرئيسية
                   </button>
                 </div>
-              )} 
-                            onClick={() => {
-                if (slug && view === 'booking') {
-                  window.location.href = '/';
-                } else {
-                  setIsUnlocked(false);
-                  setLoggedInStaff(null);
-                  setPortalEntered(false);
-                  setView('booking');
-                }
-              }}
-
-             
+              )}
             </>
           ) : (
             <>
@@ -802,7 +789,7 @@ export default function App() {
           )}
         </div>
       )}
-      {!slug && (
+      {!slug && portalEntered && (
         <nav
           aria-label="التنقل السريع"
           style={{
@@ -824,21 +811,29 @@ export default function App() {
           }}
         >
           {[
-            { id: 'booking', label: 'الرئيسية', icon: '⌂' },
+            { id: 'portal', label: 'البوابة', icon: '⌂' },
+            { id: 'booking', label: 'المحلات', icon: '◈' },
             { id: 'client', label: 'تتبع حجوزاتي', icon: '✓' },
             { id: 'dashboard', label: 'لوحة التحكم', icon: '⚙' }
           ].map((navItem) => {
-            const isCurrent = view === navItem.id;
+            const isCurrent = navItem.id !== 'portal' && view === navItem.id;
             return (
               <button
                 key={navItem.id}
                 type="button"
                 onClick={() => {
-                  if (navItem.id === 'dashboard') {
+                  if (navItem.id === 'portal') {
                     setIsUnlocked(false);
                     setLoggedInStaff(null);
+                    setPortalEntered(false);
+                    setView('booking');
+                  } else {
+                    if (navItem.id === 'dashboard') {
+                      setIsUnlocked(false);
+                      setLoggedInStaff(null);
+                    }
+                    setView(navItem.id);
                   }
-                  setView(navItem.id);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 style={{
@@ -859,7 +854,7 @@ export default function App() {
                 }}
               >
                 <span style={{ fontSize: 16, lineHeight: 1 }}>{navItem.icon}</span>
-                <span style={{ fontSize: 11.5 }}>{navItem.label}</span>
+                <span style={{ fontSize: 11 }}>{navItem.label}</span>
               </button>
             );
           })}
