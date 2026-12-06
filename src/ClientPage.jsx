@@ -20,6 +20,7 @@ export default function ClientPage({ onBack }) {
   const [newBookingDate, setNewBookingDate] = useState('');
   const [newBookingTime, setNewBookingTime] = useState('');
   const [updatingBooking, setUpdatingBooking] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState(null);
   useEffect(() => {
     try {
       const saved = localStorage.getItem('arboon_client_session');
@@ -473,6 +474,24 @@ const handleCancelBooking = async (booking) => {
                           #{String(b.id).slice(0, 6).toUpperCase()}
                         </span>
                       </div>
+                       {b.status === 'confirmed' && (
+  <div style={{ marginTop: 10 }}>
+    {b.checked_in_at ? (
+      <div style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: 10, padding: '8px 10px', fontSize: 12, color: '#475569', fontWeight: 700, textAlign: 'center' }}>
+        ✓ تم استخدام هذه التذكرة وتسجيل الحضور
+      </div>
+    ) : (
+      <button
+        type="button"
+        onClick={() => setSelectedTicket(b)}
+        className="btn-modern-primary"
+        style={{ width: '100%', padding: '9px 12px', fontSize: 12.5 }}
+      >
+        عرض التذكرة الرقمية ورمز QR
+      </button>
+    )}
+  </div>
+)}
 
                                             <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
                         {waUrl && (
@@ -580,6 +599,51 @@ const handleCancelBooking = async (booking) => {
             العودة للصفحة الرئيسية
           </button>
         </div>
+        {selectedTicket && (
+  <div
+    onClick={() => setSelectedTicket(null)}
+    style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.72)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+  >
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="card-modern"
+      style={{ width: '100%', maxWidth: 360, background: '#ffffff', borderRadius: 20, padding: 20, textAlign: 'center' }}
+    >
+      <span style={{ display: 'inline-block', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', padding: '3px 12px', borderRadius: 999, fontSize: 11, fontWeight: 800, marginBottom: 8 }}>
+        تذكرة دخول صالحة لمرة واحدة
+      </span>
+      <h3 style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 900, color: '#0f172a' }}>
+        {selectedTicket.providers?.business_name || 'مشروع'}
+      </h3>
+      <div style={{ fontSize: 13, color: '#4f46e5', fontWeight: 800, marginBottom: 12 }}>
+        3RB-{String(selectedTicket.id).slice(0, 8).toUpperCase()}
+      </div>
+
+      <img
+        src={`https://qrserver.com{encodeURIComponent('3RB-' + String(selectedTicket.id).slice(0, 8).toUpperCase())}`}
+        alt="QR Ticket"
+        style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', padding: 8, background: '#ffffff', margin: '0 auto 12px', display: 'block' }}
+      />
+
+      <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: 10, fontSize: 12.5, textAlign: 'right', marginBottom: 14, lineHeight: 1.7 }}>
+        <div><strong>الزبون:</strong> {selectedTicket.client_name}</div>
+        <div><strong>الخدمة:</strong> {selectedTicket.services?.title || '-'}</div>
+        {selectedTicket.staff_name && <div><strong>الأخصائي:</strong> {selectedTicket.staff_name}</div>}
+        <div><strong>الموعد:</strong> {selectedTicket.booking_date} الساعة {selectedTicket.booking_time}</div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setSelectedTicket(null)}
+        className="btn-modern-secondary"
+        style={{ width: '100%', padding: 10, fontSize: 13 }}
+      >
+        إغلاق التذكرة
+      </button>
+    </div>
+  </div>
+)}
+
       </div>
     );
   }
