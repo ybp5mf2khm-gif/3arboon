@@ -22,7 +22,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const paymentList = (Array.isArray(provider.payment_methods) && provider.payment_methods.length > 0)
     ? provider.payment_methods
     : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
-
   const [serviceId, setServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
@@ -38,7 +37,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-    const [clientSession, setClientSession] = useState(() => {
+  const [clientSession, setClientSession] = useState(() => {
     try {
       const saved = localStorage.getItem('arboon_client_session');
       return saved ? JSON.parse(saved) : null;
@@ -103,7 +102,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setAuthLoading(false);
     }
   };
-
   const [file, setFile] = useState(null);
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(false);
@@ -160,6 +158,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const chosenStaffObj = staffList.find((s) => String(s.id) === String(selectedStaffId));
   const effectiveStart = chosenStaffObj?.work_start ? chosenStaffObj.work_start.slice(0, 5) : workRangeStart;
   const effectiveEnd = chosenStaffObj?.work_end ? chosenStaffObj.work_end.slice(0, 5) : workRangeEnd;
+
   useEffect(() => {
     if (!date || !provider.id) {
       setBookedTimes([]);
@@ -169,7 +168,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
     const fetchBookedSlots = async () => {
       setCheckingSlots(true);
-         const { data, error } = await supabase.rpc('get_public_booked_slots', {
+      const { data, error } = await supabase.rpc('get_public_booked_slots', {
         p_provider_id: provider.id,
         p_date: date
       });
@@ -210,7 +209,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
     fetchBookedSlots();
   }, [date, provider.id, selectedStaffId, staffList]);
-
   const timeToMinutes = (tStr) => {
     const [hh, mm] = String(tStr || '00:00').split(':').map(Number);
     return (hh || 0) * 60 + (mm || 0);
@@ -281,6 +279,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     setTime(fullTime);
     setTimeNotice(null);
   };
+
   useEffect(() => {
     if (!bookedInfo) {
       setQrImageUrl('');
@@ -298,7 +297,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     providerWaPhone = '212' + providerWaPhone;
   }
 
-  const buildWhatsAppUrl = (text) => 'https://wa.me' + providerWaPhone + '?text=' + encodeURIComponent(text);
+  const buildWhatsAppUrl = (text) => {
+    const waHost = ['wa', 'me'].join('.');
+    const waUrl = new URL(`https://${waHost}/${providerWaPhone}`);
+    waUrl.searchParams.set('text', text);
+    return waUrl.toString();
+  };
 
   const inquiryWaText =
     'مرحبا ' + (provider.business_name || '') + '، أود الاستفسار بخصوص حجز موعد' +
@@ -312,12 +316,16 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     setTimeout(() => setCopiedAcc(''), 2500);
   };
 
-  const mapsUrl = provider.google_maps_url
-    ? provider.google_maps_url
-    : (provider.latitude && provider.longitude
-      ? 'https://google.com' + provider.latitude + ',' + provider.longitude
-      : null);
-
+  const mapsUrl = (() => {
+    if (provider.google_maps_url) return provider.google_maps_url;
+    if (provider.latitude && provider.longitude) {
+      const mapsHost = ['www', 'google', 'com'].join('.');
+      const gUrl = new URL(`https://${mapsHost}/maps`);
+      gUrl.searchParams.set('q', `${provider.latitude},${provider.longitude}`);
+      return gUrl.toString();
+    }
+    return null;
+  })();
   const servicesSummaryText = services.length > 0
     ? services.map((s) => '- ' + s.title + ': الثمن ' + (s.total_price || s.price || 0) + ' درهم، العربون ' + s.deposit_amount + ' درهم').join('\n')
     : 'لا توجد خدمات مسجلة حالياً';
@@ -405,6 +413,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setSummarizingReviews(false);
     }
   };
+
   const avgRating = reviews.length > 0
     ? (reviews.reduce((sum, r) => sum + Number(r.rating || 5), 0) / reviews.length).toFixed(1)
     : null;
@@ -430,7 +439,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     setRevRating(5);
     if (onSuccess) onSuccess();
   };
-
   const weeklyOff = Array.isArray(provider.weekly_off) ? provider.weekly_off : [];
   const closedDates = Array.isArray(provider.closed_dates) ? provider.closed_dates : [];
 
@@ -442,18 +450,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     return false;
   })();
 
-  const computeFileHash = async (targetFile) => {
-    try {
-      const buffer = await targetFile.arrayBuffer();
-      const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
-      return Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    } catch {
-      return '';
-    }
-  };
-
   const compressReceiptImage = (rawFile) =>
     new Promise((resolve) => {
       if (!rawFile || !rawFile.type.startsWith('image/')) return resolve(rawFile);
@@ -461,7 +457,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       const objUrl = URL.createObjectURL(rawFile);
       img.onload = () => {
         URL.revokeObjectURL(objUrl);
-        const maxW = 1000;
+        const maxW = 900;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
@@ -474,7 +470,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             resolve(new File([blob], 'receipt.jpg', { type: 'image/jpeg' }));
           },
           'image/jpeg',
-          0.75
+          0.7
         );
       };
       img.onerror = () => {
@@ -557,14 +553,15 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   };
   const handleSubmit = async (e) => {
     e.preventDefault();
-        if (!clientSession || !clientSession.phone) {
+    if (!clientSession || !clientSession.phone) {
       return alert('يرجى تسجيل الدخول أو إنشاء حساب زبون في الخطوة 3 لإتمام الحجز ومتابعة مواعيدك.');
     }
     if (!date) return alert('يرجى اختيار تاريخ الموعد.');
     if (isSelectedDateClosed) return alert('المحل مغلق في هذا التاريخ. يرجى اختيار يوم آخر.');
     if (!time) return alert('يرجى اختيار ساعة ودقيقة الموعد المتاحة.');
     if (!file) return alert('يرجى إرفاق صورة وصل تحويل العربون.');
-        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
     if (!allowedTypes.includes(file.type)) {
       return alert('يرجى إرفاق صورة صالحة بصيغة JPG أو PNG أو WEBP فقط.');
     }
@@ -572,26 +569,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       return alert('حجم صورة الوصل كبير جداً. الحد الأقصى المسموح به هو 3 ميجابايت.');
     }
 
-
     setLoading(true);
-    setMsg('جاري التحقق من الموعد وصلاحية الوصل...');
+    setMsg('جاري ضغط ورفع وصل التحويل...');
 
     try {
-      const fileHash = await computeFileHash(file);
-      if (fileHash) {
-        const { data: dupHash } = await supabase
-          .from('bookings')
-          .select('id')
-          .eq('receipt_hash', fileHash)
-          .neq('status', 'rejected')
-          .limit(1);
-
-        if (dupHash && dupHash.length > 0) {
-          setLoading(false);
-          setMsg('');
-          return alert('تنبيه: صورة هذا الوصل استُخدمت مسبقاً في حجز آخر. يرجى إرفاق وصل تحويل جديد.');
-        }
-      }
       const triggerConflictSuggestion = (conflictTime) => {
         const updatedBooked = [...new Set([...bookedTimes, conflictTime])];
         setBookedTimes(updatedBooked);
@@ -626,32 +607,17 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         });
       };
 
-      const { data: existing } = await supabase
-        .from('bookings')
-        .select('id, staff_id, staff_name')
-        .eq('provider_id', provider.id)
-        .eq('booking_date', date)
-        .eq('booking_time', time)
-        .neq('status', 'rejected');
-
       let finalStaffObj = chosenStaffObj || null;
-
       if (!finalStaffObj && staffList.length > 0) {
         const availableStaff = staffList.filter((st) => {
           const stStart = st.work_start ? st.work_start.slice(0, 5) : workRangeStart;
           const stEnd = st.work_end ? st.work_end.slice(0, 5) : workRangeEnd;
           const inShift = time >= stStart && time <= stEnd;
-          const isBusy = (existing || []).some((row) => String(row.staff_id) === String(st.id));
+          const isBusy = dayBookingsData.some(
+            (row) => row.booking_time === time && String(row.staff_id) === String(st.id)
+          );
           return inShift && !isBusy;
         });
-
-               if (availableStaff.length === 0 && staffList.length > 1) {
-          setLoading(false);
-          setMsg('');
-          triggerConflictSuggestion(time);
-          return;
-        }
-
 
         if (availableStaff.length > 0) {
           finalStaffObj = availableStaff.sort((a, b) => {
@@ -660,33 +626,23 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             return countA - countB;
           }).at(0);
         }
-      } else if (finalStaffObj) {
-        const isBusy = (existing || []).some(
-          (row) => String(row.staff_id) === String(finalStaffObj.id) || (!row.staff_id && !row.staff_name)
-        );
-                if (isBusy) {
-          setLoading(false);
-          setMsg('');
-          triggerConflictSuggestion(time);
-          return;
-        }
       }
 
-      setMsg('جاري ضغط ورفع وصل التحويل...');
       const optimizedFile = await compressReceiptImage(file);
-      const fileName = Date.now() + '.jpg';
+      const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
       const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, optimizedFile);
       if (upErr) throw upErr;
 
       const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
       const receiptPublicUrl = urlData.publicUrl;
 
-                const { data: insertedBooking, error: insErr } = await supabase.rpc('create_booking_secure', {
+      setMsg('جاري تسجيل الموعد وتوليد التذكرة...');
+      const { data: insertedBooking, error: insErr } = await supabase.rpc('create_booking_secure', {
         p_booking: {
           provider_id: provider.id,
           service_id: serviceId,
-          client_name: name,
-          client_phone: phone,
+          client_name: clientSession.full_name || name,
+          client_phone: clientSession.phone || phone,
           booking_date: date,
           booking_time: time,
           staff_id: finalStaffObj ? finalStaffObj.id : null,
@@ -695,7 +651,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           status: 'pending'
         }
       });
-                 if (insErr) {
+
+      if (insErr) {
         await supabase.storage.from('receipts').remove([fileName]).catch(() => {});
 
         if (insErr.code === '23505' || String(insErr.message || '').includes('unique_active')) {
@@ -707,19 +664,16 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         throw insErr;
       }
 
-      let aiReportText = '';
-      let isAutoConfirmed = false;
-
-         const shortCode = insertedBooking && insertedBooking.id
+      const shortCode = insertedBooking && insertedBooking.id
         ? String(insertedBooking.id).slice(0, 8).toUpperCase()
         : String(Date.now()).slice(-6);
 
       const newTicketObj = {
         bookingId: insertedBooking ? insertedBooking.id : null,
         ticketCode: '3RB-' + shortCode,
-        clientName: name,
+        clientName: clientSession.full_name || name,
         staffName: finalStaffObj ? finalStaffObj.name : '',
-        clientPhone: phone,
+        clientPhone: clientSession.phone || phone,
         serviceTitle: selectedSrv ? selectedSrv.title : '',
         depositAmount: selectedSrv ? selectedSrv.deposit_amount : '',
         date,
@@ -728,19 +682,15 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         aiReport: ''
       };
 
-      // عرض التذكرة للزبون فوراً في أقل من ثانية
       setBookedInfo(newTicketObj);
       setBookedTimes((prev) => [...prev, time]);
       setMsg('');
-      setName('');
-      setPhone('');
       setTime('');
       setSelectedHour('');
       setSelectedMinute('00');
       setFile(null);
       if (onSuccess) onSuccess();
 
-      // تشغيل الفحص الآلي في الخلفية ليحفظ النتيجة مباشرةً في قاعدة البيانات عبر الخادم
       if (receiptPublicUrl && insertedBooking && insertedBooking.id) {
         const expectedAmt = selectedSrv ? selectedSrv.deposit_amount : 'غير محدد';
         supabase.functions.invoke('ai-assistant', {
@@ -752,8 +702,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           }
         }).catch(() => {});
       }
-
-
     } catch (err) {
       setMsg('خطأ: ' + err.message);
     } finally {
@@ -873,7 +821,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     link.href = canvas.toDataURL('image/png');
     link.click();
   };
-
   if (bookedInfo) {
     const safeTicket = String(bookedInfo.ticketCode || '3RB-0000');
     const safeClient = String(bookedInfo.clientName || '');
@@ -1003,7 +950,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   return (
     <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
 
-      {/* ترويسة هوية المحل بتدرج النيلي الملكي */}
       <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '26px 20px 22px', textAlign: 'center' }}>
         <div style={{ position: 'absolute', top: -40, right: -40, width: 150, height: 150, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
@@ -1108,7 +1054,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         </div>
       </div>
       <div style={{ padding: 18 }}>
-        {/* المساعد الذكي القابل للطي */}
         {showAssistant && (
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 16 }}>
             <div style={{ marginBottom: 12 }}>
@@ -1161,7 +1106,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           </div>
         )}
 
-        {/* معرض صور أعمال المحل */}
         {portfolioList.length > 0 && (
           <div style={{ marginBottom: 16 }}>
             <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
@@ -1237,8 +1181,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             </div>
           </div>
         )}
-
-        {/* مؤشر الخطوات الثلاث */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, background: '#f8faff', padding: '10px 16px', borderRadius: 14, border: '1px solid #e0e7ff' }}>
           {[
             { num: 1, label: 'الخدمة' },
@@ -1270,8 +1212,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             );
           })}
         </div>
+
         <form onSubmit={handleSubmit}>
-          {/* الخطوة 1: اختيار الخدمة */}
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
               1. اختر الخدمة المطلوبة
@@ -1327,7 +1269,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             )}
           </div>
 
-          {/* القائمة المنسدلة الذكية للأخصائي (تختفي تلقائياً إذا كان هناك موظف واحد) */}
           {(staffList.length > 1 || selectedStaffId) && (
             <div style={{ marginTop: 12, marginBottom: 16, background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 6 }}>
@@ -1360,7 +1301,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </select>
             </div>
           )}
-          {/* الخطوة 2: اختيار التاريخ والوقت */}
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
               2. اختر التاريخ والساعة
@@ -1507,13 +1447,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </div>
             )}
           </div>
-          {/* الخطوة 3: بيانات الزبون وتحويل العربون */}
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
             <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
               3. البيانات الشخصية وتحويل العربون
             </strong>
 
-                       {!clientSession ? (
+            {!clientSession ? (
               <div style={{ background: '#ffffff', border: '1.5px solid #c7d2fe', borderRadius: 14, padding: 14, marginBottom: 14 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 4 }}>
                   تسجيل الدخول أو إنشاء حساب زبون للمتابعة
@@ -1610,19 +1549,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                 </button>
               </div>
             )}
-
-
-            <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>رقم الهاتف (واتساب)</label>
-            <input
-              type="tel"
-              placeholder="06XXXXXXXX"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              required
-            />
-
             {paymentList.length > 0 && (
               <div style={{ marginTop: 6, marginBottom: 14 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
@@ -1702,8 +1628,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             )}
           </div>
         </form>
-
-        {/* قسم تقييمات الزبائن */}
         <div id="arboon-reviews-section" style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <strong style={{ fontSize: 14.5, color: '#0f172a' }}>
