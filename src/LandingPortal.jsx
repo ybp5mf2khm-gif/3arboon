@@ -5,10 +5,8 @@ export default function LandingPortal({
   lang = 'ar',
   onLanguageChange,
   providersCount = 0,
-  onSelectClientExplore,
-  onSelectClientBookings,
-  onSelectOwnerRegister,
-  onSelectOwnerDashboard
+  onSelectClient,
+  onSelectOwner
 }) {
   const isRtl = lang === 'ar';
 
@@ -16,38 +14,25 @@ export default function LandingPortal({
     <div
       style={{
         direction: isRtl ? 'rtl' : 'ltr',
-        padding: '14px 14px 28px',
-        maxWidth: 490,
-        margin: '10px auto',
+        padding: '16px 14px 32px',
+        maxWidth: 460,
+        margin: '12px auto',
         fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif"
       }}
     >
       <div className="card-modern" style={{ overflow: 'hidden' }}>
-        {/* ترويسة البوابة الرئيسية */}
+        {/* ترويسة نظيفة وهادئة */}
         <div
           style={{
             position: 'relative',
             overflow: 'hidden',
-            background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)',
+            background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 65%, #6366f1 100%)',
             color: '#ffffff',
-            padding: '20px 20px 26px',
+            padding: '22px 20px 26px',
             textAlign: 'center'
           }}
         >
-          <div
-            style={{
-              position: 'absolute',
-              top: -45,
-              left: -45,
-              width: 160,
-              height: 160,
-              borderRadius: '50%',
-              background: 'radial-gradient(circle, rgba(255,255,255,0.16) 0%, transparent 70%)',
-              pointerEvents: 'none'
-            }}
-          />
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <span
               style={{
                 display: 'inline-flex',
@@ -58,14 +43,15 @@ export default function LandingPortal({
                 padding: '4px 11px',
                 borderRadius: 999,
                 fontSize: 11,
-                fontWeight: 700
+                fontWeight: 700,
+                color: '#ffffff'
               }}
             >
               <span className="live-dot-wrap">
                 <span className="live-dot-ring" />
                 <span className="live-dot-core" />
               </span>
-              <span>المغرب • حجز موثوق</span>
+              <span>منصة الحجز الذكي بالمغرب</span>
             </span>
 
             <select
@@ -95,171 +81,101 @@ export default function LandingPortal({
             <ArboonLogo variant="light" />
           </div>
 
-          <h1 style={{ margin: '0 0 6px', fontSize: 19, fontWeight: 900, lineHeight: 1.4 }}>
-            اختر مسارك للمتابعة
-          </h1>
-          <p style={{ margin: '0 auto', fontSize: 12.5, color: '#e0e7ff', maxWidth: 340, lineHeight: 1.6 }}>
-            بوابة موحدة تفصل بوضوح بين تجربة الزبون الباحث عن موعد وبين أدوات أصحاب المشاريع.
+          <p style={{ margin: '0 auto', fontSize: 13.5, color: '#e0e7ff', maxWidth: 330, lineHeight: 1.65, fontWeight: 600 }}>
+            احجز موعدك بثقة لدى المحلات المعتمدة، أو نظّم حجوزات مشروعك في مكان واحد.
           </p>
         </div>
 
-        {/* المساران المنفصلان */}
-        <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* المسار 1: فضاء الزبون */}
+        {/* مساران فقط — زر واحد لكل مسار */}
+        <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* بطاقة الزبون */}
           <div
-            className="card-modern card-modern-hover"
+            className="card-modern-hover"
             style={{
               padding: 18,
-              border: '1.5px solid #a7f3d0',
-              background: '#f8faff'
+              borderRadius: 18,
+              border: '1.5px solid rgba(16, 185, 129, 0.35)',
+              background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.06) 0%, rgba(15, 23, 42, 0.02) 100%)'
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span
-                style={{
-                  background: '#ecfdf5',
-                  color: '#065f46',
-                  border: '1px solid #a7f3d0',
-                  padding: '3px 10px',
-                  borderRadius: 999,
-                  fontSize: 11,
-                  fontWeight: 800
-                }}
-              >
-                فضاء الزبائن
-              </span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 900 }}>
+                للزبائن
+              </h2>
               {providersCount > 0 && (
-                <span style={{ fontSize: 11, color: '#059669', fontWeight: 800 }}>
-                  {providersCount} مشروع معتمد
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#10b981' }}>
+                  +{providersCount} مشروع متاح
                 </span>
               )}
             </div>
 
-            <h2 style={{ margin: '0 0 6px', fontSize: 17.5, fontWeight: 900, color: '#0f172a' }}>
-              أنا زبون — أريد حجز موعد
-            </h2>
-            <p style={{ margin: '0 0 12px', fontSize: 12.5, color: '#475569', lineHeight: 1.6 }}>
-              تصفح الصالونات والمشاريع المعتمدة، احجز توقيتك المناسب، واحصل على تذكرة QR رقمية فورية.
+            <p style={{ margin: '0 0 14px', fontSize: 12.5, lineHeight: 1.6, opacity: 0.85 }}>
+              تصفح العروض والصالونات المعتمدة، احجز توقيتك، أو ادخل لحسابك لمتابعة تذاكرك.
             </p>
 
-            {/* خطوات الزبون الثلاث */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 6,
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: 12,
-                padding: '8px 10px',
-                marginBottom: 14,
-                fontSize: 11,
-                fontWeight: 700,
-                color: '#334155'
-              }}
+            <button
+              type="button"
+              onClick={onSelectClient}
+              className="btn-modern-accent"
+              style={{ width: '100%', padding: 13.5, fontSize: 14.5 }}
             >
-              <span>1. اختر المحل</span>
-              <span style={{ color: '#10b981' }}>←</span>
-              <span>2. أكّد بالعربون</span>
-              <span style={{ color: '#10b981' }}>←</span>
-              <span>3. استلم تذكرتك</span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <button
-                type="button"
-                onClick={onSelectClientExplore}
-                className="btn-modern-accent"
-                style={{ width: '100%', padding: 13, fontSize: 14 }}
-              >
-                تصفح المحلات واحجز موعداً
-              </button>
-              <button
-                type="button"
-                onClick={onSelectClientBookings}
-                className="btn-modern-secondary"
-                style={{ width: '100%', padding: 10, fontSize: 12.5 }}
-              >
-                لدي حجز مسبق — تتبع مواعيدي وتذاكري
-              </button>
-            </div>
+              حجز موعد
+            </button>
           </div>
-          {/* المسار 2: فضاء أصحاب المشاريع */}
+
+          {/* بطاقة صاحب المحل */}
           <div
-            className="card-modern card-modern-hover"
+            className="card-modern-hover"
             style={{
               padding: 18,
-              border: '1.5px solid #c7d2fe',
-              background: '#f8faff'
+              borderRadius: 18,
+              border: '1.5px solid rgba(99, 102, 241, 0.35)',
+              background: 'linear-gradient(145deg, rgba(79, 70, 229, 0.07) 0%, rgba(15, 23, 42, 0.02) 100%)'
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span
-                style={{
-                  background: '#eef2ff',
-                  color: '#312e81',
-                  border: '1px solid #c7d2fe',
-                  padding: '3px 10px',
-                  borderRadius: 999,
-                  fontSize: 11,
-                  fontWeight: 800
-                }}
-              >
-                فضاء الأعمال والطاقم
-              </span>
-              <span style={{ fontSize: 11, color: '#4f46e5', fontWeight: 800 }}>
-                إعداد في 60 ثانية
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 900 }}>
+                لأصحاب المشاريع والطاقم
+              </h2>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#818cf8' }}>
+                مجاني للبدء
               </span>
             </div>
 
-            <h2 style={{ margin: '0 0 6px', fontSize: 17.5, fontWeight: 900, color: '#0f172a' }}>
-              أنا صاحب مشروع أو أخصائي
-            </h2>
-            <p style={{ margin: '0 0 12px', fontSize: 12.5, color: '#475569', lineHeight: 1.6 }}>
-              أنشئ صفحة حجز احترافية لمشروعك، نظّم مواعيد فريقك، وتجنب الحجوزات الوهمية بفضل نظام العربون.
+            <p style={{ margin: '0 0 14px', fontSize: 12.5, lineHeight: 1.6, opacity: 0.85 }}>
+              أنشئ صفحة حجز احترافية لمشروعك أو سجل الدخول لإدارة مواعيدك وفريق عملك.
             </p>
 
-            {/* خطوات صاحب المشروع الثلاث */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 6,
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: 12,
-                padding: '8px 10px',
-                marginBottom: 14,
-                fontSize: 11,
-                fontWeight: 700,
-                color: '#334155'
-              }}
+            <button
+              type="button"
+              onClick={onSelectOwner}
+              className="btn-modern-primary"
+              style={{ width: '100%', padding: 13.5, fontSize: 14.5 }}
             >
-              <span>1. سجّل مشروعك</span>
-              <span style={{ color: '#4f46e5' }}>←</span>
-              <span>2. شارك رابطك</span>
-              <span style={{ color: '#4f46e5' }}>←</span>
-              <span>3. أدر حجوزاتك</span>
-            </div>
+              إنشاء صفحة أو إدارة مشروعي
+            </button>
+          </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <button
-                type="button"
-                onClick={onSelectOwnerRegister}
-                className="btn-modern-primary"
-                style={{ width: '100%', padding: 13, fontSize: 14 }}
-              >
-                إنشاء صفحة حجز لمشروعي مجاناً
-              </button>
-              <button
-                type="button"
-                onClick={onSelectOwnerDashboard}
-                className="btn-modern-secondary"
-                style={{ width: '100%', padding: 10, fontSize: 12.5 }}
-              >
-                لدي حساب — دخول لوحة التحكم أو الطاقم
-              </button>
-            </div>
+          {/* شريط مزايا مختصر وعصري في الأسفل */}
+          <div
+            style={{
+              marginTop: 4,
+              paddingTop: 12,
+              borderTop: '1px solid rgba(148, 163, 184, 0.2)',
+              display: 'flex',
+              justifyContent: 'space-around',
+              alignItems: 'center',
+              fontSize: 11,
+              fontWeight: 700,
+              opacity: 0.75,
+              textAlign: 'center'
+            }}
+          >
+            <span>حجز فوري 24/7</span>
+            <span>•</span>
+            <span>تأكيد بالعربون</span>
+            <span>•</span>
+            <span>تذكرة QR رقمية</span>
           </div>
         </div>
       </div>
