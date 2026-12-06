@@ -1,5 +1,6 @@
 
 import { supabase } from './supabaseClient';
+import { generateQrDataUrl } from './qrGenerator';
 import React, { useState, useEffect } from 'react';
 
 export default function ClientPage({ onBack }) {
@@ -619,11 +620,12 @@ const handleCancelBooking = async (booking) => {
         3RB-{String(selectedTicket.id).slice(0, 8).toUpperCase()}
       </div>
 
-      <img
-        src={`https://qrserver.com{encodeURIComponent('3RB-' + String(selectedTicket.id).slice(0, 8).toUpperCase())}`}
-        alt="QR Ticket"
-        style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', padding: 8, background: '#ffffff', margin: '0 auto 12px', display: 'block' }}
-      />
+           <img
+     src={generateQrDataUrl('3RB-' + String(selectedTicket.id).slice(0, 8).toUpperCase(), 200)}
+     alt="QR Ticket"
+     style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', padding: 8, background: '#ffffff', margin: '0 auto 12px', display: 'block' }}
+   />
+
 
       <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: 10, fontSize: 12.5, textAlign: 'right', marginBottom: 14, lineHeight: 1.7 }}>
         <div><strong>الزبون:</strong> {selectedTicket.client_name}</div>
