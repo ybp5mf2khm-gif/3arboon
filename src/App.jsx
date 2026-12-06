@@ -10,10 +10,12 @@ import RegisterPage from './RegisterPage.jsx';
 import ClientPage from './ClientPage.jsx';
 import AdminPage from './AdminPage.js';
 import StaffPortalView from './StaffPortalView.jsx';
+import LandingPortal from './LandingPortal.jsx';
 import { getSavedLang, applyAutoTranslation, runPageAutoTranslate } from './i18n.js';
 
 export default function App() {
   const [view, setView] = useState('booking');
+    const [portalEntered, setPortalEntered] = useState(false);
   const [provider, setProvider] = useState(null);
   const [services, setServices] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -417,8 +419,38 @@ export default function App() {
           <ClientPage onBack={() => setView('booking')} />
         </div>
       )}
+      {!slug && !portalEntered && view === 'booking' && (
+        <LandingPortal
+          lang={lang}
+          onLanguageChange={handleLanguageChange}
+          providersCount={allProviders.length}
+          onSelectClientExplore={() => {
+            setPortalEntered(true);
+            setView('booking');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onSelectClientBookings={() => {
+            setPortalEntered(true);
+            setView('client');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onSelectOwnerRegister={() => {
+            setPortalEntered(true);
+            setView('register');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onSelectOwnerDashboard={() => {
+            setPortalEntered(true);
+            setIsUnlocked(false);
+            setLoggedInStaff(null);
+            setView('dashboard');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      )}
 
-      {!slug && view === 'booking' && (() => {
+           {!slug && portalEntered && view === 'booking' && (() => {
+
         const displayedProviders = (aiSearchQuery.trim() && matchedProviders.length > 0)
           ? matchedProviders
           : allProviders;
@@ -485,145 +517,20 @@ export default function App() {
                   className="btn-modern-primary"
                   style={{ width: '100%', marginBottom: 10, fontSize: 14.5 }}
                 >
-                  إنشاء صفحة حجز لمشروعك مجاناً
-                </button>
-                {/* شريط المسار الانسيابي التفاعلي (Modern Interactive Timeline) */}
-                <div style={{
-                  position: 'relative',
-                  background: 'linear-gradient(145deg, rgba(79, 70, 229, 0.08) 0%, rgba(16, 185, 129, 0.06) 100%)',
-                  border: '1px solid rgba(99, 102, 241, 0.28)',
-                  borderRadius: 18,
-                  padding: '16px 14px 14px',
-                  marginBottom: 18,
-                  overflow: 'hidden'
-                }}>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 14
-                  }}>
-                    <span style={{ fontSize: 12, fontWeight: 900, color: '#a5b4fc', letterSpacing: 0.2 }}>
-                      كيف تبدأ على عربون؟
-                    </span>
-                    <span style={{
-                      fontSize: 10.5,
-                      fontWeight: 800,
-                      color: '#34d399',
-                      background: 'rgba(16, 185, 129, 0.14)',
-                      border: '1px solid rgba(52, 211, 153, 0.3)',
-                      padding: '2px 9px',
-                      borderRadius: 999
-                    }}>
-                      في أقل من دقيقة
-                    </span>
-                  </div>
-
-                  {/* المسار المتصل */}
-                  <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                    <div style={{
-                      position: 'absolute',
-                      top: 17,
-                      right: '16%',
-                      left: '16%',
-                      height: 2.5,
-                      background: 'linear-gradient(90deg, #10b981 0%, #6366f1 50%, #4f46e5 100%)',
-                      borderRadius: 99,
-                      opacity: 0.45,
-                      zIndex: 0
-                    }} />
-
-                    {[
-                      {
-                        step: '01',
-                        title: 'أنشئ صفحتك',
-                        detail: 'سجّل اسم مشروعك، أضف خدماتك، وحدد قيمة العربون وساعات العمل في 60 ثانية.'
-                      },
-                      {
-                        step: '02',
-                        title: 'شارك الرابط',
-                        detail: 'ضع رابط صفحتك في بايو إنستغرام وتيك توك أو أرسله مباشرة لزبائنك في واتساب.'
-                      },
-                      {
-                        step: '03',
-                        title: 'أكّد الحجوزات',
-                        detail: 'استقبل طلبات الحجز مع فحص تلقائي لوصل التحويل وتذكرة QR لكل زبون.'
-                      }
-                    ].map((item, idx) => {
-                      const isSelected = activeHowStep === idx;
-                      return (
-                        <button
-                          key={item.step}
-                          type="button"
-                          onClick={() => setActiveHowStep(idx)}
-                          style={{
-                            position: 'relative',
-                            zIndex: 1,
-                            background: 'transparent',
-                            border: 'none',
-                            padding: 0,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            cursor: 'pointer',
-                            fontFamily: 'inherit'
-                          }}
-                        >
-                          <span style={{
-                            width: 34,
-                            height: 34,
-                            borderRadius: '50%',
-                            background: isSelected
-                              ? 'linear-gradient(135deg, #4f46e5 0%, #10b981 100%)'
-                              : 'rgba(30, 41, 59, 0.9)',
-                            border: isSelected ? '2px solid #ffffff' : '1.5px solid rgba(129, 140, 248, 0.45)',
-                            color: '#ffffff',
-                            fontSize: 12,
-                            fontWeight: 900,
-                            fontFamily: 'monospace',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            boxShadow: isSelected ? '0 0 0 4px rgba(99, 102, 241, 0.25)' : 'none',
-                            transform: isSelected ? 'scale(1.08)' : 'scale(1)',
-                            transition: 'all 0.22s ease'
-                          }}>
-                            {item.step}
-                          </span>
-
-                          <span style={{
-                            marginTop: 7,
-                            fontSize: 11.5,
-                            fontWeight: isSelected ? 900 : 700,
-                            color: isSelected ? '#ffffff' : '#94a3b8',
-                            transition: 'color 0.2s ease'
-                          }}>
-                            {item.title}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* بطاقة الشرح التفاعلية للخطوة المختارة */}
-                  <div style={{
-                    marginTop: 12,
-                    padding: '10px 12px',
-                    borderRadius: 12,
-                    background: 'rgba(15, 23, 42, 0.55)',
-                    border: '1px solid rgba(148, 163, 184, 0.18)',
-                    fontSize: 12,
-                    lineHeight: 1.6,
-                    color: '#e2e8f0',
-                    textAlign: 'center'
-                  }}>
-                    {[
-                      'سجّل اسم مشروعك، أضف خدماتك، وحدد قيمة العربون وساعات العمل في 60 ثانية.',
-                      'ضع رابط صفحتك في بايو إنستغرام وتيك توك أو أرسله مباشرة لزبائنك في واتساب.',
-                      'استقبل طلبات الحجز مع فحص تلقائي لوصل التحويل وتذكرة QR لكل زبون.'
-                    ][activeHowStep]}
-                  </div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
+                    اختر المحل أو ابحث عن خدمتك
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPortalEntered(false)}
+                    className="btn-modern-secondary"
+                    style={{ padding: '5px 11px', fontSize: 11.5, borderRadius: 10 }}
+                  >
+                    تغيير المسار ↺
+                  </button>
                 </div>
+
 
 
                 {allProviders.length > 0 && (
@@ -820,27 +727,18 @@ export default function App() {
                     الانتقال للصفحة الرئيسية
                   </button>
                 </div>
-              )}
+              )} 
+                            onClick={() => {
+                if (slug && view === 'booking') {
+                  window.location.href = '/';
+                } else {
+                  setIsUnlocked(false);
+                  setLoggedInStaff(null);
+                  setPortalEntered(false);
+                  setView('booking');
+                }
+              }}
 
-              <div style={{ textAlign: 'center', marginTop: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsUnlocked(false);
-                    setLoggedInStaff(null);
-                    setView('dashboard');
-                  }}
-                  style={{ background: 'none', border: 'none', color: '#334155', fontSize: 12.5, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}
-                >
-                  دخول صاحب المشروع أو الطاقم
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setView('register')}
-                  style={{ background: 'none', border: 'none', color: '#4f46e5', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
-                >
-                  إنشاء صفحة حجز لمشروعك مجاناً
-                </button>
               </div>
             </>
           ) : (
