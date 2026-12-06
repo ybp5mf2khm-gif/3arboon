@@ -487,6 +487,74 @@ export default function App() {
                   إنشاء صفحة حجز لمشروعك مجاناً
                 </button>
 
+                {/* شرح آلية العمل العصري والمختصر في أعلى الصفحة */}
+                <div style={{
+                  background: '#f8faff',
+                  border: '1px solid #e0e7ff',
+                  borderRadius: 16,
+                  padding: '12px 10px',
+                  marginBottom: 18
+                }}>
+                  <div style={{
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                    color: '#312e81',
+                    textAlign: 'center',
+                    marginBottom: 10
+                  }}>
+                    كيف تعمل منصة عربون في 3 خطوات؟
+                  </div>
+
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: 6,
+                    position: 'relative'
+                  }}>
+                    {[
+                      { num: '1', title: 'أنشئ صفحتك', desc: 'أضف خدماتك وأوقاتك' },
+                      { num: '2', title: 'شارك الرابط', desc: 'في واتساب وإنستغرام' },
+                      { num: '3', title: 'أكّد المواعيد', desc: 'تحقق فوري من العربون' }
+                    ].map((st) => (
+                      <div
+                        key={st.num}
+                        style={{
+                          background: '#ffffff',
+                          border: '1px solid #eef2ff',
+                          borderRadius: 12,
+                          padding: '9px 6px',
+                          textAlign: 'center',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center'
+                        }}
+                      >
+                        <span style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: '50%',
+                          background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
+                          color: '#ffffff',
+                          fontSize: 11.5,
+                          fontWeight: 900,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginBottom: 5,
+                          boxShadow: '0 3px 8px rgba(79, 70, 229, 0.25)'
+                        }}>
+                          {st.num}
+                        </span>
+                        <strong style={{ fontSize: 11.5, fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: 2 }}>
+                          {st.title}
+                        </strong>
+                        <span style={{ fontSize: 10, color: '#64748b', lineHeight: 1.35 }}>
+                          {st.desc}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
                 {allProviders.length > 0 && (
                   <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
@@ -652,22 +720,6 @@ export default function App() {
                     })}
                   </div>
                 )}
-                <div style={{ background: '#f8faff', padding: 16, borderRadius: 16, border: '1px solid #e0e7ff', textAlign: lang === 'ar' ? 'right' : 'left' }}>
-                  <h4 style={{ margin: '0 0 10px', color: '#312e81', fontSize: 14.5, fontWeight: 800 }}>
-                    آلية العمل على منصة عربون
-                  </h4>
-                  <div style={{ fontSize: 12.5, color: '#475569', display: 'flex', flexDirection: 'column', gap: 8, lineHeight: 1.6 }}>
-                    <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 11, border: '1px solid #eef2ff' }}>
-                      <strong style={{ color: '#4f46e5' }}>1. تسجيل المشروع:</strong> إضافة شعار المحل، رابط الموقع، وقائمة الخدمات.
-                    </div>
-                    <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 11, border: '1px solid #eef2ff' }}>
-                      <strong style={{ color: '#4f46e5' }}>2. مشاركة الرابط:</strong> نشر رابط الحجز الخاص في منصات التواصل الاجتماعي.
-                    </div>
-                    <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: 11, border: '1px solid #eef2ff' }}>
-                      <strong style={{ color: '#4f46e5' }}>3. تأكيد المواعيد:</strong> استقبال حجوزات الزبائن والتحقق الفوري من وصولات العربون.
-                    </div>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
