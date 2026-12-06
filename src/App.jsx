@@ -50,6 +50,19 @@ export default function App() {
   const [aiSearching, setAiSearching] = useState(false);
   const [aiSearchResult, setAiSearchResult] = useState('');
   const [matchedProviders, setMatchedProviders] = useState([]);
+    const [selectedCity, setSelectedCity] = useState('all');
+
+  const availableCities = [...new Set(
+    allProviders
+      .map((p) => String(p.city || '').trim())
+      .filter((c) => c.length > 0)
+  )];
+
+  const matchesCityFilter = (p) => {
+    if (selectedCity === 'all') return true;
+    return String(p.city || '').trim() === selectedCity;
+  };
+
 
   const params = new URLSearchParams(window.location.search);
   const isAdminRoute = params.get('admin') === 'true';
@@ -485,9 +498,11 @@ export default function App() {
       )}
 
       {!slug && userRole === 'client' && view === 'booking' && (() => {
-        const displayedProviders = (aiSearchQuery.trim() && matchedProviders.length > 0)
+               const baseProviders = (aiSearchQuery.trim() && matchedProviders.length > 0)
           ? matchedProviders
           : allProviders;
+        const displayedProviders = baseProviders.filter(matchesCityFilter);
+
 
         return (
           <div style={{ padding: '0 12px 14px', maxWidth: 490, margin: '0 auto' }}>
@@ -503,6 +518,7 @@ export default function App() {
                   const nowTime = Date.now();
                   const featuredProviders = allProviders.filter((p) => {
                     if (!p.is_featured) return false;
+                    if (!matchesCityFilter(p)) return false;
                     if (!p.featured_until) return true;
                     const exp = new Date(p.featured_until).getTime();
                     return !isNaN(exp) && exp > nowTime;
@@ -590,6 +606,34 @@ export default function App() {
                     </div>
                   );
                 })()}
+                {availableCities.length > 0 && (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    background: '#f8faff',
+                    border: '1px solid #e0e7ff',
+                    borderRadius: 14,
+                    padding: '9px 12px',
+                    marginBottom: 12
+                  }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
+                      تصفية حسب المدينة:
+                    </span>
+                    <select
+                      value={selectedCity}
+                      onChange={(e) => setSelectedCity(e.target.value)}
+                      className="input-modern"
+                      style={{ width: 'auto', minWidth: 145, padding: '6px 10px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', marginBottom: 0 }}
+                    >
+                      <option value="all">كل المدن ({allProviders.length})</option>
+                      {availableCities.map((cityName) => (
+                        <option key={cityName} value={cityName}>{cityName}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
 
                 {allProviders.length > 0 && (
@@ -690,27 +734,27 @@ export default function App() {
                               )}
                               <div>
                                 <h4 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>{p.business_name}</h4>
-                                {mapsUrl ? (
-                                  <a
-                                    href={mapsUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    style={{
-                                      display: 'inline-block',
-                                      marginTop: 4,
-                                      fontSize: 11.5,
-                                      fontWeight: 700,
-                                      color: '#4f46e5',
-                                      textDecoration: 'none'
-                                    }}
-                                  >
-                                    الموقع على الخريطة ↗
-                                  </a>
-                                ) : (
-                                  <span style={{ display: 'inline-block', marginTop: 3, fontSize: 11.5, color: '#64748b' }}>
-                                    المغرب
+                                                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                                  <span style={{ fontSize: 11.5, fontWeight: 700, color: '#64748b' }}>
+                                    {p.city ? p.city : 'المغرب'}
                                   </span>
-                                )}
+                                  {mapsUrl && (
+                                    <a
+                                      href={mapsUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      style={{
+                                        fontSize: 11.5,
+                                        fontWeight: 700,
+                                        color: '#4f46e5',
+                                        textDecoration: 'none'
+                                      }}
+                                    >
+                                      • الخريطة ↗
+                                    </a>
+                                  )}
+                                </div>
+
                               </div>
                             </div>
 
