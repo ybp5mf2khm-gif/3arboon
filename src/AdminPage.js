@@ -111,6 +111,43 @@ export default function AdminPage() {
       setUpdatingId(null);
     }
   };
+  const toggleFeaturedAd = async (provider, days = 7) => {
+    const isCurrentlyFeatured = Boolean(provider.is_featured) && (!provider.featured_until || new Date(provider.featured_until) > new Date());
+    const enableAd = !isCurrentlyFeatured || days > 0;
+
+    if (isCurrentlyFeatured && days === 0) {
+      if (!window.confirm('إيقاف الإعلان الممول لمشروع "' + (provider.business_name || '') + '"؟')) return;
+    } else {
+      if (!window.confirm('تفعيل الإعلان في مقدمة صفحة الزبائن لمدة ' + days + ' أيام لمشروع "' + (provider.business_name || '') + '"؟')) return;
+    }
+
+    setUpdatingId(provider.id);
+    const now = new Date();
+    const newFeaturedUntil = days > 0
+      ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+
+    try {
+      const res = await callAdminRpc('toggle_featured', provider.id, {
+        is_featured: days > 0,
+        featured_until: newFeaturedUntil
+      });
+      if (res?.status === 'ok') {
+        setProviders(providers.map(p =>
+          p.id === provider.id
+            ? { ...p, is_featured: days > 0, featured_until: newFeaturedUntil }
+            : p
+        ));
+        alert(days > 0 ? 'تم تفعيل الإعلان الممول بنجاح' : 'تم إيقاف الإعلان الممول');
+      } else {
+        alert('فشل تحديث حالة الإعلان');
+      }
+    } catch (err) {
+      alert('فشل تحديث الإعلان: ' + err.message);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const deleteProvider = async (id, name) => {
     if (!window.confirm('هل أنت متأكد من حذف حساب "' + (name || 'هذا المشترك') + '" نهائياً؟')) return;
@@ -144,6 +181,7 @@ export default function AdminPage() {
     if (filterType === 'inactive') return !p.is_active;
     if (filterType === 'premium') return String(p.plan_type || '').toLowerCase() === 'premium';
     if (filterType === 'expired') return isProviderExpired(p);
+        if (filterType === 'featured') return Boolean(p.is_featured) && (!p.featured_until || new Date(p.featured_until) > now);
     return true;
   });
   if (!isAuthenticated) {
@@ -393,6 +431,38 @@ export default function AdminPage() {
                       'تفعيل Premium 👑'
                     )
                   ),
+                                    React.createElement(
+                    'div',
+                    { style: { display: 'flex', gap: '6px', marginTop: '6px' } },
+                    React.createElement(
+                      'button',
+                      {
+                        disabled: updatingId === provider.id,
+                        onClick: () => toggleFeaturedAd(provider, 7),
+                        style: { ...styles.planBtn, backgroundColor: '#059669' }
+                      },
+                      'إعلان 7 أيام'
+                    ),
+                    React.createElement(
+                      'button',
+                      {
+                        disabled: updatingId === provider.id,
+                        onClick: () => toggleFeaturedAd(provider, 30),
+                        style: { ...styles.planBtn, backgroundColor: '#0d9488' }
+                      },
+                      'إعلان 30 يوم'
+                    ),
+                    provider.is_featured && React.createElement(
+                      'button',
+                      {
+                        disabled: updatingId === provider.id,
+                        onClick: () => toggleFeaturedAd(provider, 0),
+                        style: { ...styles.planBtn, backgroundColor: '#dc2626', flex: 0.7 }
+                      },
+                      'إيقاف'
+                    )
+                  ),
+
                   React.createElement(
                     'div',
                     { style: styles.actions },
