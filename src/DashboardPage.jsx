@@ -123,7 +123,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     setScanningCamera(false);
   };
 
-  const findBookingByText = (rawText) => {
+  const findBookingByText = async (rawText) => {
     const clean = String(rawText || '').trim();
     if (!clean) return;
     setTicketQuery(clean);
@@ -145,14 +145,36 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       );
     });
 
-    if (found) {
-      setScannedBooking(found);
+       if (found) {
       stopCamera();
+      const ticketShort = '3RB-' + String(found.id).slice(0, 8).toUpperCase();
+      const { data: checkRes, error: checkErr } = await supabase.rpc('verify_and_checkin_qr', {
+        p_provider_id: provider.id,
+        p_pin: ownerPin || '',
+        p_ticket_code: ticketShort,
+        p_confirm_checkin: true
+      });
+
+      if (checkErr || !checkRes) {
+        setScannedBooking(found);
+      } else if (checkRes.status === 'already_used') {
+        setScannedBooking(null);
+        setScanError('⚠️ تحذير أمني: هذه التذكرة مستخدمة ومقفلة مسبقاً! لا يمكن استخدامها مرتين.');
+      } else if (checkRes.status === 'rejected') {
+        setScannedBooking(null);
+        setScanError('❌ هذه التذكرة مرفوضة أو ملغاة.');
+      } else if (checkRes.status === 'valid_checked_in') {
+        setScannedBooking(checkRes.booking || found);
+        setScanError('');
+        if (onRefresh) onRefresh();
+      } else {
+        setScannedBooking(found);
+      }
     } else {
       setScannedBooking(null);
       setScanError('لم يتم العثور على حجز مطابق للبيانات المدخلة.');
     }
-  };
+
 
   const startCameraScan = async () => {
     setScanError('');
