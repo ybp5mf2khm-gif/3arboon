@@ -15,7 +15,7 @@ import { getSavedLang, applyAutoTranslation, runPageAutoTranslate } from './i18n
 
 export default function App() {
   const [view, setView] = useState('booking');
-  const [portalEntered, setPortalEntered] = useState(false);
+  const [userRole, setUserRole] = useState(null); // null | 'client' | 'owner'
   const [provider, setProvider] = useState(null);
   const [services, setServices] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -252,7 +252,7 @@ export default function App() {
     }
     return null;
   };
-  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr', paddingBottom: (!slug && portalEntered) ? 76 : 16 };
+  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr', paddingBottom: (!slug && userRole) ? 76 : 16 };
 
   if (loading) {
     return (
@@ -320,7 +320,7 @@ export default function App() {
 
       <InstallAppBanner />
 
-      {(slug || view !== 'booking') && (
+      {(slug || userRole !== null) && (
         <div style={{
           maxWidth: 470,
           margin: '12px auto 0',
@@ -343,7 +343,7 @@ export default function App() {
               } else {
                 setIsUnlocked(false);
                 setLoggedInStaff(null);
-                setPortalEntered(false);
+                setUserRole(null);
                 setView('booking');
               }
             }}
@@ -397,41 +397,31 @@ export default function App() {
                 } else {
                   setIsUnlocked(false);
                   setLoggedInStaff(null);
-                  setPortalEntered(false);
+                  setUserRole(null);
                   setView('booking');
                 }
               }}
               className="btn-modern-secondary"
               style={{ padding: '7px 13px', fontSize: 12, color: '#4f46e5', background: '#f8faff', borderColor: '#e0e7ff' }}
             >
-              {slug && view === 'dashboard' ? 'صفحة الحجز' : 'الرئيسية'}
+              {slug && view === 'dashboard' ? 'صفحة الحجز' : 'البوابة'}
             </button>
           </div>
         </div>
       )}
 
-      {!slug && !portalEntered && view === 'booking' && (
+      {!slug && userRole === null && (
         <LandingPortal
           lang={lang}
           onLanguageChange={handleLanguageChange}
           providersCount={allProviders.length}
-          onSelectClientExplore={() => {
-            setPortalEntered(true);
+          onSelectClient={() => {
+            setUserRole('client');
             setView('booking');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          onSelectClientBookings={() => {
-            setPortalEntered(true);
-            setView('client');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onSelectOwnerRegister={() => {
-            setPortalEntered(true);
-            setView('register');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onSelectOwnerDashboard={() => {
-            setPortalEntered(true);
+          onSelectOwner={() => {
+            setUserRole('owner');
             setIsUnlocked(false);
             setLoggedInStaff(null);
             setView('dashboard');
@@ -439,14 +429,48 @@ export default function App() {
           }}
         />
       )}
-      {view === 'register' && (
-        <div style={{ padding: '0 12px 12px' }}>
-          <RegisterPage
-            onCancel={() => {
-              setPortalEntered(false);
-              setView('booking');
-            }}
-          />
+      {!slug && userRole === 'client' && (
+        <div style={{ maxWidth: 470, margin: '0 auto', padding: '10px 16px', background: '#ffffff', borderLeft: '1px solid rgba(226, 232, 240, 0.9)', borderRight: '1px solid rgba(226, 232, 240, 0.9)', borderBottom: '1px solid #f1f5f9', boxSizing: 'border-box' }}>
+          <div style={{ display: 'flex', gap: 6, background: '#f1f5f9', padding: 4, borderRadius: 12 }}>
+            <button
+              type="button"
+              onClick={() => setView('booking')}
+              style={{
+                flex: 1,
+                padding: '9px 8px',
+                borderRadius: 9,
+                border: 'none',
+                fontSize: 12.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                background: view === 'booking' ? '#10b981' : 'transparent',
+                color: view === 'booking' ? '#ffffff' : '#64748b',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              تصفح المحلات والعروض
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('client')}
+              style={{
+                flex: 1,
+                padding: '9px 8px',
+                borderRadius: 9,
+                border: 'none',
+                fontSize: 12.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                background: view === 'client' ? '#10b981' : 'transparent',
+                color: view === 'client' ? '#ffffff' : '#64748b',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              حسابي وتذاكري
+            </button>
+          </div>
         </div>
       )}
 
@@ -454,85 +478,27 @@ export default function App() {
         <div style={{ padding: '0 12px 12px' }}>
           <ClientPage
             onBack={() => {
-              setPortalEntered(false);
               setView('booking');
             }}
           />
         </div>
       )}
 
-      {!slug && portalEntered && view === 'booking' && (() => {
+      {!slug && userRole === 'client' && view === 'booking' && (() => {
         const displayedProviders = (aiSearchQuery.trim() && matchedProviders.length > 0)
           ? matchedProviders
           : allProviders;
 
         return (
-          <div style={{ padding: 14, maxWidth: 490, margin: '12px auto' }}>
-            <div className="card-modern" style={{ overflow: 'hidden' }}>
-              <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #6366f1 100%)', color: '#ffffff', padding: '22px 22px 26px', textAlign: 'center' }}>
-                <div style={{ position: 'absolute', top: -50, left: -50, width: 170, height: 170, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.16) 0%, transparent 70%)', pointerEvents: 'none' }} />
-                <div style={{ position: 'absolute', bottom: -60, right: -40, width: 190, height: 190, borderRadius: '50%', background: 'radial-gradient(circle, rgba(16,185,129,0.22) 0%, transparent 70%)', pointerEvents: 'none' }} />
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <button
-                    type="button"
-                    onClick={() => setPortalEntered(false)}
-                    style={{
-                      background: 'rgba(255,255,255,0.16)',
-                      border: '1px solid rgba(255,255,255,0.35)',
-                      color: '#ffffff',
-                      padding: '4px 11px',
-                      borderRadius: 999,
-                      fontSize: 11.5,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      fontFamily: 'inherit'
-                    }}
-                  >
-                    تغيير المسار ↺
-                  </button>
-
-                  <select
-                    value={lang}
-                    onChange={(e) => handleLanguageChange(e.target.value)}
-                    aria-label="Language"
-                    className="notranslate"
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: 999,
-                      border: '1px solid rgba(255,255,255,0.35)',
-                      background: 'rgba(255,255,255,0.16)',
-                      color: '#ffffff',
-                      fontSize: 11.5,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      fontFamily: 'inherit'
-                    }}
-                  >
-                    <option value="ar" style={{ color: '#0f172a' }}>العربية</option>
-                    <option value="fr" style={{ color: '#0f172a' }}>Français</option>
-                    <option value="en" style={{ color: '#0f172a' }}>English</option>
-                  </select>
-                </div>
-
-                <div style={{ marginBottom: 10 }}>
-                  <ArboonLogo
-                    variant="light"
-                    onClick={() => {
-                      setPortalEntered(false);
-                      setView('booking');
-                      setAiSearchQuery('');
-                      setAiSearchResult('');
-                      setMatchedProviders([]);
-                    }}
-                  />
-                </div>
-
-                <p style={{ color: '#e0e7ff', fontSize: 13, lineHeight: 1.7, margin: '0 auto', maxWidth: 360 }}>
-                  تصفح الصالونات والمشاريع المعتمدة بالمغرب واحجز موعدك بسهولة في ثوانٍ.
+          <div style={{ padding: '0 12px 14px', maxWidth: 490, margin: '0 auto' }}>
+            <div className="card-modern" style={{ overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+              <div style={{ padding: '18px 20px 6px' }}>
+                <h2 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 900 }}>
+                  تصفح المحلات والخدمات المتاحة
+                </h2>
+                <p style={{ margin: '0 0 14px', fontSize: 12.5, opacity: 0.75 }}>
+                  اختر الصالون أو المشروع المناسب واحجز موعدك مباشرة.
                 </p>
-              </div>
-              <div style={{ padding: 20 }}>
                 {allProviders.length > 0 && (
                   <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
@@ -702,6 +668,61 @@ export default function App() {
           </div>
         );
       })()}
+      {!slug && userRole === 'owner' && !isUnlocked && (
+        <div style={{ maxWidth: 470, margin: '0 auto', padding: '10px 16px', background: '#ffffff', borderLeft: '1px solid rgba(226, 232, 240, 0.9)', borderRight: '1px solid rgba(226, 232, 240, 0.9)', borderBottom: '1px solid #f1f5f9', boxSizing: 'border-box' }}>
+          <div style={{ display: 'flex', gap: 6, background: '#f1f5f9', padding: 4, borderRadius: 12 }}>
+            <button
+              type="button"
+              onClick={() => setView('dashboard')}
+              style={{
+                flex: 1,
+                padding: '9px 8px',
+                borderRadius: 9,
+                border: 'none',
+                fontSize: 12.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                background: view === 'dashboard' ? '#4f46e5' : 'transparent',
+                color: view === 'dashboard' ? '#ffffff' : '#64748b',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              تسجيل الدخول
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('register')}
+              style={{
+                flex: 1,
+                padding: '9px 8px',
+                borderRadius: 9,
+                border: 'none',
+                fontSize: 12.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                background: view === 'register' ? '#4f46e5' : 'transparent',
+                color: view === 'register' ? '#ffffff' : '#64748b',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              إنشاء صفحة جديدة
+            </button>
+          </div>
+        </div>
+      )}
+
+      {view === 'register' && (
+        <div style={{ padding: '0 12px 12px' }}>
+          <RegisterPage
+            onCancel={() => {
+              setView('dashboard');
+            }}
+          />
+        </div>
+      )}
+
       {view !== 'register' && view !== 'client' && !(!slug && view === 'booking') && (
         <div style={{ padding: '0 12px 12px' }}>
           {view === 'booking' ? (
@@ -789,7 +810,7 @@ export default function App() {
           )}
         </div>
       )}
-      {!slug && portalEntered && (
+      {!slug && userRole !== null && (
         <nav
           aria-label="التنقل السريع"
           style={{
@@ -810,12 +831,18 @@ export default function App() {
             boxSizing: 'border-box'
           }}
         >
-          {[
-            { id: 'portal', label: 'البوابة', icon: '⌂' },
-            { id: 'booking', label: 'المحلات', icon: '◈' },
-            { id: 'client', label: 'تتبع حجوزاتي', icon: '✓' },
-            { id: 'dashboard', label: 'لوحة التحكم', icon: '⚙' }
-          ].map((navItem) => {
+          {(userRole === 'client'
+            ? [
+                { id: 'portal', label: 'تغيير المسار', icon: '↺' },
+                { id: 'booking', label: 'المحلات', icon: '◈' },
+                { id: 'client', label: 'حسابي وتذاكري', icon: '✓' }
+              ]
+            : [
+                { id: 'portal', label: 'تغيير المسار', icon: '↺' },
+                { id: 'dashboard', label: 'لوحة التحكم', icon: '⚙' },
+                { id: 'register', label: 'صفحة جديدة', icon: '+' }
+              ]
+          ).map((navItem) => {
             const isCurrent = navItem.id !== 'portal' && view === navItem.id;
             return (
               <button
@@ -825,7 +852,7 @@ export default function App() {
                   if (navItem.id === 'portal') {
                     setIsUnlocked(false);
                     setLoggedInStaff(null);
-                    setPortalEntered(false);
+                    setUserRole(null);
                     setView('booking');
                   } else {
                     if (navItem.id === 'dashboard') {
