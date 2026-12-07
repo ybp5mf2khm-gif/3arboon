@@ -72,9 +72,9 @@ export default function RegisterPage({ onCancel }) {
       if (logoFile) {
         const ext = logoFile.name.split('.').pop();
         const fileName = 'logos/reg_' + Date.now() + '.' + ext;
-        const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, logoFile);
+        const { error: upErr } = await supabase.storage.from('public-assets').upload(fileName, logoFile);
         if (!upErr) {
-          const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
+          const { data: urlData } = supabase.storage.from('public-assets').getPublicUrl(fileName);
           uploadedLogoUrl = urlData.publicUrl;
         }
       }
