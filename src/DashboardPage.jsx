@@ -7,6 +7,7 @@ import PremiumTab from './PremiumTab';
 import SubscriptionBanner from './SubscriptionBanner';
 import StaffDrawer from './StaffDrawer';
 import { preCacheTranslations } from './i18n.js';
+import { generateQrDataUrl } from './qrGenerator';
 
 const ALL_HALF_HOURS = [];
 for (let h = 8; h <= 23; h++) {
@@ -586,6 +587,107 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       } catch {}
     }
     window.open(buildWhatsAppBaseUrl('') + '?text=' + encodeURIComponent(textMsg), '_blank');
+  };
+  const [generatingPoster, setGeneratingPoster] = useState(false);
+
+  const handleDownloadQrPoster = async () => {
+    setGeneratingPoster(true);
+    try {
+      const qrDataUrl = await generateQrDataUrl(bookingLink);
+      if (!qrDataUrl) throw new Error('تعذر توليد رمز QR');
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 900;
+      canvas.height = 1260;
+      const ctx = canvas.getContext('2d');
+
+      // خلفية البطاقة بتدرج النيلي الملكي
+      const bgGrad = ctx.createLinearGradient(0, 0, 900, 1260);
+      bgGrad.addColorStop(0, '#1e1b4b');
+      bgGrad.addColorStop(0.5, '#312e81');
+      bgGrad.addColorStop(1, '#4f46e5');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 900, 1260);
+
+      // البطاقة البيضاء الداخلية
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(56, 56, 788, 1148, 36);
+      ctx.fill();
+
+      // شارة المنصة في الأعلى
+      ctx.fillStyle = '#eef2ff';
+      ctx.beginPath();
+      ctx.roundRect(270, 96, 360, 48, 24);
+      ctx.fill();
+
+      ctx.fillStyle = '#4f46e5';
+      ctx.font = 'bold 22px Cairo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('منصة عربون • 3ARBOON', 450, 128);
+
+      // اسم المحل
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 44px Cairo, sans-serif';
+      ctx.fillText(provider.business_name || 'احجز موعدك الآن', 450, 212);
+
+      // اسم المدينة إن وجد
+      if (provider.city) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 24px Cairo, sans-serif';
+        ctx.fillText(provider.city, 450, 256);
+      }
+
+      // نص الدعوة
+      ctx.fillStyle = '#312e81';
+      ctx.font = 'bold 28px Cairo, sans-serif';
+      ctx.fillText('امسح الرمز بكاميرا هاتفك', 450, 326);
+      ctx.fillText('لحجز موعدك القادم في ثوانٍ', 450, 368);
+
+      // إطار رمز QR
+      ctx.strokeStyle = '#c7d2fe';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(205, 415, 490, 490, 28);
+      ctx.stroke();
+
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, 230, 440, 440, 440);
+          resolve();
+        };
+        img.onerror = resolve;
+        img.src = qrDataUrl;
+      });
+
+      // خطوات سريعة في الأسفل
+      ctx.fillStyle = '#ecfdf5';
+      ctx.beginPath();
+      ctx.roundRect(120, 945, 660, 120, 20);
+      ctx.fill();
+
+      ctx.fillStyle = '#065f46';
+      ctx.font = 'bold 23px Cairo, sans-serif';
+      ctx.fillText('1. امسح الرمز    •    2. اختر الخدمة والوقت    •    3. استلم تذكرتك', 450, 995);
+      ctx.font = '600 20px Cairo, sans-serif';
+      ctx.fillStyle = '#047857';
+      ctx.fillText('حجز مضمون وبدون انتظار في الطابور', 450, 1038);
+
+      // الرابط المباشر في ذيل البطاقة
+      ctx.fillStyle = '#4f46e5';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(bookingLink.replace(/^https?:\/\//, ''), 450, 1140);
+
+      const link = document.createElement('a');
+      link.download = `qr-poster-${provider.slug || '3arboon'}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } catch (err) {
+      alert('تعذر إنشاء الملصق: ' + err.message);
+    } finally {
+      setGeneratingPoster(false);
+    }
   };
 
   const upcomingReminders = bookings.filter((b) => {
@@ -1189,6 +1291,15 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
               مشاركة الرابط
             </button>
           </div>
+          <button
+            type="button"
+            disabled={generatingPoster}
+            onClick={handleDownloadQrPoster}
+            className="btn-modern-accent"
+            style={{ width: '100%', marginTop: 8, padding: '10px 12px', fontSize: 12.5 }}
+          >
+            {generatingPoster ? 'جاري تجهيز البطاقة...' : 'تحميل ملصق QR للطباعة (للمحل)'}
+          </button>
 
           {showAdBox && (
             <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #e0e7ff' }}>
