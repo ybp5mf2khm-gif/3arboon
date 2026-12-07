@@ -108,6 +108,7 @@ body {
 .btn-modern-accent:active:not(:disabled) {
   transform: scale(0.95) translateY(2px);
 }
+
 /* بطاقة تفاعلية ناعمة */
 .card-modern {
   background: #ffffff;
@@ -261,6 +262,7 @@ body {
     background: #0f172a !important;
     border-color: #6366f1 !important;
   }
+
   /* تحويل الحاويات والخلفيات البيضاء والفاتحة المضمنة إلى داكن متناسق */
   div[style*="background: rgb(255, 255, 255)"],
   div[style*="background:#ffffff"],
@@ -285,9 +287,9 @@ body {
     color: #e2e8f0 !important;
   }
 
-  /* تحسين تباين النصوص الداكنة المضمنة في الوضع الليلي */
+  /* تحسين تباين النصوص وعناوين الحقول في الوضع الليلي */
   h1, h2, h3, h4, h5, strong, label {
-    color: #f8fafc;
+    color: #f8fafc !important;
   }
 
   [style*="color: #0f172a"],
@@ -295,32 +297,41 @@ body {
   [style*="color: #1e293b"],
   [style*="color:#1e293b"],
   [style*="color: #334155"],
-  [style*="color:#334155"] {
+  [style*="color:#334155"],
+  [style*="color: rgb(15, 23, 42)"],
+  [style*="color: rgb(30, 41, 59)"],
+  [style*="color: rgb(51, 65, 85)"] {
     color: #f1f5f9 !important;
   }
 
   [style*="color: #475569"],
   [style*="color:#475569"],
   [style*="color: #64748b"],
-  [style*="color:#64748b"] {
+  [style*="color:#64748b"],
+  [style*="color: rgb(71, 85, 105)"],
+  [style*="color: rgb(100, 116, 139)"] {
     color: #94a3b8 !important;
   }
 
   [style*="color: #312e81"],
   [style*="color:#312e81"],
   [style*="color: #4f46e5"],
-  [style*="color:#4f46e5"] {
+  [style*="color:#4f46e5"],
+  [style*="color: rgb(49, 46, 129)"],
+  [style*="color: rgb(79, 70, 229)"] {
     color: #a5b4fc !important;
   }
 
   [style*="color: #059669"],
   [style*="color:#059669"],
   [style*="color: #065f46"],
-  [style*="color:#065f46"] {
+  [style*="color:#065f46"],
+  [style*="color: rgb(5, 150, 105)"],
+  [style*="color: rgb(6, 95, 70)"] {
     color: #34d399 !important;
   }
 
-  /* الحفاظ على وضوح النصوص فوق التدرجات اللونية والشارات الملونة */
+  /* الحفاظ على وضوح النصوص فوق التدرجات اللونية والأزرار */
   div[style*="linear-gradient"] h1,
   div[style*="linear-gradient"] h2,
   div[style*="linear-gradient"] h3,
@@ -332,45 +343,18 @@ body {
     color: #ffffff !important;
   }
 
-  /* معالجة صيغ RGB التي يحولها المتصفح تلقائياً */
+  /* معالجة صيغ RGB للخلفيات الفاتحة */
   div[style*="background: rgb(248, 250, 255)"],
   div[style*="background: rgb(248, 250, 252)"],
   div[style*="background: rgb(241, 245, 249)"],
-  div[style*="background: rgb(238, 242, 255)"] {
-    background: #172033 !important;
-    border-color: #26334d !important;
-    color: #f1f5f9 !important;
-  }
-
-  h4[style],
-  span[style*="color: rgb(15, 23, 42)"],
-  div[style*="color: rgb(15, 23, 42)"] {
-    color: #f8fafc !important;
-  }
-
-  span[style*="color: rgb(100, 116, 139)"],
-  div[style*="color: rgb(71, 85, 105)"],
-  p[style*="color: rgb(71, 85, 105)"] {
-    color: #94a3b8 !important;
-  }
-
-  strong[style*="color: rgb(79, 70, 229)"],
-  a[style*="color: rgb(79, 70, 229)"],
-  span[style*="color: rgb(79, 70, 229)"] {
-    color: #a5b4fc !important;
-  }
-
-  span[style*="color: rgb(5, 150, 105)"] {
-    color: #34d399 !important;
-  }
-
-  form[style*="background"],
-  section[style*="background"],
+  div[style*="background: rgb(238, 242, 255)"],
   div[style*="background: rgb(254, 252, 232)"],
   div[style*="background: rgb(255, 251, 235)"],
   div[style*="background: rgb(239, 246, 255)"],
   div[style*="background: rgb(236, 253, 245)"],
-  div[style*="background: rgb(254, 242, 242)"] {
+  div[style*="background: rgb(254, 242, 242)"],
+  form[style*="background"],
+  section[style*="background"] {
     background: #172033 !important;
     border-color: #26334d !important;
     color: #f1f5f9 !important;
@@ -383,16 +367,6 @@ body {
     background: #1e293b !important;
     color: #f1f5f9 !important;
     border-color: #334155 !important;
-  }
-
-  [style*="color: rgb(49, 46, 129)"],
-  [style*="color: rgb(30, 58, 138)"],
-  [style*="color: rgb(30, 64, 175)"],
-  [style*="color: rgb(29, 78, 216)"],
-  [style*="color: #1e3a8a"],
-  [style*="color: #1e40af"],
-  [style*="color: #1d4ed8"] {
-    color: #a5b4fc !important;
   }
 
   [style*="color: rgb(133, 77, 14)"],
@@ -411,16 +385,7 @@ body {
     color: #fca5a5 !important;
   }
 
-  form strong,
-  form label,
-  form span,
-  form div,
-  div[style*="background: rgb(17, 24, 39)"] strong,
-  div[style*="background: rgb(23, 32, 51)"] strong {
-    color: #f1f5f9;
-  }
-
-  /* تأمين نصوص البطاقات الرقمية ورمز QR ومنع تداخلها */
+  /* تأمين رمز QR والشارات في الوضع الليلي */
   img[alt="QR Code"],
   img[alt="QR Ticket"] {
     background: #ffffff !important;
