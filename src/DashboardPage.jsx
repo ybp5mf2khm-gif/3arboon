@@ -590,7 +590,204 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   };
   const [generatingPoster, setGeneratingPoster] = useState(false);
 
-   handleDownloadQrPoster
+    const handleDownloadQrPoster = async () => {
+    setGeneratingPoster(true);
+    try {
+      const qrDataUrl = await generateQrDataUrl(bookingLink);
+      if (!qrDataUrl) throw new Error('تعذر توليد رمز QR');
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 900;
+      canvas.height = 1280;
+      const ctx = canvas.getContext('2d');
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'center';
+
+      // خلفية البطاقة بتدرج النيلي الملكي
+      const bgGrad = ctx.createLinearGradient(0, 0, 900, 1280);
+      bgGrad.addColorStop(0, '#1e1b4b');
+      bgGrad.addColorStop(0.5, '#312e81');
+      bgGrad.addColorStop(1, '#4f46e5');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 900, 1280);
+
+      // البطاقة البيضاء الداخلية
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(52, 52, 796, 1176, 38);
+      ctx.fill();
+
+      // 1. شعار منصة عربون الرسمي في الأعلى (أيقونة نيلية مع نجمة ذهبية + اسم المنصة)
+      ctx.fillStyle = '#eef2ff';
+      ctx.beginPath();
+      ctx.roundRect(245, 82, 410, 54, 27);
+      ctx.fill();
+
+      const badgeGrad = ctx.createLinearGradient(594, 90, 632, 128);
+      badgeGrad.addColorStop(0, '#4f46e5');
+      badgeGrad.addColorStop(1, '#6366f1');
+      ctx.fillStyle = badgeGrad;
+      ctx.beginPath();
+      ctx.roundRect(594, 90, 38, 38, 10);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 22px Cairo, sans-serif';
+      ctx.fillText('ع', 613, 117);
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(627, 96, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#312e81';
+      ctx.font = '800 22px Cairo, sans-serif';
+      ctx.fillText('منصة عربون • 3ARBOON', 420, 117);
+
+      // 2. شعار صاحب المحل (Logo) أو الحرف الأول
+      const logoCenterY = 212;
+      const logoRadius = 56;
+      let logoLoaded = false;
+
+      if (logoUrl) {
+        await new Promise((resolve) => {
+          const logoImg = new Image();
+          logoImg.crossOrigin = 'anonymous';
+          logoImg.onload = () => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(450, logoCenterY, logoRadius, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(logoImg, 450 - logoRadius, logoCenterY - logoRadius, logoRadius * 2, logoRadius * 2);
+            ctx.restore();
+            logoLoaded = true;
+            resolve();
+          };
+          logoImg.onerror = resolve;
+          logoImg.src = logoUrl;
+        });
+      }
+
+      if (!logoLoaded) {
+        const logoGrad = ctx.createLinearGradient(394, 156, 506, 268);
+        logoGrad.addColorStop(0, '#4f46e5');
+        logoGrad.addColorStop(1, '#6366f1');
+        ctx.fillStyle = logoGrad;
+        ctx.beginPath();
+        ctx.arc(450, logoCenterY, logoRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 46px Cairo, sans-serif';
+        ctx.fillText(String(provider.business_name || 'ع').trim().charAt(0), 450, logoCenterY + 16);
+      }
+
+      ctx.strokeStyle = '#c7d2fe';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(450, logoCenterY, logoRadius + 4, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // اسم المحل والمدينة
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 44px Cairo, sans-serif';
+      ctx.fillText(provider.business_name || 'احجز موعدك الآن', 450, 322);
+
+      if (provider.city) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 24px Cairo, sans-serif';
+        ctx.fillText(provider.city, 450, 364);
+      }
+
+      // نص الدعوة
+      ctx.fillStyle = '#312e81';
+      ctx.font = 'bold 27px Cairo, sans-serif';
+      ctx.fillText('امسح الرمز بكاميرا هاتفك لحجز موعدك القادم', 450, 422);
+
+      // 3. إطار رمز QR وزوايا التركيز الزمردية
+      const qrBoxX = 215;
+      const qrBoxY = 458;
+      const qrBoxSize = 470;
+      ctx.fillStyle = '#f8faff';
+      ctx.beginPath();
+      ctx.roundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 28);
+      ctx.fill();
+
+      ctx.strokeStyle = '#c7d2fe';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      const cLen = 36;
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      // أعلى يسار
+      ctx.beginPath();
+      ctx.moveTo(qrBoxX + 16, qrBoxY + 16 + cLen);
+      ctx.lineTo(qrBoxX + 16, qrBoxY + 16);
+      ctx.lineTo(qrBoxX + 16 + cLen, qrBoxY + 16);
+      ctx.stroke();
+      // أعلى يمين
+      ctx.beginPath();
+      ctx.moveTo(qrBoxX + qrBoxSize - 16 - cLen, qrBoxY + 16);
+      ctx.lineTo(qrBoxX + qrBoxSize - 16, qrBoxY + 16);
+      ctx.lineTo(qrBoxX + qrBoxSize - 16, qrBoxY + 16 + cLen);
+      ctx.stroke();
+      // أسفل يسار
+      ctx.beginPath();
+      ctx.moveTo(qrBoxX + 16, qrBoxY + qrBoxSize - 16 - cLen);
+      ctx.lineTo(qrBoxX + 16, qrBoxY + qrBoxSize - 16);
+      ctx.lineTo(qrBoxX + 16 + cLen, qrBoxY + qrBoxSize - 16);
+      ctx.stroke();
+      // أسفل يمين
+      ctx.beginPath();
+      ctx.moveTo(qrBoxX + qrBoxSize - 16 - cLen, qrBoxY + qrBoxSize - 16);
+      ctx.lineTo(qrBoxX + qrBoxSize - 16, qrBoxY + qrBoxSize - 16);
+      ctx.lineTo(qrBoxX + qrBoxSize - 16, qrBoxY + qrBoxSize - 16 - cLen);
+      ctx.stroke();
+
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, qrBoxX + 35, qrBoxY + 35, qrBoxSize - 70, qrBoxSize - 70);
+          resolve();
+        };
+        img.onerror = resolve;
+        img.src = qrDataUrl;
+      });
+
+      // 4. خطوات الحجز السريع في الأسفل
+      ctx.fillStyle = '#ecfdf5';
+      ctx.beginPath();
+      ctx.roundRect(110, 965, 680, 120, 22);
+      ctx.fill();
+
+      ctx.fillStyle = '#065f46';
+      ctx.font = 'bold 23px Cairo, sans-serif';
+      ctx.fillText('امسح الرمز  •  اختر الخدمة والوقت  •  استلم تذكرتك', 450, 1016);
+      ctx.font = '600 21px Cairo, sans-serif';
+      ctx.fillStyle = '#047857';
+      ctx.fillText('حجز مضمون وبدون انتظار في الطابور', 450, 1058);
+
+      // 5. ذيل البطاقة (رقم الهاتف أو عبارة الحجز الفوري)
+      ctx.fillStyle = '#4f46e5';
+      ctx.font = 'bold 23px Cairo, sans-serif';
+      const footerLine = provider.phone
+        ? `واتساب / هاتف: ${provider.phone}  •  حجز فوري 24/7`
+        : 'حجز فوري ومؤمّن عبر منصة عربون 24/7';
+      ctx.fillText(footerLine, 450, 1162);
+
+      const link = document.createElement('a');
+      link.download = `qr-poster-${provider.slug || '3arboon'}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } catch (err) {
+      alert('تعذر إنشاء الملصق: ' + err.message);
+    } finally {
+      setGeneratingPoster(false);
+    }
+  };
+
 
   const upcomingReminders = bookings.filter((b) => {
     if (b.status !== 'confirmed' || b.reminder_sent) return false;
