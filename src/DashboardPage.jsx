@@ -590,7 +590,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   };
   const [generatingPoster, setGeneratingPoster] = useState(false);
 
-   const handleDownloadQrPoster = async () => {
+    const handleDownloadQrPoster = async () => {
     setGeneratingPoster(true);
     try {
       const qrDataUrl = await generateQrDataUrl(bookingLink);
@@ -617,18 +617,34 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       ctx.roundRect(52, 52, 796, 1176, 38);
       ctx.fill();
 
-      // شارة المنصة في الأعلى
+      // 1. شعار منصة عربون الرسمي في الأعلى (أيقونة نيلية مع نجمة ذهبية + اسم المنصة)
       ctx.fillStyle = '#eef2ff';
       ctx.beginPath();
-      ctx.roundRect(285, 86, 330, 44, 22);
+      ctx.roundRect(245, 82, 410, 54, 27);
       ctx.fill();
 
-      ctx.fillStyle = '#4f46e5';
-      ctx.font = 'bold 21px Cairo, sans-serif';
-      ctx.fillText('منصة عربون للحجوزات', 450, 115);
+      const badgeGrad = ctx.createLinearGradient(594, 90, 632, 128);
+      badgeGrad.addColorStop(0, '#4f46e5');
+      badgeGrad.addColorStop(1, '#6366f1');
+      ctx.fillStyle = badgeGrad;
+      ctx.beginPath();
+      ctx.roundRect(594, 90, 38, 38, 10);
+      ctx.fill();
 
-      // دائرة شعار صاحب المحل (Logo) أو الحرف الأول
-      const logoCenterY = 205;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 22px Cairo, sans-serif';
+      ctx.fillText('ع', 613, 117);
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(627, 96, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#312e81';
+      ctx.font = '800 22px Cairo, sans-serif';
+      ctx.fillText('منصة عربون • 3ARBOON', 420, 117);
+
+      // 2. شعار صاحب المحل (Logo) أو الحرف الأول
+      const logoCenterY = 212;
       const logoRadius = 56;
       let logoLoaded = false;
 
@@ -653,7 +669,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       }
 
       if (!logoLoaded) {
-        const logoGrad = ctx.createLinearGradient(394, 149, 506, 261);
+        const logoGrad = ctx.createLinearGradient(394, 156, 506, 268);
         logoGrad.addColorStop(0, '#4f46e5');
         logoGrad.addColorStop(1, '#6366f1');
         ctx.fillStyle = logoGrad;
@@ -666,33 +682,31 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
         ctx.fillText(String(provider.business_name || 'ع').trim().charAt(0), 450, logoCenterY + 16);
       }
 
-      // إطار دائري أنيق حول الشعار
       ctx.strokeStyle = '#c7d2fe';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(450, logoCenterY, logoRadius + 4, 0, Math.PI * 2);
       ctx.stroke();
 
-      // اسم المحل
+      // اسم المحل والمدينة
       ctx.fillStyle = '#0f172a';
       ctx.font = '900 44px Cairo, sans-serif';
-      ctx.fillText(provider.business_name || 'احجز موعدك الآن', 450, 316);
+      ctx.fillText(provider.business_name || 'احجز موعدك الآن', 450, 322);
 
-      // اسم المدينة إن وجد
       if (provider.city) {
         ctx.fillStyle = '#64748b';
         ctx.font = 'bold 24px Cairo, sans-serif';
-        ctx.fillText(provider.city, 450, 358);
+        ctx.fillText(provider.city, 450, 364);
       }
 
       // نص الدعوة
       ctx.fillStyle = '#312e81';
       ctx.font = 'bold 27px Cairo, sans-serif';
-      ctx.fillText('امسح الرمز بكاميرا هاتفك لحجز موعدك القادم', 450, 418);
+      ctx.fillText('امسح الرمز بكاميرا هاتفك لحجز موعدك القادم', 450, 422);
 
-      // إطار رمز QR وزوايا التركيز
+      // 3. إطار رمز QR وزوايا التركيز الزمردية
       const qrBoxX = 215;
-      const qrBoxY = 455;
+      const qrBoxY = 458;
       const qrBoxSize = 470;
       ctx.fillStyle = '#f8faff';
       ctx.beginPath();
@@ -703,7 +717,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      // زوايا تركيز زمردية أنيقة حول رمز QR
       const cLen = 36;
       ctx.strokeStyle = '#10b981';
       ctx.lineWidth = 7;
@@ -743,26 +756,26 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
         img.src = qrDataUrl;
       });
 
-      // خطوات سريعة في الأسفل
+      // 4. خطوات الحجز السريع في الأسفل
       ctx.fillStyle = '#ecfdf5';
       ctx.beginPath();
-      ctx.roundRect(110, 965, 680, 125, 22);
+      ctx.roundRect(110, 965, 680, 120, 22);
       ctx.fill();
 
       ctx.fillStyle = '#065f46';
       ctx.font = 'bold 23px Cairo, sans-serif';
-      ctx.fillText('امسح الرمز  •  اختر الخدمة والوقت  •  استلم تذكرتك', 450, 1018);
+      ctx.fillText('امسح الرمز  •  اختر الخدمة والوقت  •  استلم تذكرتك', 450, 1016);
       ctx.font = '600 21px Cairo, sans-serif';
       ctx.fillStyle = '#047857';
-      ctx.fillText('حجز مضمون وبدون انتظار في الطابور', 450, 1062);
+      ctx.fillText('حجز مضمون وبدون انتظار في الطابور', 450, 1058);
 
-      // ذيل البطاقة (رقم هاتف المحل أو عبارة ترحيبية بدل الرابط الطويل)
+      // 5. ذيل البطاقة (رقم الهاتف أو عبارة الحجز الفوري)
       ctx.fillStyle = '#4f46e5';
       ctx.font = 'bold 23px Cairo, sans-serif';
       const footerLine = provider.phone
-        ? `للاستفسار: ${provider.phone}  •  الحجز متاح 24/7`
-        : 'الحجز متاح على مدار الساعة عبر مسح الرمز';
-      ctx.fillText(footerLine, 450, 1165);
+        ? `واتساب / هاتف: ${provider.phone}  •  حجز فوري 24/7`
+        : 'حجز فوري ومؤمّن عبر منصة عربون 24/7';
+      ctx.fillText(footerLine, 450, 1162);
 
       const link = document.createElement('a');
       link.download = `qr-poster-${provider.slug || '3arboon'}.png`;
