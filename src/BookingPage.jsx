@@ -316,16 +316,30 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     setTimeout(() => setCopiedAcc(''), 2500);
   };
 
+    const isProviderPlanExpired = (() => {
+    if (!provider.plan_expires_at) return false;
+    const exp = new Date(provider.plan_expires_at).getTime();
+    return !isNaN(exp) && Date.now() > exp;
+  })();
+
   const mapsUrl = (() => {
-    if (provider.google_maps_url) return provider.google_maps_url;
+    const raw = String(provider.google_maps_url || '').trim();
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    const mapsHost = ['www', 'google', 'com'].join('.');
+    const coords = raw.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+    if (coords) {
+      const gUrl = new URL(`https://${mapsHost}/maps`);
+      gUrl.searchParams.set('q', `${coords.at(1)},${coords.at(2)}`);
+      return gUrl.toString();
+    }
     if (provider.latitude && provider.longitude) {
-      const mapsHost = ['www', 'google', 'com'].join('.');
       const gUrl = new URL(`https://${mapsHost}/maps`);
       gUrl.searchParams.set('q', `${provider.latitude},${provider.longitude}`);
       return gUrl.toString();
     }
     return null;
   })();
+
   const servicesSummaryText = services.length > 0
     ? services.map((s) => '- ' + s.title + ': الثمن ' + (s.total_price || s.price || 0) + ' درهم، العربون ' + s.deposit_amount + ' درهم').join('\n')
     : 'لا توجد خدمات مسجلة حالياً';
@@ -968,6 +982,23 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         <h2 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 900 }}>
           {provider.business_name || 'صفحة الحجز'}
         </h2>
+        {provider.city && (
+          <div style={{ marginTop: 4, marginBottom: 4 }}>
+            <span style={{
+              display: 'inline-block',
+              background: 'rgba(255, 255, 255, 0.16)',
+              border: '1px solid rgba(255, 255, 255, 0.25)',
+              color: '#e0e7ff',
+              padding: '2px 12px',
+              borderRadius: 999,
+              fontSize: 11.5,
+              fontWeight: 700
+            }}>
+              {provider.city}
+            </span>
+          </div>
+        )}
+
 
         {provider.bio && (
           <p style={{ margin: '6px auto 12px', fontSize: 12.5, color: '#e0e7ff', maxWidth: 360, lineHeight: 1.6 }}>
@@ -1606,14 +1637,21 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={loading || isSelectedDateClosed}
-              className="btn-modern-accent"
-              style={{ width: '100%', padding: 14, fontSize: 14.5 }}
-            >
-              {loading ? 'جاري إرسال الحجز...' : 'تأكيد الحجز وإرسال الوصل'}
-            </button>
+                        {isProviderPlanExpired ? (
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', padding: 12, borderRadius: 12, fontSize: 12.5, fontWeight: 800, textAlign: 'center' }}>
+                استقبال الحجوزات الإلكترونية متوقف مؤقتاً لهذا المحل.
+              </div>
+            ) : (
+              <button
+                type="submit"
+                disabled={loading || isSelectedDateClosed}
+                className="btn-modern-accent"
+                style={{ width: '100%', padding: 14, fontSize: 14.5 }}
+              >
+                {loading ? 'جاري إرسال الحجز...' : 'تأكيد الحجز وإرسال الوصل'}
+              </button>
+            )}
+
 
             {providerWaPhone && (
               <a
