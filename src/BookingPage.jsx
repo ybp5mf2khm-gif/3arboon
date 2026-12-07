@@ -1343,7 +1343,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               type="date"
               min={new Date().toISOString().split('T').at(0)}
               value={date}
-              onChange={(e) => handleDateChange(e.target.value)}
+             onChange={(e) => { setDate(e.target.value); setTime(''); setSelectedHour(''); setSelectedMinute(''); setTimeNotice(null); }}
               className="input-modern"
               style={{ background: '#ffffff', marginBottom: 12, fontWeight: 700 }}
               required
