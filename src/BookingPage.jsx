@@ -1333,42 +1333,40 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </select>
             </div>
           )}
-          <div style={{ marginBottom: 18 }}>
-            <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 6 }}>
+                  {/* الخطوة 2: التاريخ والوقت */}
+          <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
+            <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 10 }}>
               2. اختر التاريخ والساعة
-            </label>
+            </strong>
+
             <input
               type="date"
               min={new Date().toISOString().split('T').at(0)}
               value={date}
-              onChange={(e) => {
-                setDate(e.target.value);
-                setTime('');
-                setSelectedHour('');
-                setSelectedMinute('00');
-                setTimeNotice(null);
-              }}
+              onChange={(e) => handleDateChange(e.target.value)}
               className="input-modern"
-              style={{ marginBottom: 12 }}
+              style={{ background: '#ffffff', marginBottom: 12, fontWeight: 700 }}
               required
             />
 
             {date && isSelectedDateClosed && (
-              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', padding: 12, borderRadius: 12, fontSize: 12.5, fontWeight: 700, marginBottom: 10 }}>
-                المحل مغلق في هذا اليوم (عطلة). يرجى اختيار تاريخ آخر.
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', padding: 11, borderRadius: 12, fontSize: 12.5, fontWeight: 800, textAlign: 'center' }}>
+                عذراً، هذا اليوم عطلة رسمية للمحل. يرجى اختيار تاريخ آخر.
               </div>
             )}
 
             {date && !isSelectedDateClosed && (
-              <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 14 }}>
+              <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <label style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
-                    {checkingSlots ? 'جاري فحص المواعيد...' : 'حدد الساعة والدقيقة (نظام 24 ساعة):'}
-                  </label>
-                  <span style={{ background: '#eef2ff', color: '#4f46e5', border: '1px solid #c7d2fe', padding: '2px 9px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, direction: 'ltr' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#334155' }}>
+                    {checkingSlots ? 'جاري فحص المواعيد...' : 'أوقات العمل المتاحة:'}
+                  </span>
+                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#4f46e5', fontFamily: 'monospace' }}>
                     {effectiveStart} — {effectiveEnd}
                   </span>
-                               {(() => {
+                </div>
+
+                {(() => {
                   const morningSlots = [];
                   const afternoonSlots = [];
 
@@ -1381,22 +1379,18 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                         cMins <= timeToMinutes(effectiveEnd) &&
                         !bookedTimes.includes(candidate)
                       ) {
-                        if (Number(hh) < 13) {
-                          morningSlots.push(candidate);
-                        } else {
-                          afternoonSlots.push(candidate);
-                        }
+                        if (Number(hh) < 13) morningSlots.push(candidate);
+                        else afternoonSlots.push(candidate);
                       }
                     });
                   });
 
                   const suggestedMorning = morningSlots.slice(0, 2);
                   const suggestedAfternoon = afternoonSlots.slice(0, 2);
-                  const hasAnySmartSlots = suggestedMorning.length > 0 || suggestedAfternoon.length > 0;
 
                   return (
                     <div>
-                      {hasAnySmartSlots ? (
+                      {(suggestedMorning.length > 0 || suggestedAfternoon.length > 0) ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 10 }}>
                           {suggestedMorning.length > 0 && (
                             <div>
@@ -1424,8 +1418,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                                         fontSize: 14,
                                         fontWeight: 900,
                                         fontFamily: 'monospace',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.16s ease'
+                                        cursor: 'pointer'
                                       }}
                                     >
                                       {slot}
@@ -1462,8 +1455,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                                         fontSize: 14,
                                         fontWeight: 900,
                                         fontFamily: 'monospace',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.16s ease'
+                                        cursor: 'pointer'
                                       }}
                                     >
                                       {slot}
@@ -1566,46 +1558,15 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   );
                 })()}
 
-
-                {timeNotice && (
-                  <div
-                    style={{
-                      marginTop: 10,
-                      padding: '10px 12px',
-                      borderRadius: 12,
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      background: '#fffbeb',
-                      border: '1px solid #fde68a',
-                      color: '#92400e'
-                    }}
-                  >
-                    <div>{timeNotice.text}</div>
-
-                    {timeNotice.suggested ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const [sH, sM] = timeNotice.suggested.split(':');
-                          setSelectedHour(sH);
-                          setSelectedMinute(sM);
-                          setTime(timeNotice.suggested);
-                          setTimeNotice(null);
-                        }}
-                        className="btn-modern-accent"
-                        style={{ marginTop: 8, width: '100%', padding: '9px 12px', fontSize: 12.5 }}
-                      >
-                        اختيار أقرب وقت متاح ({timeNotice.suggested})
-                      </button>
-                    ) : (
-                      <div style={{ marginTop: 4, fontSize: 11.5, color: '#b91c1c' }}>
-                        جميع مواعيد هذا اليوم ممتلئة بالكامل، يرجى اختيار يوم آخر.
-                      </div>
-                    )}
+                {time && (
+                  <div style={{ marginTop: 10, padding: '8px 12px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 10, fontSize: 12.5, fontWeight: 800, color: '#065f46', textAlign: 'center' }}>
+                    تم اختيار الموعد: <span style={{ fontFamily: 'monospace' }}>{date}</span> الساعة <span style={{ fontFamily: 'monospace' }}>{time}</span>
                   </div>
+                )}
+              </div>
             )}
           </div>
-                </div>
+
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
             <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
               3. البيانات الشخصية وتحويل العربون
