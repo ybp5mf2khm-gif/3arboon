@@ -66,6 +66,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const [suggestingServices, setSuggestingServices] = useState(false);
   const [suggestedServices, setSuggestedServices] = useState([]);
   const [addingSuggestedIdx, setAddingSuggestedIdx] = useState(null);
+  const [scanningMenuImg, setScanningMenuImg] = useState(false);
 
   const [analyzingStats, setAnalyzingStats] = useState(false);
   const [statsAdvice, setStatsAdvice] = useState('');
@@ -410,6 +411,51 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       setSuggestingServices(false);
     }
   };
+    const handleScanMenuImageAI = async (e) => {
+    const file = e.target.files ? e.target.files.item(0) : null;
+    if (!file) return;
+    setScanningMenuImg(true);
+    setSuggestedServices([]);
+
+    try {
+      const base64Data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || '');
+          const commaIdx = res.indexOf(',');
+          resolve(commaIdx !== -1 ? res.slice(commaIdx + 1) : res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: {
+          action: 'extract_services_from_image',
+          imageBase64: base64Data,
+          mimeType: file.type || 'image/jpeg'
+        }
+      });
+
+      if (error) throw error;
+      if (data && data.error) throw new Error(data.error);
+      if (data && data.result) {
+        const cleanJson = data.result.replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(cleanJson);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setSuggestedServices(parsed);
+        } else {
+          alert('لم يتم العثور على خدمات وأسعار واضحة في الصورة. جرب صورة أوضح.');
+        }
+      }
+    } catch (err) {
+      alert('تعذر قراءة قائمة الأسعار: ' + err.message);
+    } finally {
+      setScanningMenuImg(false);
+      e.target.value = '';
+    }
+  };
+
 
   const handleAddSuggestedService = async (srv, idx) => {
     setAddingSuggestedIdx(idx);
@@ -2156,6 +2202,34 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 >
                   {suggestingServices ? 'جاري...' : 'اقتراح'}
                 </button>
+              </div>
+              <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed #c7d2fe' }}>
+                <label
+                  className="btn-modern-secondary"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    width: '100%',
+                    padding: '10px 12px',
+                    fontSize: 12.5,
+                    color: '#4f46e5',
+                    borderColor: '#c7d2fe',
+                    background: '#ffffff',
+                    boxSizing: 'border-box',
+                    cursor: scanningMenuImg ? 'wait' : 'pointer'
+                  }}
+                >
+                  <span>{scanningMenuImg ? 'جاري قراءة الخدمات من الصورة بالذكاء الاصطناعي...' : 'استيراد الخدمات من صورة قائمة الأسعار'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={scanningMenuImg}
+                    onChange={handleScanMenuImageAI}
+                    style={{ display: 'none' }}
+                  />
+                </label>
               </div>
 
               {suggestedServices.length > 0 && (
