@@ -35,6 +35,114 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [bookedTimes, setBookedTimes] = useState([]);
   const [checkingSlots, setCheckingSlots] = useState(false);
   const [showCustomTime, setShowCustomTime] = useState(false);
+  const [isListeningVoice, setIsListeningVoice] = useState(false);
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [parsingVoice, setParsingVoice] = useState(false);
+  const [voiceSummary, setVoiceSummary] = useState('');
+  const mediaRecorderRef = React.useRef(null);
+  const audioChunksRef = React.useRef([]);
+
+  const handleToggleVoiceBooking = async () => {
+    if (isListeningVoice && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setIsListeningVoice(false);
+      return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return alert('متصفحك لا يدعم تسجيل الصوت.');
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (audioBlob.size < 500) return;
+
+        setParsingVoice(true);
+        try {
+          const base64Audio = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const res = String(reader.result || '');
+              const idx = res.indexOf(',');
+              resolve(idx !== -1 ? res.slice(idx + 1) : res);
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(audioBlob);
+          });
+
+          const todayIso = new Date().toISOString().split('T').at(0);
+          const srvListStr = (services || [])
+            .map((s) => `ID: ${s.id} | الاسم: ${s.title} | الثمن: ${s.total_price} درهم`)
+            .join('\n');
+          const stfListStr = (staffList || [])
+            .map((st) => `ID: ${st.id} | الاسم: ${st.name} | التخصص: ${st.specialty || ''}`)
+            .join('\n');
+
+          const { data, error } = await supabase.functions.invoke('ai-assistant', {
+            body: {
+              action: 'parse_voice_booking',
+              audioBase64: base64Audio,
+              mimeType: audioBlob.type || 'audio/webm',
+              todayIso,
+              availableServices: srvListStr,
+              availableStaff: stfListStr
+            }
+          });
+
+          if (error) throw error;
+          if (data?.error) throw new Error(data.error);
+
+          const cleanJson = String(data?.result || '{}').replace(/```json|```/gi, '').trim();
+          const parsed = JSON.parse(cleanJson);
+
+          if (parsed.transcript) setVoiceTranscript(parsed.transcript);
+          if (parsed.service_id && services.some((s) => String(s.id) === String(parsed.service_id))) {
+            setServiceId(String(parsed.service_id));
+          }
+          if (parsed.staff_id && typeof setSelectedStaffId === 'function') {
+            setSelectedStaffId(String(parsed.staff_id));
+          }
+          if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) {
+            setDate(parsed.date);
+          }
+          if (parsed.time && /^\d{2}:\d{2}$/.test(parsed.time)) {
+            const [hh, mm] = parsed.time.split(':');
+            handleDropdownTimeChange(hh, mm);
+          }
+          if (parsed.client_name && typeof setClientName === 'function') {
+            setClientName(parsed.client_name);
+          }
+          if (parsed.client_phone && typeof setClientPhone === 'function') {
+            setClientPhone(parsed.client_phone);
+          }
+
+          setVoiceSummary(parsed.summary || 'تم تعبئة بيانات الحجز من طلبك الصوتي بنجاح.');
+        } catch (err) {
+          alert('تعذر تحليل الصوت: ' + err.message);
+        } finally {
+          setParsingVoice(false);
+        }
+      };
+
+      setVoiceTranscript('');
+      setVoiceSummary('');
+      recorder.start();
+      setIsListeningVoice(true);
+    } catch {
+      alert('يرجى السماح للمتصفح بالوصول إلى الميكروفون للتحدث.');
+    }
+  };
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -1252,6 +1360,46 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         </div>
 
         <form onSubmit={handleSubmit}>
+             {/* الحجز الصوتي الذكي الأوتوماتيكي */}
+          <div style={{ background: 'linear-gradient(135deg, #eef2ff 0%, #f8faff 100%)', border: '1.5px solid #c7d2fe', borderRadius: 16, padding: 14, marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div>
+                <strong style={{ display: 'block', fontSize: 13, color: '#312e81' }}>
+                  الحجز الصوتي الذكي
+                </strong>
+                <span style={{ fontSize: 11, color: '#64748b' }}>
+                  تحدث بأي لغة (دارجة، عربية، فرنسية، إنجليزية) وسنملأ الحجز تلقائياً
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={parsingVoice}
+                onClick={handleToggleVoiceBooking}
+                className={isListeningVoice ? 'btn-modern-accent' : 'btn-modern-primary'}
+                style={{ padding: '9px 14px', fontSize: 12, whiteSpace: 'nowrap' }}
+              >
+                {isListeningVoice ? 'إيقاف وإرسال' : parsingVoice ? 'جاري التحليل...' : 'تحدث لحجز موعد'}
+              </button>
+            </div>
+
+            {isListeningVoice && (
+              <div style={{ marginTop: 8, fontSize: 11.5, fontWeight: 800, color: '#059669' }}>
+                جاري التسجيل... اذكر الخدمة واليوم والساعة ثم اضغط "إيقاف وإرسال"
+              </div>
+            )}
+
+            {voiceTranscript && (
+              <div style={{ marginTop: 8, background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 10, padding: '7px 10px', fontSize: 12, color: '#334155' }}>
+                <strong>ما قلته:</strong> "{voiceTranscript}"
+              </div>
+            )}
+
+            {voiceSummary && (
+              <div style={{ marginTop: 6, background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 10, padding: '7px 10px', fontSize: 12, fontWeight: 800, color: '#065f46' }}>
+                ✓ {voiceSummary}
+              </div>
+            )}
+          </div>
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
               1. اختر الخدمة المطلوبة
