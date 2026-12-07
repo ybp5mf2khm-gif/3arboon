@@ -6,6 +6,7 @@ export default function RegisterPage({ onCancel }) {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [bizName, setBizName] = useState('');
+  const [city, setCity] = useState('');
   const [slug, setSlug] = useState('');
 
   const [logoFile, setLogoFile] = useState(null);
@@ -42,8 +43,9 @@ export default function RegisterPage({ onCancel }) {
         const lat = Number(position.coords.latitude).toFixed(6);
         const lng = Number(position.coords.longitude).toFixed(6);
         const domain = ['www', 'google', 'com'].join('.');
-        const base = 'https://' + domain + '/maps/search/?api=1&query=';
-        setGoogleMapsUrl(base + lat + ',' + lng);
+        const u = new URL(`https://${domain}/maps`);
+        u.searchParams.set('q', `${lat},${lng}`);
+        setGoogleMapsUrl(u.toString());
         alert('تم تحديد موقعك وإنشاء الرابط بنجاح');
       },
       () => {
@@ -53,7 +55,6 @@ export default function RegisterPage({ onCancel }) {
       { enableHighAccuracy: true, timeout: 10000 }
     );
   };
-
   const handleRegister = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -78,6 +79,9 @@ export default function RegisterPage({ onCancel }) {
         }
       }
 
+      const cleanRib = rib.trim();
+      const defaultHours = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
+
       const { data: prov, error: pErr } = await supabase
         .from('providers')
         .insert([{
@@ -85,12 +89,15 @@ export default function RegisterPage({ onCancel }) {
           email: cleanEmail,
           phone: phone.trim(),
           business_name: bizName.trim(),
+          city: city.trim(),
           slug: cleanSlug,
           logo_url: uploadedLogoUrl,
           google_maps_url: googleMapsUrl.trim() || null,
           bio: bio.trim() || null,
           bank_name: bankName,
-          rib: rib.trim(),
+          rib: cleanRib,
+          payment_methods: [{ bank: bankName, account: cleanRib }],
+          working_hours: defaultHours,
           pin_code: pin.trim(),
           is_active: false
         }])
@@ -156,7 +163,7 @@ export default function RegisterPage({ onCancel }) {
           {/* القسم 1: بيانات صاحب المشروع */}
           <div style={sectionCard}>
             <div style={{ fontWeight: 800, fontSize: 14.5, color: '#312e81', marginBottom: 12 }}>
-              1. بيانات صاحب المشروع
+              1. بيانات صاحب المشروع والمدينة
             </div>
 
             <label style={labelStyle}>الاسم الكامل لصاحب المشروع *</label>
@@ -203,6 +210,40 @@ export default function RegisterPage({ onCancel }) {
               required
             />
 
+            <label style={labelStyle}>المدينة *</label>
+            <input
+              type="text"
+              list="arboon-register-cities"
+              placeholder="اختر أو اكتب مدينتك (مثال: مراكش، الدار البيضاء...)"
+              className="input-modern"
+              style={{ background: '#ffffff', marginBottom: 12 }}
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              required
+            />
+            <datalist id="arboon-register-cities">
+              <option value="الدار البيضاء" />
+              <option value="الرباط" />
+              <option value="مراكش" />
+              <option value="طنجة" />
+              <option value="فاس" />
+              <option value="أكادير" />
+              <option value="مكناس" />
+              <option value="وجدة" />
+              <option value="القنيطرة" />
+              <option value="تطوان" />
+              <option value="سلا" />
+              <option value="المحمدية" />
+              <option value="الجديدة" />
+              <option value="بني ملال" />
+              <option value="الناظور" />
+              <option value="العيون" />
+              <option value="خريبكة" />
+              <option value="آسفي" />
+              <option value="تازة" />
+              <option value="الحسيمة" />
+            </datalist>
+
             <label style={labelStyle}>الرابط المختصر (بالحروف الإنجليزية بدون فراغات) *</label>
             <input
               type="text"
@@ -215,7 +256,7 @@ export default function RegisterPage({ onCancel }) {
             />
             {cleanSlugPreview && (
               <div style={{ fontSize: 11.5, color: '#4f46e5', background: '#eef2ff', border: '1px solid #c7d2fe', padding: '6px 10px', borderRadius: 9, direction: 'ltr', textAlign: 'left', fontFamily: 'monospace' }}>
-                3arboon.ma/?p=<strong>{cleanSlugPreview}</strong>
+                {window.location.origin}/?p=<strong>{cleanSlugPreview}</strong>
               </div>
             )}
           </div>
@@ -272,6 +313,7 @@ export default function RegisterPage({ onCancel }) {
               onChange={(e) => setBio(e.target.value)}
             />
           </div>
+
           {/* القسم 3: الحساب البنكي والرمز السري */}
           <div style={sectionCard}>
             <div style={{ fontWeight: 800, fontSize: 14.5, color: '#312e81', marginBottom: 12 }}>
@@ -286,15 +328,18 @@ export default function RegisterPage({ onCancel }) {
               onChange={(e) => setBankName(e.target.value)}
             >
               <option value="CIH Bank">CIH Bank</option>
-              <option value="Attijariwafa Bank">التجاري وفا بنك</option>
-              <option value="Banque Populaire">البنك الشعبي</option>
+              <option value="التجاري وفا بنك">التجاري وفا بنك</option>
+              <option value="البنك الشعبي">البنك الشعبي</option>
+              <option value="Bank of Africa (BMCE)">Bank of Africa (BMCE)</option>
+              <option value="البريد بنك">البريد بنك</option>
               <option value="CashPlus / Wafacash">كاش بلوس / وفاكاش</option>
+              <option value="Orange Money / inwi money">أورنج موني / إنوي موني</option>
             </select>
 
-            <label style={labelStyle}>رقم الحساب البنكي (RIB) *</label>
+            <label style={labelStyle}>رقم الحساب البنكي (RIB) أو رقم الهاتف *</label>
             <input
               type="text"
-              placeholder="24 رقماً"
+              placeholder="24 رقماً أو رقم الهاتف"
               className="input-modern"
               style={{ background: '#ffffff', direction: 'ltr', textAlign: 'left', marginBottom: 12 }}
               value={rib}
