@@ -1,4 +1,3 @@
-
 import { supabase } from './supabaseClient';
 import { generateQrDataUrl } from './qrGenerator';
 import React, { useState, useEffect } from 'react';
@@ -17,23 +16,23 @@ export default function ClientPage({ onBack }) {
   const [offerQuery, setOfferQuery] = useState('');
   const [aiOfferReply, setAiOfferReply] = useState('');
   const [searchingOffers, setSearchingOffers] = useState(false);
-    const [rescheduleId, setRescheduleId] = useState(null);
+  const [rescheduleId, setRescheduleId] = useState(null);
   const [newBookingDate, setNewBookingDate] = useState('');
   const [newBookingTime, setNewBookingTime] = useState('');
   const [updatingBooking, setUpdatingBooking] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [ticketQrUrl, setTicketQrUrl] = useState('');
 
-useEffect(() => {
-  if (!selectedTicket) {
-    setTicketQrUrl('');
-    return;
-  }
-  const code = '3RB-' + String(selectedTicket.id).slice(0, 8).toUpperCase();
-  generateQrDataUrl(code)
-    .then((url) => setTicketQrUrl(url))
-    .catch(() => setTicketQrUrl(''));
-}, [selectedTicket]);
+  useEffect(() => {
+    if (!selectedTicket) {
+      setTicketQrUrl('');
+      return;
+    }
+    const code = '3RB-' + String(selectedTicket.id).slice(0, 8).toUpperCase();
+    generateQrDataUrl(code)
+      .then((url) => setTicketQrUrl(url))
+      .catch(() => setTicketQrUrl(''));
+  }, [selectedTicket]);
 
   useEffect(() => {
     try {
@@ -48,8 +47,7 @@ useEffect(() => {
     } catch {}
   }, []);
 
-
-   const loadClientData = async (clientPhone) => {
+  const loadClientData = async (clientPhone) => {
     const cleanPhone = String(clientPhone || '').replace(/\s+/g, '');
 
     const { data: bks } = await supabase.rpc('get_client_bookings_by_phone', {
@@ -73,11 +71,10 @@ useEffect(() => {
 
     const { data: activeProvs } = await supabase
       .from('providers')
-      .select('id, business_name, slug, bio, logo_url, google_maps_url, latitude, longitude, services(id, title, total_price, deposit_amount)')
+      .select('id, business_name, city, slug, bio, logo_url, google_maps_url, latitude, longitude, services(id, title, total_price, deposit_amount)')
       .eq('is_active', true);
     setOffers(activeProvs || []);
   };
-
   const handleRegister = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -100,7 +97,7 @@ useEffect(() => {
       }
 
       setClient(res.client);
-          localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
+      localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
       await loadClientData(cleanPhone);
     } catch (err) {
       alert(err.message);
@@ -130,7 +127,7 @@ useEffect(() => {
       }
 
       setClient(res.client);
-          localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
+      localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
       await loadClientData(cleanPhone);
     } catch (err) {
       alert(err.message);
@@ -138,7 +135,6 @@ useEffect(() => {
       setLoading(false);
     }
   };
-
 
   const handleSmartOfferSearch = async (e) => {
     e.preventDefault();
@@ -151,7 +147,7 @@ useEffect(() => {
     try {
       const offersText = offers.map((p) => {
         const srvs = (p.services || []).map((s) => s.title + ' (' + s.total_price + ' درهم، عربون ' + s.deposit_amount + ' درهم)').join('، ');
-        return '- ' + p.business_name + ': ' + (srvs || 'خدمات متنوعة');
+        return '- ' + p.business_name + (p.city ? ' (' + p.city + ')' : '') + ': ' + (srvs || 'خدمات متنوعة');
       }).join('\n');
 
       const { data, error } = await supabase.functions.invoke('ai-assistant', {
@@ -174,64 +170,64 @@ useEffect(() => {
       setSearchingOffers(false);
     }
   };
+
   const handleRescheduleBooking = async (booking) => {
-  if (!newBookingDate || !newBookingTime) {
-    return alert('يرجى اختيار التاريخ والساعة الجديدة.');
-  }
-  setUpdatingBooking(true);
-  try {
-    const { data: res, error } = await supabase.rpc('update_client_booking_secure', {
-      p_booking_id: booking.id,
-      p_client_phone: client?.phone || '',
-      p_action: 'reschedule',
-      p_new_date: newBookingDate,
-      p_new_time: newBookingTime
-    });
+    if (!newBookingDate || !newBookingTime) {
+      return alert('يرجى اختيار التاريخ والساعة الجديدة.');
+    }
+    setUpdatingBooking(true);
+    try {
+      const { data: res, error } = await supabase.rpc('update_client_booking_secure', {
+        p_booking_id: booking.id,
+        p_client_phone: client?.phone || '',
+        p_action: 'reschedule',
+        p_new_date: newBookingDate,
+        p_new_time: newBookingTime
+      });
 
-    if (error) throw error;
-    if (res?.status === 'conflict') {
+      if (error) throw error;
+      if (res?.status === 'conflict') {
+        setUpdatingBooking(false);
+        return alert('عذراً، هذا التوقيت محجوز مسبقاً. يرجى اختيار ساعة أخرى.');
+      }
+      if (res?.status !== 'ok') {
+        throw new Error('تعذر التحقق من ملكية الحجز.');
+      }
+
+      alert('تم إرسال طلب تعديل الموعد إلى صاحب المحل بانتظار التأكيد.');
+      setRescheduleId(null);
+      if (client) await loadClientData(client.phone);
+    } catch {
+      alert('تعذر تعديل الموعد حالياً، يرجى المحاولة لاحقاً.');
+    } finally {
       setUpdatingBooking(false);
-      return alert('عذراً، هذا التوقيت محجوز مسبقاً. يرجى اختيار ساعة أخرى.');
     }
-    if (res?.status !== 'ok') {
-      throw new Error('تعذر التحقق من ملكية الحجز.');
+  };
+
+  const handleCancelBooking = async (booking) => {
+    if (!window.confirm('هل أنت متأكد من رغبتك في إلغاء هذا الموعد؟ سيتم تحرير التوقيت لزبون آخر.')) {
+      return;
     }
+    setUpdatingBooking(true);
+    try {
+      const { data: res, error } = await supabase.rpc('update_client_booking_secure', {
+        p_booking_id: booking.id,
+        p_client_phone: client?.phone || '',
+        p_action: 'cancel'
+      });
 
-    alert('تم إرسال طلب تعديل الموعد إلى صاحب المحل بانتظار التأكيد.');
-    setRescheduleId(null);
-    if (client) await loadClientData(client.phone);
-  } catch {
-    alert('تعذر تعديل الموعد حالياً، يرجى المحاولة لاحقاً.');
-  } finally {
-    setUpdatingBooking(false);
-  }
-};
+      if (error || res?.status !== 'ok') {
+        throw new Error('تعذر إلغاء الموعد');
+      }
 
-const handleCancelBooking = async (booking) => {
-  if (!window.confirm('هل أنت متأكد من رغبتك في إلغاء هذا الموعد؟ سيتم تحرير التوقيت لزبون آخر.')) {
-    return;
-  }
-  setUpdatingBooking(true);
-  try {
-    const { data: res, error } = await supabase.rpc('update_client_booking_secure', {
-      p_booking_id: booking.id,
-      p_client_phone: client?.phone || '',
-      p_action: 'cancel'
-    });
-
-    if (error || res?.status !== 'ok') {
-      throw new Error('تعذر إلغاء الموعد');
+      alert('تم إلغاء الموعد وإتاحة التوقيت.');
+      if (client) await loadClientData(client.phone);
+    } catch {
+      alert('تعذر إلغاء الموعد حالياً، يرجى المحاولة لاحقاً.');
+    } finally {
+      setUpdatingBooking(false);
     }
-
-    alert('تم إلغاء الموعد وإتاحة التوقيت.');
-    if (client) await loadClientData(client.phone);
-  } catch {
-    alert('تعذر إلغاء الموعد حالياً، يرجى المحاولة لاحقاً.');
-  } finally {
-    setUpdatingBooking(false);
-  }
-};
-
+  };
 
   const getWhatsAppProviderUrl = (b) => {
     const prov = b.providers;
@@ -242,23 +238,33 @@ const handleCancelBooking = async (booking) => {
 
     const srvTitle = b.services ? b.services.title : '';
     const msg = 'مرحبا ' + prov.business_name + '، أنا ' + (client ? client.full_name : '') + ' بخصوص حجزي (' + srvTitle + ') يوم ' + b.booking_date + ' الساعة ' + b.booking_time;
-    return 'https://wa.me' + ph + '?text=' + encodeURIComponent(msg);
+    const host = ['wa', 'me'].join('.');
+    return `https://${host}/${ph}?text=` + encodeURIComponent(msg);
   };
 
   const getMapsLink = (p) => {
     const raw = String(p.google_maps_url || '').trim();
     if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    const host = ['www', 'google', 'com'].join('.');
     const coords = raw.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
-    if (coords) return 'https://google.com' + coords.at(1) + ',' + coords.at(2);
-    if (p.latitude && p.longitude) return 'https://google.com' + p.latitude + ',' + p.longitude;
+    if (coords) {
+      const u = new URL(`https://${host}/maps`);
+      u.searchParams.set('q', `${coords.at(1)},${coords.at(2)}`);
+      return u.toString();
+    }
+    if (p.latitude && p.longitude) {
+      const u = new URL(`https://${host}/maps`);
+      u.searchParams.set('q', `${p.latitude},${p.longitude}`);
+      return u.toString();
+    }
     return null;
   };
-
   const pageFont = {
     fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
     direction: 'rtl',
     color: '#0f172a'
   };
+
   if (client) {
     const confirmedCount = myBookings.filter((b) => b.status === 'confirmed').length;
 
@@ -277,12 +283,11 @@ const handleCancelBooking = async (booking) => {
             </div>
             <button
               type="button"
-                          onClick={() => {
-              localStorage.removeItem('arboon_client_session');
-              setClient(null);
-              setPinCode('');
-            }}
-
+              onClick={() => {
+                localStorage.removeItem('arboon_client_session');
+                setClient(null);
+                setPinCode('');
+              }}
               className="btn-modern-secondary"
               style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)', padding: '7px 14px', fontSize: 12 }}
             >
@@ -404,16 +409,21 @@ const handleCancelBooking = async (booking) => {
                           )}
                           <div>
                             <strong style={{ display: 'block', fontSize: 15, fontWeight: 800, color: '#0f172a' }}>{prov.business_name}</strong>
-                            {mapsUrl && (
-                              <a
-                                href={mapsUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                style={{ display: 'inline-block', marginTop: 3, fontSize: 11.5, fontWeight: 700, color: '#4f46e5', textDecoration: 'none' }}
-                              >
-                                الموقع على الخريطة ↗
-                              </a>
-                            )}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 3 }}>
+                              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#64748b' }}>
+                                {prov.city ? prov.city : 'المغرب'}
+                              </span>
+                              {mapsUrl && (
+                                <a
+                                  href={mapsUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  style={{ fontSize: 11.5, fontWeight: 700, color: '#4f46e5', textDecoration: 'none' }}
+                                >
+                                  • الخريطة ↗
+                                </a>
+                              )}
+                            </div>
                           </div>
                         </div>
 
@@ -488,26 +498,27 @@ const handleCancelBooking = async (booking) => {
                           #{String(b.id).slice(0, 6).toUpperCase()}
                         </span>
                       </div>
-                       {b.status === 'confirmed' && (
-  <div style={{ marginTop: 10 }}>
-    {b.checked_in_at ? (
-      <div style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: 10, padding: '8px 10px', fontSize: 12, color: '#475569', fontWeight: 700, textAlign: 'center' }}>
-        ✓ تم استخدام هذه التذكرة وتسجيل الحضور
-      </div>
-    ) : (
-      <button
-        type="button"
-        onClick={() => setSelectedTicket(b)}
-        className="btn-modern-primary"
-        style={{ width: '100%', padding: '9px 12px', fontSize: 12.5 }}
-      >
-        عرض التذكرة الرقمية ورمز QR
-      </button>
-    )}
-  </div>
-)}
 
-                                            <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
+                      {b.status === 'confirmed' && (
+                        <div style={{ marginTop: 10 }}>
+                          {b.checked_in_at ? (
+                            <div style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: 10, padding: '8px 10px', fontSize: 12, color: '#475569', fontWeight: 700, textAlign: 'center' }}>
+                              ✓ تم استخدام هذه التذكرة وتسجيل الحضور
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTicket(b)}
+                              className="btn-modern-primary"
+                              style={{ width: '100%', padding: '9px 12px', fontSize: 12.5 }}
+                            >
+                              عرض التذكرة الرقمية ورمز QR
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
                         {waUrl && (
                           <a
                             href={waUrl}
@@ -562,7 +573,6 @@ const handleCancelBooking = async (booking) => {
                           </button>
                         )}
                       </div>
-
                       {rescheduleId === b.id && (
                         <div style={{ marginTop: 10, padding: 12, background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 12 }}>
                           <div style={{ fontSize: 12, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
@@ -596,7 +606,6 @@ const handleCancelBooking = async (booking) => {
                           </button>
                         </div>
                       )}
-
                     </div>
                   );
                 })
@@ -613,58 +622,57 @@ const handleCancelBooking = async (booking) => {
             العودة للصفحة الرئيسية
           </button>
         </div>
+
         {selectedTicket && (
-  <div
-    onClick={() => setSelectedTicket(null)}
-    style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.72)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
-  >
-    <div
-      onClick={(e) => e.stopPropagation()}
-      className="card-modern"
-      style={{ width: '100%', maxWidth: 360, background: '#ffffff', borderRadius: 20, padding: 20, textAlign: 'center' }}
-    >
-      <span style={{ display: 'inline-block', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', padding: '3px 12px', borderRadius: 999, fontSize: 11, fontWeight: 800, marginBottom: 8 }}>
-        تذكرة دخول صالحة لمرة واحدة
-      </span>
-      <h3 style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 900, color: '#0f172a' }}>
-        {selectedTicket.providers?.business_name || 'مشروع'}
-      </h3>
-      <div style={{ fontSize: 13, color: '#4f46e5', fontWeight: 800, marginBottom: 12 }}>
-        3RB-{String(selectedTicket.id).slice(0, 8).toUpperCase()}
-      </div>
+          <div
+            onClick={() => setSelectedTicket(null)}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.72)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="card-modern"
+              style={{ width: '100%', maxWidth: 360, background: '#ffffff', borderRadius: 20, padding: 20, textAlign: 'center' }}
+            >
+              <span style={{ display: 'inline-block', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', padding: '3px 12px', borderRadius: 999, fontSize: 11, fontWeight: 800, marginBottom: 8 }}>
+                تذكرة دخول صالحة لمرة واحدة
+              </span>
+              <h3 style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 900, color: '#0f172a' }}>
+                {selectedTicket.providers?.business_name || 'مشروع'}
+              </h3>
+              <div style={{ fontSize: 13, color: '#4f46e5', fontWeight: 800, marginBottom: 12 }}>
+                3RB-{String(selectedTicket.id).slice(0, 8).toUpperCase()}
+              </div>
 
-             {ticketQrUrl ? (
-     <img
-       src={ticketQrUrl}
-       alt="QR Ticket"
-       style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', padding: 8, background: '#ffffff', margin: '0 auto 12px', display: 'block' }}
-     />
-   ) : (
-     <div style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#64748b' }}>
-       جاري توليد الرمز...
-     </div>
-   )}
+              {ticketQrUrl ? (
+                <img
+                  src={ticketQrUrl}
+                  alt="QR Ticket"
+                  style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', padding: 8, background: '#ffffff', margin: '0 auto 12px', display: 'block' }}
+                />
+              ) : (
+                <div style={{ width: 170, height: 170, borderRadius: 12, border: '1px solid #e2e8f0', margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#64748b' }}>
+                  جاري توليد الرمز...
+                </div>
+              )}
 
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: 10, fontSize: 12.5, textAlign: 'right', marginBottom: 14, lineHeight: 1.7 }}>
+                <div><strong>الزبون:</strong> {selectedTicket.client_name}</div>
+                <div><strong>الخدمة:</strong> {selectedTicket.services?.title || '-'}</div>
+                {selectedTicket.staff_name && <div><strong>الأخصائي:</strong> {selectedTicket.staff_name}</div>}
+                <div><strong>الموعد:</strong> {selectedTicket.booking_date} الساعة {selectedTicket.booking_time}</div>
+              </div>
 
-      <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: 10, fontSize: 12.5, textAlign: 'right', marginBottom: 14, lineHeight: 1.7 }}>
-        <div><strong>الزبون:</strong> {selectedTicket.client_name}</div>
-        <div><strong>الخدمة:</strong> {selectedTicket.services?.title || '-'}</div>
-        {selectedTicket.staff_name && <div><strong>الأخصائي:</strong> {selectedTicket.staff_name}</div>}
-        <div><strong>الموعد:</strong> {selectedTicket.booking_date} الساعة {selectedTicket.booking_time}</div>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setSelectedTicket(null)}
-        className="btn-modern-secondary"
-        style={{ width: '100%', padding: 10, fontSize: 13 }}
-      >
-        إغلاق التذكرة
-      </button>
-    </div>
-  </div>
-)}
-
+              <button
+                type="button"
+                onClick={() => setSelectedTicket(null)}
+                className="btn-modern-secondary"
+                style={{ width: '100%', padding: 10, fontSize: 13 }}
+              >
+                إغلاق التذكرة
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
