@@ -588,7 +588,9 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     }
     window.open(buildWhatsAppBaseUrl('') + '?text=' + encodeURIComponent(textMsg), '_blank');
   };
-  const handleDownloadQrPoster = async () => {
+  const [generatingPoster, setGeneratingPoster] = useState(false);
+
+    const handleDownloadQrPoster = async () => {
     setGeneratingPoster(true);
     try {
       const qrDataUrl = await generateQrDataUrl(bookingLink);
@@ -615,35 +617,34 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       ctx.roundRect(52, 52, 796, 1176, 38);
       ctx.fill();
 
-      // 1. شعار منصة عربون الرسمي (/arboon-logo.png) في الأعلى
-      await new Promise((resolve) => {
-        const brandImg = new Image();
-        brandImg.onload = () => {
-          const maxH = 68;
-          const ratio = brandImg.width && brandImg.height ? brandImg.width / brandImg.height : 2.5;
-          const drawW = Math.min(260, Math.round(maxH * ratio));
-          ctx.drawImage(brandImg, 450 - drawW / 2, 76, drawW, maxH);
-          resolve();
-        };
-        brandImg.onerror = () => {
-          ctx.fillStyle = '#312e81';
-          ctx.font = '800 24px Cairo, sans-serif';
-          ctx.fillText('منصة عربون • 3ARBOON', 450, 118);
-          resolve();
-        };
-        brandImg.src = '/arboon-logo.png';
-      });
-
-      // خط فاصل ناعم تحت شعار المنصة
-      ctx.strokeStyle = '#e0e7ff';
-      ctx.lineWidth = 2;
+      // 1. شعار منصة عربون الرسمي في الأعلى (أيقونة نيلية مع نجمة ذهبية + اسم المنصة)
+      ctx.fillStyle = '#eef2ff';
       ctx.beginPath();
-      ctx.moveTo(220, 160);
-      ctx.lineTo(680, 160);
-      ctx.stroke();
+      ctx.roundRect(245, 82, 410, 54, 27);
+      ctx.fill();
+
+      const badgeGrad = ctx.createLinearGradient(594, 90, 632, 128);
+      badgeGrad.addColorStop(0, '#4f46e5');
+      badgeGrad.addColorStop(1, '#6366f1');
+      ctx.fillStyle = badgeGrad;
+      ctx.beginPath();
+      ctx.roundRect(594, 90, 38, 38, 10);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 22px Cairo, sans-serif';
+      ctx.fillText('ع', 613, 117);
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(627, 96, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#312e81';
+      ctx.font = '800 22px Cairo, sans-serif';
+      ctx.fillText('منصة عربون • 3ARBOON', 420, 117);
 
       // 2. شعار صاحب المحل (Logo) أو الحرف الأول
-      const logoCenterY = 236;
+      const logoCenterY = 212;
       const logoRadius = 56;
       let logoLoaded = false;
 
@@ -668,7 +669,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       }
 
       if (!logoLoaded) {
-        const logoGrad = ctx.createLinearGradient(394, 180, 506, 292);
+        const logoGrad = ctx.createLinearGradient(394, 156, 506, 268);
         logoGrad.addColorStop(0, '#4f46e5');
         logoGrad.addColorStop(1, '#6366f1');
         ctx.fillStyle = logoGrad;
@@ -690,23 +691,23 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       // اسم المحل والمدينة
       ctx.fillStyle = '#0f172a';
       ctx.font = '900 44px Cairo, sans-serif';
-      ctx.fillText(provider.business_name || 'احجز موعدك الآن', 450, 344);
+      ctx.fillText(provider.business_name || 'احجز موعدك الآن', 450, 322);
 
       if (provider.city) {
         ctx.fillStyle = '#64748b';
         ctx.font = 'bold 24px Cairo, sans-serif';
-        ctx.fillText(provider.city, 450, 384);
+        ctx.fillText(provider.city, 450, 364);
       }
 
       // نص الدعوة
       ctx.fillStyle = '#312e81';
       ctx.font = 'bold 27px Cairo, sans-serif';
-      ctx.fillText('امسح الرمز بكاميرا هاتفك لحجز موعدك القادم', 450, 440);
+      ctx.fillText('امسح الرمز بكاميرا هاتفك لحجز موعدك القادم', 450, 422);
 
       // 3. إطار رمز QR وزوايا التركيز الزمردية
-      const qrBoxX = 225;
-      const qrBoxY = 472;
-      const qrBoxSize = 450;
+      const qrBoxX = 215;
+      const qrBoxY = 458;
+      const qrBoxSize = 470;
       ctx.fillStyle = '#f8faff';
       ctx.beginPath();
       ctx.roundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 28);
@@ -716,7 +717,7 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      const cLen = 34;
+      const cLen = 36;
       ctx.strokeStyle = '#10b981';
       ctx.lineWidth = 7;
       ctx.lineCap = 'round';
@@ -755,23 +756,26 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
         img.src = qrDataUrl;
       });
 
-      // 4. خطوات الحجز السريع
+      // 4. خطوات الحجز السريع في الأسفل
       ctx.fillStyle = '#ecfdf5';
       ctx.beginPath();
-      ctx.roundRect(110, 960, 680, 115, 22);
+      ctx.roundRect(110, 965, 680, 120, 22);
       ctx.fill();
 
       ctx.fillStyle = '#065f46';
       ctx.font = 'bold 23px Cairo, sans-serif';
-      ctx.fillText('امسح الرمز  •  اختر الخدمة والوقت  •  استلم تذكرتك', 450, 1009);
+      ctx.fillText('امسح الرمز  •  اختر الخدمة والوقت  •  استلم تذكرتك', 450, 1016);
       ctx.font = '600 21px Cairo, sans-serif';
       ctx.fillStyle = '#047857';
-      ctx.fillText('حجز مضمون وبدون انتظار في الطابور', 450, 1049);
+      ctx.fillText('حجز مضمون وبدون انتظار في الطابور', 450, 1058);
 
-      // 5. عبارة شكر وتقدير في ذيل البطاقة (بدون رقم هاتف)
+      // 5. ذيل البطاقة (رقم الهاتف أو عبارة الحجز الفوري)
       ctx.fillStyle = '#4f46e5';
-      ctx.font = '800 24px Cairo, sans-serif';
-      ctx.fillText('شكراً لثقتكم بنا • يسعدنا دائماً خدمتكم بأفضل جودة', 450, 1155);
+      ctx.font = 'bold 23px Cairo, sans-serif';
+      const footerLine = provider.phone
+        ? `واتساب / هاتف: ${provider.phone}  •  حجز فوري 24/7`
+        : 'حجز فوري ومؤمّن عبر منصة عربون 24/7';
+      ctx.fillText(footerLine, 450, 1162);
 
       const link = document.createElement('a');
       link.download = `qr-poster-${provider.slug || '3arboon'}.png`;
@@ -783,6 +787,8 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       setGeneratingPoster(false);
     }
   };
+
+
   const upcomingReminders = bookings.filter((b) => {
     if (b.status !== 'confirmed' || b.reminder_sent) return false;
     if (!b.booking_date || !b.booking_time) return false;
