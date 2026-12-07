@@ -1603,8 +1603,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                       </div>
                     )}
                   </div>
-                )}
-              </div>
             )}
           </div>
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
