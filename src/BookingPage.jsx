@@ -34,6 +34,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [timeNotice, setTimeNotice] = useState(null);
   const [bookedTimes, setBookedTimes] = useState([]);
   const [checkingSlots, setCheckingSlots] = useState(false);
+  const [showCustomTime, setShowCustomTime] = useState(false);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -1367,9 +1368,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   <span style={{ background: '#eef2ff', color: '#4f46e5', border: '1px solid #c7d2fe', padding: '2px 9px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, direction: 'ltr' }}>
                     {effectiveStart} — {effectiveEnd}
                   </span>
-                </div>
-                {(() => {
-                  const quickSlots = [];
+                               {(() => {
+                  const morningSlots = [];
+                  const afternoonSlots = [];
+
                   hourOptions.forEach((hh) => {
                     ['00', '30'].forEach((mm) => {
                       const candidate = `${hh}:${mm}`;
@@ -1379,119 +1381,191 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                         cMins <= timeToMinutes(effectiveEnd) &&
                         !bookedTimes.includes(candidate)
                       ) {
-                        quickSlots.push(candidate);
+                        if (Number(hh) < 13) {
+                          morningSlots.push(candidate);
+                        } else {
+                          afternoonSlots.push(candidate);
+                        }
                       }
                     });
                   });
 
-                  if (quickSlots.length === 0) return null;
+                  const suggestedMorning = morningSlots.slice(0, 2);
+                  const suggestedAfternoon = afternoonSlots.slice(0, 2);
+                  const hasAnySmartSlots = suggestedMorning.length > 0 || suggestedAfternoon.length > 0;
 
                   return (
-                    <div style={{ marginBottom: 12 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', marginBottom: 6 }}>
-                        اختيار سريع لأقرب الأوقات المتاحة:
-                      </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, direction: 'ltr' }}>
-                        {quickSlots.slice(0, 8).map((slot) => {
-                          const isChosen = time === slot;
-                          return (
-                            <button
-                              key={slot}
-                              type="button"
-                              onClick={() => {
-                                const [sH, sM] = slot.split(':');
-                                handleDropdownTimeChange(sH, sM);
-                              }}
+                    <div>
+                      {hasAnySmartSlots ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 10 }}>
+                          {suggestedMorning.length > 0 && (
+                            <div>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', marginBottom: 5 }}>
+                                فترة الصباح (مواعيد مقترحة):
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, direction: 'ltr' }}>
+                                {suggestedMorning.map((slot) => {
+                                  const isChosen = time === slot;
+                                  return (
+                                    <button
+                                      key={slot}
+                                      type="button"
+                                      onClick={() => {
+                                        const [sH, sM] = slot.split(':');
+                                        handleDropdownTimeChange(sH, sM);
+                                        setShowCustomTime(false);
+                                      }}
+                                      style={{
+                                        padding: '10px 8px',
+                                        borderRadius: 12,
+                                        border: isChosen ? '2px solid #4f46e5' : '1px solid #c7d2fe',
+                                        background: isChosen ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : '#ffffff',
+                                        color: isChosen ? '#ffffff' : '#312e81',
+                                        fontSize: 14,
+                                        fontWeight: 900,
+                                        fontFamily: 'monospace',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.16s ease'
+                                      }}
+                                    >
+                                      {slot}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {suggestedAfternoon.length > 0 && (
+                            <div>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', marginBottom: 5 }}>
+                                فترة بعد الزوال (مواعيد مقترحة):
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, direction: 'ltr' }}>
+                                {suggestedAfternoon.map((slot) => {
+                                  const isChosen = time === slot;
+                                  return (
+                                    <button
+                                      key={slot}
+                                      type="button"
+                                      onClick={() => {
+                                        const [sH, sM] = slot.split(':');
+                                        handleDropdownTimeChange(sH, sM);
+                                        setShowCustomTime(false);
+                                      }}
+                                      style={{
+                                        padding: '10px 8px',
+                                        borderRadius: 12,
+                                        border: isChosen ? '2px solid #4f46e5' : '1px solid #c7d2fe',
+                                        background: isChosen ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : '#ffffff',
+                                        color: isChosen ? '#ffffff' : '#312e81',
+                                        fontSize: 14,
+                                        fontWeight: 900,
+                                        fontFamily: 'monospace',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.16s ease'
+                                      }}
+                                    >
+                                      {slot}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 12, fontWeight: 700, color: '#b91c1c', marginBottom: 8 }}>
+                          لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار تاريخ آخر.
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowCustomTime(!showCustomTime)}
+                        style={{
+                          width: '100%',
+                          background: 'transparent',
+                          border: '1px dashed #c7d2fe',
+                          borderRadius: 10,
+                          padding: '7px 10px',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: '#4f46e5',
+                          cursor: 'pointer',
+                          fontFamily: 'inherit',
+                          marginBottom: showCustomTime ? 10 : 0
+                        }}
+                      >
+                        {showCustomTime ? 'إخفاء اختيار الساعة المخصصة ▲' : 'أو اختر ساعة ودقيقة مخصصة ▼'}
+                      </button>
+
+                      {showCustomTime && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, direction: 'ltr', marginTop: 6 }}>
+                          <div style={{ flex: 1 }}>
+                            <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 3 }}>
+                              الساعة
+                            </span>
+                            <select
+                              value={selectedHour}
+                              onChange={(e) => handleDropdownTimeChange(e.target.value, selectedMinute)}
+                              className="input-modern"
                               style={{
-                                padding: '6px 11px',
-                                borderRadius: 10,
-                                border: isChosen ? '1.5px solid #4f46e5' : '1px solid #c7d2fe',
-                                background: isChosen ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : '#ffffff',
-                                color: isChosen ? '#ffffff' : '#312e81',
-                                fontSize: 12.5,
-                                fontWeight: 800,
+                                background: '#ffffff',
+                                fontSize: 16,
+                                fontWeight: 900,
+                                color: '#312e81',
+                                textAlign: 'center',
                                 fontFamily: 'monospace',
-                                cursor: 'pointer',
-                                transition: 'all 0.16s ease'
+                                cursor: 'pointer'
                               }}
                             >
-                              {slot}
-                            </button>
-                          );
-                        })}
-                      </div>
+                              <option value="">--</option>
+                              {hourOptions.map((hh) => (
+                                <option key={hh} value={hh}>{hh}</option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <span style={{ fontSize: 22, fontWeight: 900, color: '#4f46e5', marginTop: 16 }}>:</span>
+
+                          <div style={{ flex: 1 }}>
+                            <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 3 }}>
+                              الدقيقة
+                            </span>
+                            <select
+                              value={selectedMinute}
+                              disabled={!selectedHour}
+                              onChange={(e) => handleDropdownTimeChange(selectedHour, e.target.value)}
+                              className="input-modern"
+                              style={{
+                                background: '#ffffff',
+                                fontSize: 16,
+                                fontWeight: 900,
+                                color: '#312e81',
+                                textAlign: 'center',
+                                fontFamily: 'monospace',
+                                cursor: selectedHour ? 'pointer' : 'not-allowed',
+                                opacity: selectedHour ? 1 : 0.6
+                              }}
+                            >
+                              {minuteOptions.map((mm) => {
+                                const candidate = selectedHour ? `${selectedHour}:${mm}` : '';
+                                const isBusy = candidate && bookedTimes.includes(candidate);
+                                const isOut = candidate && (timeToMinutes(candidate) < timeToMinutes(effectiveStart) || timeToMinutes(candidate) > timeToMinutes(effectiveEnd));
+                                return (
+                                  <option key={mm} value={mm}>
+                                    {mm} {isBusy ? '(محجوز)' : isOut ? '(خارج الدوام)' : ''}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, direction: 'ltr' }}>
-                  <div style={{ flex: 1 }}>
-                    <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 3 }}>
-                      الساعة
-                    </span>
-                    <select
-                      value={selectedHour}
-                      onChange={(e) => handleDropdownTimeChange(e.target.value, selectedMinute)}
-                      className="input-modern"
-                      style={{
-                        background: '#ffffff',
-                        fontSize: 16,
-                        fontWeight: 900,
-                        color: '#312e81',
-                        textAlign: 'center',
-                        fontFamily: 'monospace',
-                        cursor: 'pointer'
-                      }}
-                      required
-                    >
-                      <option value="">--</option>
-                      {hourOptions.map((hh) => (
-                        <option key={hh} value={hh}>{hh}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <span style={{ fontSize: 22, fontWeight: 900, color: '#4f46e5', marginTop: 16 }}>:</span>
-
-                  <div style={{ flex: 1 }}>
-                    <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 3 }}>
-                      الدقيقة
-                    </span>
-                    <select
-                      value={selectedMinute}
-                      disabled={!selectedHour}
-                      onChange={(e) => handleDropdownTimeChange(selectedHour, e.target.value)}
-                      className="input-modern"
-                      style={{
-                        background: '#ffffff',
-                        fontSize: 16,
-                        fontWeight: 900,
-                        color: '#312e81',
-                        textAlign: 'center',
-                        fontFamily: 'monospace',
-                        cursor: selectedHour ? 'pointer' : 'not-allowed',
-                        opacity: selectedHour ? 1 : 0.6
-                      }}
-                    >
-                      {minuteOptions.map((mm) => {
-                        const candidate = selectedHour ? `${selectedHour}:${mm}` : '';
-                        const isBusy = candidate && bookedTimes.includes(candidate);
-                        const isOut = candidate && (timeToMinutes(candidate) < timeToMinutes(effectiveStart) || timeToMinutes(candidate) > timeToMinutes(effectiveEnd));
-                        return (
-                          <option key={mm} value={mm}>
-                            {mm} {isBusy ? '(محجوز)' : isOut ? '(خارج الدوام)' : ''}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                </div>
-
-                {time && (
-                  <div style={{ marginTop: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', padding: '8px 12px', borderRadius: 10, fontSize: 12.5, fontWeight: 700, textAlign: 'center' }}>
-                    الوقت المختار متاح: <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{time}</span>
-                  </div>
-                )}
 
                 {timeNotice && (
                   <div
