@@ -912,16 +912,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             >
               تحميل التذكرة كصورة (PNG)
             </button>
-
-                    {(() => {
+            {(() => {
               const calProps = getSmartCalendarProps(bookedInfo);
-              const detailsText =
-                `تذكرة حجز منصة عربون (${safeTicket})\n` +
-                `المحل: ${provider.business_name || ''}\n` +
-                `الخدمة: ${safeService}\n` +
-                `الموعد: ${safeDate} الساعة ${safeTime}` +
-                (mapsUrl ? `\nالموقع على الخريطة: ${mapsUrl}` : '');
-
               return (
                 <>
                   <a
@@ -935,21 +927,22 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                     إضافة للتقويم (تذكير قبل الموعد بساعتين)
                   </a>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(detailsText);
-                      alert('تم نسخ تفاصيل الموعد وموقع المحل بنجاح.');
-                    }}
-                    className="btn-modern-secondary"
-                    style={{ width: '100%' }}
-                  >
-                    نسخ تفاصيل الموعد والموقع
-                  </button>
+                  {mapsUrl && (
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-modern-secondary"
+                      style={{ display: 'block', textAlign: 'center', textDecoration: 'none' }}
+                    >
+                      فتح موقع المحل على الخريطة ↗
+                    </a>
+                  )}
                 </>
               );
             })()}
 
+                
 
             {providerWaPhone && (
               <a
