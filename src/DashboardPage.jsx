@@ -538,9 +538,9 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     try {
       const ext = file.name.split('.').pop();
       const fileName = 'logos/' + provider.id + '_' + Date.now() + '.' + ext;
-      const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, file);
+      const { error: upErr } = await supabase.storage.from('public-assets').upload(fileName, file);
       if (upErr) throw upErr;
-      const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
+      const { data: urlData } = supabase.storage.from('public-assets').getPublicUrl(fileName);
       setLogoUrl(urlData.publicUrl);
       alert('تم رفع الشعار بنجاح. يرجى الضغط على "حفظ الإعدادات" بالأسفل لتأكيده.');
     } catch (err) {
@@ -789,9 +789,9 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     try {
       const ext = file.name.split('.').pop();
       const fileName = 'portfolio/' + provider.id + '_' + Date.now() + '.' + ext;
-      const { error: upErr } = await supabase.storage.from('receipts').upload(fileName, file);
+      const { error: upErr } = await supabase.storage.from('public-assets').upload(fileName, file);
       if (upErr) throw upErr;
-      const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
+      const { data: urlData } = supabase.storage.from('public-assets').getPublicUrl(fileName);
       setPortfolioUrls((prev) => [...prev, urlData.publicUrl]);
     } catch (err) {
       alert('تعذر رفع الصورة: ' + err.message);
