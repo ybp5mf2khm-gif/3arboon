@@ -22,6 +22,81 @@ export default function ClientPage({ onBack }) {
   const [updatingBooking, setUpdatingBooking] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [ticketQrUrl, setTicketQrUrl] = useState('');
+   const [nowTick, setNowTick] = useState(Date.now());
+  const [etaInfo, setEtaInfo] = useState(null);
+  const [calculatingEta, setCalculatingEta] = useState(false);
+
+  useEffect(() => {
+    if (!selectedTicket) {
+      setEtaInfo(null);
+      return;
+    }
+    const timer = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [selectedTicket]);
+
+  const extractProviderCoords = (offerObj) => {
+    if (!offerObj) return null;
+    if (offerObj.latitude && offerObj.longitude) {
+      return { lat: Number(offerObj.latitude), lng: Number(offerObj.longitude) };
+    }
+    const raw = String(offerObj.google_maps_url || '');
+    const m = raw.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+    if (m) {
+      return { lat: Number(m.at(1)), lng: Number(m.at(2)) };
+    }
+    return null;
+  };
+
+  const handleCalculateEta = (destCoords) => {
+    if (!destCoords) return;
+    if (!navigator.geolocation) {
+      return alert('متصفحك لا يدعم تحديد الموقع الجغرافي.');
+    }
+    setCalculatingEta(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCalculatingEta(false);
+        const lat1 = pos.coords.latitude;
+        const lon1 = pos.coords.longitude;
+        const lat2 = destCoords.lat;
+        const lon2 = destCoords.lng;
+
+        const R = 6371;
+        const dLat = ((lat2 - lat1) * Math.PI) / 180;
+        const dLon = ((lon2 - lon1) * Math.PI) / 180;
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos((lat1 * Math.PI) / 180) *
+            Math.cos((lat2 * Math.PI) / 180) *
+            Math.sin(dLon / 2) *
+            Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        const straightKm = R * c;
+        const roadKm = Math.max(0.5, Number((straightKm * 1.32).toFixed(1)));
+        const travelMins = Math.max(5, Math.round((roadKm / 28) * 60));
+
+        const [hh = '10', mm = '00'] = String(selectedTicket.booking_time || '10:00').split(':');
+        const apptDate = new Date(`${selectedTicket.booking_date}T${hh.padStart(2, '0')}:${mm.padStart(2, '0')}:00`);
+        const leaveTimestamp = apptDate.getTime() - (travelMins + 10) * 60 * 1000;
+        const leaveDate = new Date(leaveTimestamp);
+        const leaveTimeStr = `${String(leaveDate.getHours()).padStart(2, '0')}:${String(leaveDate.getMinutes()).padStart(2, '0')}`;
+        const shouldLeaveNow = Date.now() >= leaveTimestamp;
+
+        setEtaInfo({
+          roadKm,
+          travelMins,
+          leaveTimeStr,
+          shouldLeaveNow
+        });
+      },
+      () => {
+        setCalculatingEta(false);
+        alert('يرجى تفعيل GPS في الهاتف والسماح للمتصفح بالوصول إلى موقعك.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   useEffect(() => {
     if (!selectedTicket) {
@@ -642,7 +717,47 @@ export default function ClientPage({ onBack }) {
               <div style={{ fontSize: 13, color: '#4f46e5', fontWeight: 800, marginBottom: 12 }}>
                 3RB-{String(selectedTicket.id).slice(0, 8).toUpperCase()}
               </div>
+{(() => {
+                const [hh = '10', mm = '00'] = String(selectedTicket.booking_time || '10:00').split(':');
+                const targetMs = new Date(`${selectedTicket.booking_date}T${hh.padStart(2, '0')}:${mm.padStart(2, '0')}:00`).getTime();
+                const diffMs = targetMs - nowTick;
 
+                if (isNaN(targetMs)) return null;
+
+                let statusLabel = '';
+                let badgeBg = '#eef2ff';
+                let badgeColor = '#312e81';
+
+                if (diffMs <= 0 && diffMs > -3600000) {
+                  statusLabel = 'موعدك جارٍ الآن — نتمنى لك زيارة موفقة';
+                  badgeBg = '#ecfdf5';
+                  badgeColor = '#065f46';
+                } else if (diffMs <= -3600000) {
+                  statusLabel = 'انتهى توقيت هذا الموعد';
+                  badgeBg = '#f1f5f9';
+                  badgeColor = '#64748b';
+                } else {
+                  const totalMins = Math.floor(diffMs / 60000);
+                  const days = Math.floor(totalMins / 1440);
+                  const hours = Math.floor((totalMins % 1440) / 60);
+                  const mins = totalMins % 60;
+                  const parts = [];
+                  if (days > 0) parts.push(`${days} يوم`);
+                  if (hours > 0) parts.push(`${hours} ساعة`);
+                  parts.push(`${mins} دقيقة`);
+                  statusLabel = `المتبقي لموعدك: ${parts.join(' و ')}`;
+                  if (totalMins <= 120) {
+                    badgeBg = '#fffbeb';
+                    badgeColor = '#92400e';
+                  }
+                }
+
+                return (
+                  <div style={{ background: badgeBg, color: badgeColor, padding: '6px 12px', borderRadius: 10, fontSize: 12, fontWeight: 800, marginBottom: 12 }}>
+                    {statusLabel}
+                  </div>
+                );
+              })()}
               {ticketQrUrl ? (
                 <img
                   src={ticketQrUrl}
@@ -706,6 +821,40 @@ export default function ClientPage({ onBack }) {
 
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+                          {extractProviderCoords(matchedOffer) && (
+                      <div>
+                        <button
+                          type="button"
+                          disabled={calculatingEta}
+                          onClick={() => handleCalculateEta(extractProviderCoords(matchedOffer))}
+                          className="btn-modern-secondary"
+                          style={{ width: '100%', padding: '9px 12px', fontSize: 12.5, color: '#312e81', borderColor: '#c7d2fe', background: '#f8faff' }}
+                        >
+                          {calculatingEta ? 'جاري حساب المسافة من موقعك...' : 'حساب المسافة ووقت المغادرة من منزلي'}
+                        </button>
+
+                        {etaInfo && (
+                          <div style={{
+                            marginTop: 8,
+                            padding: '10px 12px',
+                            borderRadius: 12,
+                            fontSize: 12,
+                            lineHeight: 1.6,
+                            textAlign: 'right',
+                            background: etaInfo.shouldLeaveNow ? '#fffbeb' : '#ecfdf5',
+                            border: etaInfo.shouldLeaveNow ? '1px solid #fde68a' : '1px solid #a7f3d0',
+                            color: etaInfo.shouldLeaveNow ? '#92400e' : '#065f46'
+                          }}>
+                            <div><strong>المسافة التقريبية:</strong> {etaInfo.roadKm} كم (حوالي {etaInfo.travelMins} دقيقة)</div>
+                            <div>
+                              {etaInfo.shouldLeaveNow
+                                ? 'تنبيه: حان وقت خروجك الآن للوصول في الموعد المحدد!'
+                                : `يُفضّل مغادرة المنزل على الساعة ${etaInfo.leaveTimeStr} للوصول بارتياح.`}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {mapLink && (
                       <a
                         href={mapLink}
