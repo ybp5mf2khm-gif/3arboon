@@ -5,7 +5,7 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
   const [bookings, setBookings] = useState([]);
   const [servicesMap, setServicesMap] = useState({});
   const [loading, setLoading] = useState(true);
-  const [filterDate, setFilterDate] = useState(''); // فارغ افتراضياً لعرض جميع المواعيد
+  const [filterDate, setFilterDate] = useState('');
 
   useEffect(() => {
     if (!staffMember?.id || !provider?.id) return;
@@ -13,7 +13,6 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
     const fetchData = async () => {
       setLoading(true);
 
-      // 1. جلب أسماء الخدمات بشكل مستقل لتجنب أي خطأ في الربط
       const { data: srvs } = await supabase
         .from('services')
         .select('id, title')
@@ -25,24 +24,39 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
       });
       setServicesMap(sMap);
 
-      // 2. جلب حجوزات هذا الأخصائي (سواء برقم المعرف أو بالاسم)
-       const { data } = await supabase.rpc('get_staff_bookings_secure', {
-      p_staff_id: staffMember.id,
-      p_pin: staffPin || ''
-    });
+      const { data } = await supabase.rpc('get_staff_bookings_secure', {
+        p_staff_id: staffMember.id,
+        p_pin: staffPin || ''
+      });
 
-    const filtered = (data || []).filter((b) => {
-      if (b.status === 'rejected') return false;
-      if (filterDate && b.booking_date !== filterDate) return false;
-      return true;
-    });
+      const filtered = (data || [])
+        .filter((b) => {
+          if (b.status === 'rejected') return false;
+          if (filterDate && b.booking_date !== filterDate) return false;
+          return true;
+        })
+        .sort((a, b) =>
+          String((a.booking_date || '') + (a.booking_time || '')).localeCompare(
+            String((b.booking_date || '') + (b.booking_time || ''))
+          )
+        );
 
-    setBookings(filtered);
+      setBookings(filtered);
       setLoading(false);
     };
 
     fetchData();
-  }, [staffMember?.id, staffMember?.name, provider?.id, filterDate]);
+  }, [staffMember?.id, staffPin, provider?.id, filterDate]);
+
+  const getWhatsAppUrl = (b) => {
+    let ph = String(b.client_phone || '').replace(/\D/g, '');
+    if (!ph) return null;
+    if (ph.startsWith('0')) ph = '212' + ph.slice(1);
+    else if (!ph.startsWith('212')) ph = '212' + ph;
+    const msg = `مرحبا ${b.client_name}، معك ${staffMember?.name || ''} من ${provider?.business_name || 'منصة عربون'} بخصوص موعدك يوم ${b.booking_date} الساعة ${b.booking_time}.`;
+    const host = ['wa', 'me'].join('.');
+    return `https://${host}/${ph}?text=` + encodeURIComponent(msg);
+  };
 
   return (
     <div
@@ -102,7 +116,7 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
           }}
         >
           <label style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
-            {filterDate ? 'مواعيد يوم:' : 'جميع المواعيد:'}
+            {filterDate ? 'مواعيد يوم:' : `جميع المواعيد (${bookings.length}):`}
           </label>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <input
@@ -157,6 +171,8 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {bookings.map((b) => {
               const srvTitle = servicesMap[String(b.service_id)] || '';
+              const waUrl = getWhatsAppUrl(b);
+
               return (
                 <div
                   key={b.id}
@@ -183,22 +199,37 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
                         borderRadius: 999,
                         fontSize: 11,
                         fontWeight: 800,
-                        background: b.status === 'confirmed' ? '#ecfdf5' : '#fef3c7',
-                        color: b.status === 'confirmed' ? '#065f46' : '#92400e'
+                        background: b.checked_in_at ? '#eef2ff' : b.status === 'confirmed' ? '#ecfdf5' : '#fef3c7',
+                        color: b.checked_in_at ? '#312e81' : b.status === 'confirmed' ? '#065f46' : '#92400e'
                       }}
                     >
-                      {b.status === 'confirmed' ? 'مؤكد' : 'قيد المراجعة'}
+                      {b.checked_in_at ? '✓ تم الحضور' : b.status === 'confirmed' ? 'مؤكد' : 'قيد المراجعة'}
                     </span>
                   </div>
+
                   <div style={{ fontSize: 14.5, fontWeight: 800, color: '#0f172a' }}>{b.client_name}</div>
                   {srvTitle && (
                     <div style={{ fontSize: 12.5, color: '#4f46e5', fontWeight: 700, marginTop: 2 }}>
                       {srvTitle}
                     </div>
                   )}
+
                   {b.client_phone && (
-                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 4, direction: 'ltr', textAlign: 'right' }}>
-                      {b.client_phone}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 8, borderTop: '1px solid #f1f5f9' }}>
+                      <span style={{ fontSize: 12, color: '#64748b', fontFamily: 'monospace' }}>
+                        {b.client_phone}
+                      </span>
+                      {waUrl && (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn-modern-accent"
+                          style={{ textDecoration: 'none', padding: '5px 11px', fontSize: 11.5 }}
+                        >
+                          مراسلة واتساب
+                        </a>
+                      )}
                     </div>
                   )}
                 </div>
