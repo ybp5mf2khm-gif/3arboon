@@ -661,6 +661,73 @@ export default function ClientPage({ onBack }) {
                 {selectedTicket.staff_name && <div><strong>الأخصائي:</strong> {selectedTicket.staff_name}</div>}
                 <div><strong>الموعد:</strong> {selectedTicket.booking_date} الساعة {selectedTicket.booking_time}</div>
               </div>
+              {(() => {
+                const matchedOffer = offers.find((o) => o.slug === selectedTicket.providers?.slug);
+                const mapLink = matchedOffer ? getMapsLink(matchedOffer) : null;
+
+                const handleDownloadTicketIcs = () => {
+                  const cleanDate = String(selectedTicket.booking_date || '').replace(/-/g, '');
+                  const [hh = '10', mm = '00'] = String(selectedTicket.booking_time || '10:00').split(':');
+                  const startStr = `${cleanDate}T${hh.padStart(2, '0')}${mm.padStart(2, '0')}00`;
+                  const endHour = String(Math.min(23, Number(hh) + 1)).padStart(2, '0');
+                  const endStr = `${cleanDate}T${endHour}${mm.padStart(2, '0')}00`;
+                  const biz = selectedTicket.providers?.business_name || 'منصة عربون';
+                  const srv = selectedTicket.services?.title || 'موعد محجوز';
+
+                  const icsContent = [
+                    'BEGIN:VCALENDAR',
+                    'VERSION:2.0',
+                    'PRODID:-//3arboon//Booking//AR',
+                    'BEGIN:VEVENT',
+                    `UID:3RB-${String(selectedTicket.id).slice(0, 8).toUpperCase()}@3arboon.ma`,
+                    `DTSTAMP:${startStr}`,
+                    `DTSTART:${startStr}`,
+                    `DTEND:${endStr}`,
+                    `SUMMARY:موعد في ${biz} (${srv})`,
+                    `DESCRIPTION:تذكرة رقم 3RB-${String(selectedTicket.id).slice(0, 8).toUpperCase()}${mapLink ? ' - الموقع: ' + mapLink : ''}`,
+                    mapLink ? `LOCATION:${mapLink}` : '',
+                    'BEGIN:VALARM',
+                    'TRIGGER:-PT2H',
+                    'ACTION:DISPLAY',
+                    `DESCRIPTION:تذكير: موعدك في ${biz} بعد ساعتين`,
+                    'END:VALARM',
+                    'END:VEVENT',
+                    'END:VCALENDAR'
+                  ].filter(Boolean).join('\r\n');
+
+                  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `3arboon-${cleanDate}.ics`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                };
+
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+                    {mapLink && (
+                      <a
+                        href={mapLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-modern-accent"
+                        style={{ display: 'block', textDecoration: 'none', padding: '10px 12px', fontSize: 13 }}
+                      >
+                        فتح موقع المحل على الخريطة ↗
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleDownloadTicketIcs}
+                      className="btn-modern-primary"
+                      style={{ width: '100%', padding: '10px 12px', fontSize: 12.5 }}
+                    >
+                      إضافة للتقويم (تذكير قبل الموعد بساعتين)
+                    </button>
+                  </div>
+                );
+              })()}
 
               <button
                 type="button"
