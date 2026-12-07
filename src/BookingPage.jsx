@@ -521,51 +521,42 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     return calUrl.toString();
   };
 
-  const getSmartCalendarProps = (info) => {
-    const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
-    const isApple = /iPad|iPhone|iPod|Macintosh/.test(ua);
+    const getSmartCalendarProps = (info) => {
+    const cleanDate = String(info.date || '').replace(/-/g, '');
+    const [hh, mm] = String(info.time || '09:00').split(':').map((n) => Number(n) || 0);
+    const startStr = `${cleanDate}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
+    const endTotal = hh * 60 + mm + 30;
+    const endStr = `${cleanDate}T${String(Math.min(23, Math.floor(endTotal / 60))).padStart(2, '0')}${String(endTotal % 60).padStart(2, '0')}00`;
+    const locText = mapsUrl ? `${provider.business_name || ''} (${mapsUrl})` : (provider.business_name || '');
 
-    if (isApple) {
-      const cleanDate = String(info.date || '').replace(/-/g, '');
-      const [hh, mm] = String(info.time || '09:00').split(':').map((n) => Number(n) || 0);
-      const startStr = `${cleanDate}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
-      const endTotal = hh * 60 + mm + 30;
-      const endStr = `${cleanDate}T${String(Math.min(23, Math.floor(endTotal / 60))).padStart(2, '0')}${String(endTotal % 60).padStart(2, '0')}00`;
-
-      const icsLines = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//3arboon//Booking//AR',
-        'BEGIN:VEVENT',
-        `UID:${info.ticketCode}@3arboon.ma`,
-        `DTSTAMP:${startStr}`,
-        `DTSTART:${startStr}`,
-        `DTEND:${endStr}`,
-        `SUMMARY:موعد: ${info.serviceTitle} - ${provider.business_name || 'عربون'}`,
-        `DESCRIPTION:رقم التذكرة: ${info.ticketCode} | العربون: ${info.depositAmount} درهم`,
-        `LOCATION:${provider.business_name || ''}`,
-        'BEGIN:VALARM',
-        'TRIGGER:-PT30M',
-        'ACTION:DISPLAY',
-        'DESCRIPTION:تذكير بموعدك بعد 30 دقيقة',
-        'END:VALARM',
-        'END:VEVENT',
-        'END:VCALENDAR'
-      ].join('\r\n');
-
-      return {
-        href: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(icsLines),
-        download: `3arboon-${info.ticketCode}.ics`,
-        target: '_self'
-      };
-    }
+    const icsLines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//3arboon//Booking//AR',
+      'BEGIN:VEVENT',
+      `UID:${info.ticketCode}@3arboon.ma`,
+      `DTSTAMP:${startStr}`,
+      `DTSTART:${startStr}`,
+      `DTEND:${endStr}`,
+      `SUMMARY:موعد: ${info.serviceTitle} - ${provider.business_name || 'عربون'}`,
+      `DESCRIPTION:رقم التذكرة: ${info.ticketCode} | العربون: ${info.depositAmount} درهم${mapsUrl ? ' | الموقع: ' + mapsUrl : ''}`,
+      `LOCATION:${locText}`,
+      'BEGIN:VALARM',
+      'TRIGGER:-PT2H',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:تذكير: موعدك في ${provider.business_name || 'عربون'} بعد ساعتين`,
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].join('\r\n');
 
     return {
-      href: buildGoogleCalendarUrl(info),
-      download: undefined,
-      target: '_blank'
+      href: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(icsLines),
+      download: `3arboon-${info.ticketCode}.ics`,
+      target: '_self'
     };
   };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!clientSession || !clientSession.phone) {
@@ -922,21 +913,43 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               تحميل التذكرة كصورة (PNG)
             </button>
 
-            {(() => {
+                    {(() => {
               const calProps = getSmartCalendarProps(bookedInfo);
+              const detailsText =
+                `تذكرة حجز منصة عربون (${safeTicket})\n` +
+                `المحل: ${provider.business_name || ''}\n` +
+                `الخدمة: ${safeService}\n` +
+                `الموعد: ${safeDate} الساعة ${safeTime}` +
+                (mapsUrl ? `\nالموقع على الخريطة: ${mapsUrl}` : '');
+
               return (
-                <a
-                  href={calProps.href}
-                  download={calProps.download}
-                  target={calProps.target}
-                  rel="noreferrer"
-                  className="btn-modern-accent"
-                  style={{ display: 'block', textAlign: 'center', textDecoration: 'none', padding: 12 }}
-                >
-                  أضف الموعد إلى تقويم الهاتف
-                </a>
+                <>
+                  <a
+                    href={calProps.href}
+                    download={calProps.download}
+                    target={calProps.target}
+                    rel="noreferrer"
+                    className="btn-modern-accent"
+                    style={{ display: 'block', textAlign: 'center', textDecoration: 'none', padding: 12 }}
+                  >
+                    إضافة للتقويم (تذكير قبل الموعد بساعتين)
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(detailsText);
+                      alert('تم نسخ تفاصيل الموعد وموقع المحل بنجاح.');
+                    }}
+                    className="btn-modern-secondary"
+                    style={{ width: '100%' }}
+                  >
+                    نسخ تفاصيل الموعد والموقع
+                  </button>
+                </>
               );
             })()}
+
 
             {providerWaPhone && (
               <a
