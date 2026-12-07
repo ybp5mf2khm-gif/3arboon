@@ -1368,6 +1368,61 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                     {effectiveStart} — {effectiveEnd}
                   </span>
                 </div>
+                {(() => {
+                  const quickSlots = [];
+                  hourOptions.forEach((hh) => {
+                    ['00', '30'].forEach((mm) => {
+                      const candidate = `${hh}:${mm}`;
+                      const cMins = timeToMinutes(candidate);
+                      if (
+                        cMins >= timeToMinutes(effectiveStart) &&
+                        cMins <= timeToMinutes(effectiveEnd) &&
+                        !bookedTimes.includes(candidate)
+                      ) {
+                        quickSlots.push(candidate);
+                      }
+                    });
+                  });
+
+                  if (quickSlots.length === 0) return null;
+
+                  return (
+                    <div style={{ marginBottom: 12 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', marginBottom: 6 }}>
+                        اختيار سريع لأقرب الأوقات المتاحة:
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, direction: 'ltr' }}>
+                        {quickSlots.slice(0, 8).map((slot) => {
+                          const isChosen = time === slot;
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              onClick={() => {
+                                const [sH, sM] = slot.split(':');
+                                handleDropdownTimeChange(sH, sM);
+                              }}
+                              style={{
+                                padding: '6px 11px',
+                                borderRadius: 10,
+                                border: isChosen ? '1.5px solid #4f46e5' : '1px solid #c7d2fe',
+                                background: isChosen ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : '#ffffff',
+                                color: isChosen ? '#ffffff' : '#312e81',
+                                fontSize: 12.5,
+                                fontWeight: 800,
+                                fontFamily: 'monospace',
+                                cursor: 'pointer',
+                                transition: 'all 0.16s ease'
+                              }}
+                            >
+                              {slot}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, direction: 'ltr' }}>
                   <div style={{ flex: 1 }}>
