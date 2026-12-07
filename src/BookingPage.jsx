@@ -1605,6 +1605,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   </div>
             )}
           </div>
+                </div>
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
             <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
               3. البيانات الشخصية وتحويل العربون
