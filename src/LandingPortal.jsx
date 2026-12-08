@@ -138,7 +138,7 @@ export default function LandingPortal({
                 لأصحاب المشاريع والطاقم
               </h2>
               <span style={{ fontSize: 11, fontWeight: 800, color: '#818cf8' }}>
-                مجاني للبدء
+                الشهر الأول مجاني
               </span>
             </div>
 
@@ -177,6 +177,36 @@ export default function LandingPortal({
             <span>•</span>
             <span>تذكرة QR رقمية</span>
           </div>
+
+          <section
+            aria-label="باقات عربون"
+            style={{
+              marginTop: 16,
+              display: 'grid',
+              gap: 10
+            }}
+          >
+            <div style={{ padding: 14, borderRadius: 14, border: '1px solid #a7f3d0', background: '#ecfdf5' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <strong style={{ color: '#065f46', fontSize: 14 }}>الباقة الأساسية</strong>
+                <strong style={{ color: '#047857', fontSize: 14 }}>130 درهم / شهر</strong>
+              </div>
+              <div style={{ color: '#047857', fontSize: 11.5, fontWeight: 800, marginTop: 3 }}>الشهر الأول مجاني للتجربة</div>
+              <p style={{ margin: '8px 0 0', color: '#334155', fontSize: 11.5, lineHeight: 1.8 }}>
+                صفحة حجز كاملة، إدارة المواعيد، إشعارات البريد الإلكتروني، وتذكير مجاني عبر واتساب بضغطة زر من هاتفك.
+              </p>
+            </div>
+
+            <div style={{ padding: 14, borderRadius: 14, border: '1px solid #c7d2fe', background: '#eef2ff' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <strong style={{ color: '#312e81', fontSize: 14 }}>باقة Pro الاختيارية</strong>
+                <strong style={{ color: '#4f46e5', fontSize: 14 }}>199 درهم / شهر</strong>
+              </div>
+              <p style={{ margin: '7px 0 0', color: '#334155', fontSize: 11.5, lineHeight: 1.8 }}>
+                تذكير تلقائي عبر WhatsApp API حتى 200 رسالة شهرياً، مع خيار شحن رصيد رسائل إضافي.
+              </p>
+            </div>
+          </section>
         </div>
       </div>
     </div>

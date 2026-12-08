@@ -19,9 +19,9 @@ export default function PremiumTab({ provider, bookings, services, adminPhone = 
     window.location.assign(waBase + '/' + ph + '?text=' + encodeURIComponent(text));
   };
 
-  const openUpgrade = () => {
+  const openUpgrade = (messageOption) => {
     const msg =
-      'مرحبا إدارة عربون، أود الترقية إلى باقة Premium 👑:\n' +
+      'مرحبا إدارة عربون، أود طلب باقة Pro (199 درهم شهرياً)، والخيار المطلوب: ' + messageOption + ':\n' +
       'المشروع: ' + (provider.business_name || '') + '\n' +
       'الهاتف: ' + (provider.phone || '');
     sendWa(adminPhone, msg);
@@ -103,42 +103,62 @@ export default function PremiumTab({ provider, bookings, services, adminPhone = 
       <div style={{ background: 'linear-gradient(180deg, #fffbeb 0%, #fff 100%)', border: '2px solid #f59e0b', borderRadius: 18, padding: 18, textAlign: 'center' }}>
         <div style={{ fontSize: 34, marginBottom: 6 }}>👑</div>
         <h3 style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 800, color: '#92400e' }}>
-          باقة Premium الذكية
+          باقات عربون
         </h3>
         <p style={{ margin: '0 0 14px', fontSize: 12, color: '#78350f', lineHeight: 1.6 }}>
-          ضاعف أرباح مشروعك ووفّر وقتك عبر تفعيل أدوات الأتمتة والذكاء التجاري:
+          اختر الباقة المناسبة؛ التذكير اليدوي عبر واتساب متاح مجاناً من هاتفك في الباقة الأساسية.
         </p>
 
         <div style={{ textAlign: 'right', background: '#fff', borderRadius: 14, padding: 14, border: '1px solid #fde68a', marginBottom: 16, fontSize: 12, lineHeight: 2 }}>
-          <div>✅ <strong>تذكير وتأكيد أوتوماتيكي:</strong> إرسال رسائل واتساب تلقائياً قبل الموعد بساعتين.</div>
+          <div>✅ <strong>الأساسية — 130 درهم/شهر:</strong> شهر أول مجاني، صفحة حجز كاملة، إدارة مواعيد، وإشعارات بريد إلكتروني.</div>
+          <div>✅ <strong>تذكير مجاني:</strong> رسالة wa.me جاهزة يرسلها صاحب المشروع من هاتفه دون تكلفة API.</div>
+          <div>✅ <strong>Pro — 199 درهم/شهر:</strong> تذكيرات تلقائية عبر WhatsApp API بحد أقصى 200 رسالة شهرياً، أو شحن رصيد رسائل.</div>
           <div>✅ <strong>استرجاع الزبائن الغائبين:</strong> تنبيهك بمن غاب +25 يوماً لدعوته بضغطة زر.</div>
           <div>✅ <strong>قائمة الزبائن الأوفياء VIP:</strong> معرفة أكثر الزبائن إنفاقاً وإرسال عروض لهم.</div>
           <div>✅ <strong>تحليل أوقات الذروة:</strong> اكتشاف أكثر الأيام والساعات طلباً في محلك.</div>
-          <div>✅ <strong>شارة التوثيق 👑:</strong> تثبيت مشروعك في أعلى فضاء الزبائن.</div>
+          <div style={{ color: '#92400e', fontSize: 11, lineHeight: 1.6, marginTop: 5 }}>
+            يتطلب الإرسال التلقائي تفعيل وربط WhatsApp API؛ ويمكن استخدام wa.me يدوياً مجاناً دون هذا الربط.
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={openUpgrade}
-          style={{ width: '100%', background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)', color: '#fff', border: 'none', padding: 13, borderRadius: 12, fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 4px 12px rgba(217,119,6,0.3)' }}
-        >
-          اطلب تفعيل باقة Premium الآن 💬
-        </button>
+        <div style={{ display: 'grid', gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => openUpgrade('التذكير التلقائي عبر WhatsApp API حتى 200 رسالة شهرياً')}
+            style={{ width: '100%', background: 'linear-gradient(135deg, #4f46e5 0%, #312e81 100%)', color: '#fff', border: 'none', padding: 13, borderRadius: 12, fontWeight: 800, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 4px 12px rgba(79,70,229,0.25)' }}
+          >
+            اطلب تفعيل باقة Pro 💬
+          </button>
+          <button
+            type="button"
+            onClick={() => openUpgrade('شحن رصيد رسائل WhatsApp')}
+            style={{ width: '100%', background: '#fff', color: '#4338ca', border: '1px solid #c7d2fe', padding: 11, borderRadius: 12, fontWeight: 800, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
+          >
+            طلب شحن رصيد رسائل
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
     <div>
-      {/* 1. حالة التذكير الأوتوماتيكي */}
-      <div style={{ background: 'linear-gradient(135deg, #b45309 0%, #d97706 100%)', color: '#fff', borderRadius: 16, padding: 15, marginBottom: 14 }}>
+      {/* 1. حدود وخيارات تذكير Pro */}
+      <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#fff', borderRadius: 16, padding: 15, marginBottom: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong style={{ fontSize: 14 }}>🤖 التذكير الأوتوماتيكي نشط</strong>
-          <span style={{ background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800 }}>يعمل 24/7</span>
+          <strong style={{ fontSize: 14 }}>🤖 التذكير التلقائي عبر WhatsApp API</strong>
+          <span style={{ background: '#e0e7ff', color: '#312e81', padding: '2px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800 }}>حد أقصى 200 رسالة / شهر</span>
         </div>
-        <p style={{ margin: '6px 0 0', fontSize: 11, color: '#fef3c7', lineHeight: 1.5 }}>
-          يقوم النظام تلقائياً بإرسال رسائل التذكير لزبائنك قبل موعدهم بساعتين دون الحاجة لتدخلك.
+        <p style={{ margin: '6px 0 0', fontSize: 11, color: '#e0e7ff', lineHeight: 1.5 }}>
+          باقة Pro بسعر 199 درهم شهرياً. يتطلب الإرسال التلقائي تفعيل وربط WhatsApp API؛ ويمكن طلب شحن رصيد رسائل إضافي.
         </p>
+        <button
+          type="button"
+          onClick={() => openUpgrade('شحن رصيد رسائل WhatsApp')}
+          style={{ marginTop: 10, background: '#fff', color: '#3730a3', border: 'none', padding: '7px 11px', borderRadius: 8, fontSize: 11, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}
+        >
+          طلب شحن رصيد رسائل
+        </button>
       </div>
 
       {/* 2. أوقات الذروة الذكية */}

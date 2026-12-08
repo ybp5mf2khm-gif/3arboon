@@ -14,8 +14,8 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
 
   const features = [
     {
-      title: 'التدقيق المالي بالذكاء الاصطناعي',
-      desc: 'تحقق فوري من وصولات التحويل البنكي ومطابقة مبالغ العربون تلقائياً دون تدخل يدوي.',
+      title: 'الباقة الأساسية: 130 درهم شهرياً',
+      desc: 'صفحة حجز كاملة، إدارة المواعيد، وإشعارات البريد الإلكتروني، مع شهر أول مجاني للتجربة.',
       icon: (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -24,8 +24,8 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
       )
     },
     {
-      title: 'تحليلات النمو وصياغة الإعلانات',
-      desc: 'تقارير ذكية لزيادة الإيرادات مع توليد نصوص ترويجية احترافية جاهزة للنشر.',
+      title: 'تذكير مجاني عبر واتساب',
+      desc: 'افتح wa.me برسالة جاهزة وأرسلها من هاتفك بنفسك، بلا رسوم API أو تكلفة رسائل من عربون.',
       icon: (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
@@ -34,8 +34,8 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
       )
     },
     {
-      title: 'أتمتة المواعيد والتذكيرات',
-      desc: 'استقبال حجوزات غير محدودة مع تذكيرات ذكية تقلل نسبة تغيّب الزبائن.',
+      title: 'Pro الاختيارية: 199 درهم شهرياً',
+      desc: 'تذكير تلقائي عبر WhatsApp API حتى 200 رسالة شهرياً، أو شحن رصيد رسائل إضافي.',
       icon: (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -142,13 +142,13 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(16, 185, 129, 0.16)', border: '1px solid rgba(110, 231, 183, 0.35)', padding: '3px 10px', borderRadius: 999, marginBottom: 6 }}>
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#34d399' }} />
               <span style={{ fontSize: 10, fontWeight: 800, color: '#6ee7b7', letterSpacing: 0.5 }}>
-                {isPremiumActive ? 'العضوية المميزة نشطة' : isExpired ? 'انتهت صلاحية الاشتراك' : 'ARBOON PRO'}
+                {isPremiumActive ? 'باقة Pro نشطة' : isExpired ? 'انتهت صلاحية الاشتراك' : 'باقات عربون'}
               </span>
             </div>
             <h4 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#ffffff', lineHeight: 1.4 }}>
               {isPremiumActive
-                ? 'نظام الإدارة المتكامل والذكاء الاصطناعي مفعّل'
-                : 'ارتقِ بمستوى إدارة مشروعك وضاعف حجوزاتك'}
+                ? 'إدارة مشروعك مع خيار التذكير التلقائي عبر WhatsApp API'
+                : 'اختر الباقة المناسبة لإدارة مواعيد مشروعك'}
             </h4>
           </div>
 
@@ -230,7 +230,7 @@ export default function SubscriptionBanner({ provider = {}, onUpgradeClick }) {
             className="btn-modern-accent"
             style={{ width: '100%', padding: '11px 16px', fontSize: 13.5, position: 'relative', zIndex: 1 }}
           >
-            {isExpired ? 'تجديد العضوية المميزة' : 'الترقية إلى العضوية المميزة'}
+            {isExpired ? 'عرض باقات الاشتراك' : 'عرض الباقات والتفاصيل'}
           </button>
         )}
       </div>

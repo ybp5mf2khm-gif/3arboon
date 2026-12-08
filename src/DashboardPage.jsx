@@ -306,6 +306,20 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     return buildWhatsAppBaseUrl(ph) + '?text=' + encodeURIComponent(customMsg || defaultMsg);
   };
 
+  const isUpcomingBooking = (b) => {
+    if (b.status !== 'confirmed' || !b.booking_date || !b.booking_time) return false;
+    const appointmentTime = new Date(b.booking_date + 'T' + b.booking_time + ':00');
+    return !isNaN(appointmentTime.getTime()) && appointmentTime.getTime() > Date.now();
+  };
+
+  const getQuickReminderUrl = (b) => {
+    const ph = formatMoroccanPhone(b.client_phone);
+    const name = b.client_name || 'زبوننا الكريم';
+    const businessName = provider.business_name || 'صالوننا';
+    const message = 'مرحبا ' + name + '، نذكرك بموعدك في ' + businessName + ' يوم ' + b.booking_date + ' على الساعة ' + b.booking_time + '.';
+    return buildWhatsAppBaseUrl(ph) + '?text=' + encodeURIComponent(message);
+  };
+
   const getTomorrowReminderUrl = (b) => {
     const mapPart = googleMapsUrl ? '\nموقع المحل على الخريطة: ' + googleMapsUrl : '';
     const msg = 'مرحبا ' + b.client_name + '، نذكرك بموعدك غداً في ' + provider.business_name + ' يوم ' + b.booking_date + ' على الساعة ' + b.booking_time + '.' + mapPart;
@@ -1953,6 +1967,17 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                         style={{ ...secondaryBtn, flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 12 }}
                       >
                         مراسلة عبر واتساب
+                      </a>
+                    )}
+
+                    {isUpcomingBooking(b) && formatMoroccanPhone(b.client_phone) && (
+                      <a
+                        href={getQuickReminderUrl(b)}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ ...secondaryBtn, flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 12, color: '#047857', borderColor: '#a7f3d0' }}
+                      >
+                        تذكير مجاني عبر واتساب
                       </a>
                     )}
 
