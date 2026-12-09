@@ -17,7 +17,7 @@ export default function RegisterPage({ onCancel }) {
 
   const [bankName, setBankName] = useState('CIH Bank');
   const [rib, setRib] = useState('');
-  const [pin, setPin] = useState('');
+  const [password, setPassword] = useState('');
   const [srvTitle, setSrvTitle] = useState('');
   const [totalPrice, setTotalPrice] = useState('');
   const [deposit, setDeposit] = useState('');
@@ -60,6 +60,7 @@ export default function RegisterPage({ onCancel }) {
     setLoading(true);
     const cleanSlug = cleanSlugPreview;
     const cleanEmail = email.trim().toLowerCase();
+    let userId;
 
     if (!cleanSlug) {
       alert('المرجو كتابة رابط مختصر صحيح بالحروف الإنجليزية');
@@ -68,23 +69,67 @@ export default function RegisterPage({ onCancel }) {
     }
 
     try {
-      let uploadedLogoUrl = null;
-      if (logoFile) {
-        const ext = logoFile.name.split('.').pop();
-        const fileName = 'logos/reg_' + Date.now() + '.' + ext;
-        const { error: upErr } = await supabase.storage.from('public-assets').upload(fileName, logoFile);
-        if (!upErr) {
-          const { data: urlData } = supabase.storage.from('public-assets').getPublicUrl(fileName);
-          uploadedLogoUrl = urlData.publicUrl;
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: { emailRedirectTo: window.location.origin }
+      });
+
+      if (!signUpError && signUpData.session) {
+        userId = signUpData.user.id;
+      } else {
+        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password
+        });
+        if (!signInError && signInData.session) {
+          userId = signInData.user.id;
+        } else if (signUpError) {
+          throw signUpError;
+        } else {
+          throw new Error('إذا كان الحساب جديداً، أكّد بريدك الإلكتروني ثم أعد إرسال النموذج. إذا كان لديك حساب بالفعل، تحقق من كلمة المرور.');
         }
       }
 
       const cleanRib = rib.trim();
       const defaultHours = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
 
+      const { data: existingProvider, error: lookupError } = await supabase
+        .from('providers')
+        .select('id,user_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+      if (existingProvider) throw new Error('يوجد مشروع مرتبط بهذا الحساب بالفعل.');
+
+      const { data: linkedProvider, error: linkError } = await supabase
+        .from('providers')
+        .update({ user_id: userId })
+        .eq('email', cleanEmail)
+        .is('user_id', null)
+        .select('*')
+        .maybeSingle();
+      if (linkError) throw linkError;
+      if (linkedProvider) {
+        alert('مرحباً بعودتك! تم ربط مشروعك الحالي بحساب الدخول الآمن.');
+        if (onCancel) onCancel(linkedProvider);
+        return;
+      }
+
+      let uploadedLogoUrl = null;
+      if (logoFile) {
+        const ext = logoFile.name.split('.').pop();
+        const fileName = 'logos/reg_' + Date.now() + '.' + ext;
+        const { error: upErr } = await supabase.storage.from('public-assets').upload(fileName, logoFile);
+        if (upErr) throw upErr;
+        const { data: urlData } = supabase.storage.from('public-assets').getPublicUrl(fileName);
+        uploadedLogoUrl = urlData.publicUrl;
+      }
+
       const { data: prov, error: pErr } = await supabase
         .from('providers')
         .insert([{
+          user_id: userId,
           owner_name: ownerName.trim(),
           email: cleanEmail,
           phone: phone.trim(),
@@ -98,7 +143,6 @@ export default function RegisterPage({ onCancel }) {
           rib: cleanRib,
           payment_methods: [{ bank: bankName, account: cleanRib }],
           working_hours: defaultHours,
-          pin_code: pin.trim(),
           is_active: false
         }])
         .select()
@@ -118,7 +162,7 @@ export default function RegisterPage({ onCancel }) {
       if (sErr) throw sErr;
 
       alert('مرحباً ' + ownerName + '! تم استلام طلب تسجيل مشروعك بنجاح. سيتم تفعيل حسابك من طرف الإدارة قريباً.');
-      if (onCancel) onCancel();
+      if (onCancel) onCancel(prov);
     } catch (err) {
       alert(err.message);
     } finally {
@@ -314,10 +358,10 @@ export default function RegisterPage({ onCancel }) {
             />
           </div>
 
-          {/* القسم 3: الحساب البنكي والرمز السري */}
+          {/* القسم 3: الحساب البنكي وكلمة المرور */}
           <div style={sectionCard}>
             <div style={{ fontWeight: 800, fontSize: 14.5, color: '#312e81', marginBottom: 12 }}>
-              3. الحساب البنكي والرمز السري
+              3. الحساب البنكي وأمان الحساب
             </div>
 
             <label style={labelStyle}>اسم البنك</label>
@@ -347,18 +391,17 @@ export default function RegisterPage({ onCancel }) {
               required
             />
 
-            <label style={labelStyle}>الرمز السري للوحة التحكم *</label>
+            <label style={labelStyle}>كلمة المرور (8 أحرف على الأقل) *</label>
             <input
               type="password"
-              name="arboon_new_pin"
+              name="arboon_new_password"
               autoComplete="new-password"
-              inputMode="numeric"
-              maxLength={6}
-              placeholder="••••••"
+              minLength={8}
+              placeholder="أدخل كلمة مرور قوية"
               className="input-modern"
-              style={{ background: '#ffffff', textAlign: 'center', letterSpacing: 6, fontSize: 18, fontWeight: 800 }}
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
+              style={{ background: '#ffffff', direction: 'ltr', textAlign: 'left' }}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               required
             />
           </div>

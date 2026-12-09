@@ -28,7 +28,9 @@ const buildWhatsAppBaseUrl = (pathSuffix = '') => {
   return pathSuffix ? `https://${host}/${pathSuffix}` : `https://${host}`;
 };
 
-export default function DashboardPage({ provider, bookings, services, ownerPin, onRefresh }) {
+export default function DashboardPage({ provider, bookings, services, onRefresh }) {
+  const [sessionVerified, setSessionVerified] = useState(false);
+  const [sessionError, setSessionError] = useState('');
   const [tab, setTab] = useState('bookings');
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
@@ -44,7 +46,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const [city, setCity] = useState(provider.city || '');
   const [phone, setPhone] = useState(provider.phone || '');
   const [email, setEmail] = useState(provider.email || '');
-  const [pinCode, setPinCode] = useState('');
   const [logoUrl, setLogoUrl] = useState(provider.logo_url || '');
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [googleMapsUrl, setGoogleMapsUrl] = useState(
@@ -99,6 +100,23 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
   const [manualDate, setManualDate] = useState(new Date().toISOString().split('T').at(0));
   const [manualTime, setManualTime] = useState('');
   const [savingManual, setSavingManual] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        setSessionError('تعذر التحقق من جلسة الدخول: ' + error.message);
+      } else if (!data.user || data.user.id !== provider.user_id) {
+        setSessionError('يجب تسجيل الدخول بحساب صاحب هذا المشروع لفتح لوحة التحكم.');
+      } else {
+        setSessionVerified(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [provider.id, provider.user_id]);
 
   const initialPortfolio = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
   const [isStaffDrawerOpen, setIsStaffDrawerOpen] = useState(false);
@@ -177,28 +195,40 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
 
     if (found) {
       stopCamera();
-      const ticketShort = '3RB-' + String(found.id).slice(0, 8).toUpperCase();
-      const { data: checkRes, error: checkErr } = await supabase.rpc('verify_and_checkin_qr', {
-        p_provider_id: provider.id,
-        p_pin: ownerPin || '',
-        p_ticket_code: ticketShort,
-        p_confirm_checkin: true
-      });
-
-      if (checkErr || !checkRes) {
-        setScannedBooking(found);
-      } else if (checkRes.status === 'already_used') {
+      if (found.checked_in_at) {
         setScannedBooking(null);
         setScanError('⚠️ تحذير أمني: هذه التذكرة مستخدمة ومقفلة مسبقاً! لا يمكن استخدامها مرتين.');
-      } else if (checkRes.status === 'rejected') {
+        return;
+      }
+      if (found.status === 'rejected') {
         setScannedBooking(null);
         setScanError('❌ هذه التذكرة مرفوضة أو ملغاة.');
-      } else if (checkRes.status === 'valid_checked_in') {
-        setScannedBooking(checkRes.booking || found);
+        return;
+      }
+      if (found.status !== 'confirmed') {
+        setScannedBooking(null);
+        setScanError('لا يمكن تأكيد الدخول قبل اعتماد الحجز.');
+        return;
+      }
+      const { data: checkedBooking, error: checkError } = await supabase
+        .from('bookings')
+        .update({ checked_in_at: new Date().toISOString() })
+        .eq('id', found.id)
+        .eq('provider_id', provider.id)
+        .is('checked_in_at', null)
+        .select()
+        .maybeSingle();
+
+      if (checkError) {
+        setScanError('تعذر تأكيد التذكرة: ' + checkError.message);
+        setScannedBooking(null);
+      } else if (!checkedBooking) {
+        setScannedBooking(null);
+        setScanError('⚠️ تم استخدام هذه التذكرة للتو. لا يمكن تأكيدها مرتين.');
+      } else {
+        setScannedBooking(checkedBooking);
         setScanError('');
         if (onRefresh) onRefresh();
-      } else {
-        setScannedBooking(found);
       }
     } else {
       setScannedBooking(null);
@@ -357,13 +387,12 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       if (data && data.result) {
         setReceiptReports((prev) => ({ ...prev, [b.id]: data.result }));
         const nextStatus = data.auto_approve === true ? 'confirmed' : b.status;
-        await supabase.rpc('provider_update_booking_secure', {
-          p_provider_id: provider.id,
-          p_pin: ownerPin || '',
-          p_booking_id: b.id,
-          p_action: nextStatus,
-          p_ai_note: data.result
-        });
+        const { error: updateError } = await supabase
+          .from('bookings')
+          .update({ ...(data.auto_approve === true ? { status: nextStatus } : {}), ai_note: data.result })
+          .eq('id', b.id)
+          .eq('provider_id', provider.id);
+        if (updateError) throw updateError;
         if (onRefresh) onRefresh();
       }
     } catch (err) {
@@ -845,17 +874,18 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
 
   const handleSendReminder = async (b, isTomorrow = false) => {
     setUpdatingId(b.id);
-    const { data, error } = await supabase.rpc('provider_update_booking_secure', {
-      p_provider_id: provider.id,
-      p_pin: ownerPin || '',
-      p_booking_id: b.id,
-      p_action: 'mark_reminded'
-    });
+    const { data, error } = await supabase
+      .from('bookings')
+      .update({ reminder_sent: true })
+      .eq('id', b.id)
+      .eq('provider_id', provider.id)
+      .select('id')
+      .maybeSingle();
 
     setUpdatingId(null);
 
     if (error || !data) {
-      return alert('تعذر تسجيل التذكير، يرجى المحاولة مرة أخرى.');
+      return alert('تعذر تسجيل التذكير' + (error ? ': ' + error.message : '، يرجى المحاولة مرة أخرى.'));
     }
 
     if (onRefresh) await onRefresh();
@@ -882,17 +912,18 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     }
 
     setUpdatingId(b.id);
-    const { data, error } = await supabase.rpc('provider_update_booking_secure', {
-      p_provider_id: provider.id,
-      p_pin: ownerPin || '',
-      p_booking_id: b.id,
-      p_action: newStatus
-    });
+    const { data, error } = await supabase
+      .from('bookings')
+      .update({ status: newStatus })
+      .eq('id', b.id)
+      .eq('provider_id', provider.id)
+      .select('id')
+      .maybeSingle();
 
     setUpdatingId(null);
 
     if (error || !data) {
-      return alert('لم يتم حفظ التغيير، تأكد من صلاحيات التحديث.');
+      return alert('لم يتم حفظ التغيير' + (error ? ': ' + error.message : '، تأكد من صلاحيات التحديث.'));
     }
 
     if (onRefresh) await onRefresh();
@@ -967,18 +998,16 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
     }
 
     setSavingManual(true);
-    const { error } = await supabase.rpc('create_booking_secure', {
-      p_booking: {
-        provider_id: provider.id,
-        service_id: manualServiceId || (services.at(0) ? services.at(0).id : null),
-        client_name: manualName.trim(),
-        client_phone: manualPhone.trim(),
-        booking_date: manualDate,
-        booking_time: manualTime,
-        status: 'confirmed',
-        ai_note: 'حجز يدوي مباشر من لوحة صاحب المشروع'
-      }
-    });
+    const { error } = await supabase.from('bookings').insert([{
+      provider_id: provider.id,
+      service_id: manualServiceId || (services.at(0) ? services.at(0).id : null),
+      client_name: manualName.trim(),
+      client_phone: manualPhone.trim(),
+      booking_date: manualDate,
+      booking_time: manualTime,
+      status: 'confirmed',
+      ai_note: 'حجز يدوي مباشر من لوحة صاحب المشروع'
+    }]);
     setSavingManual(false);
 
     if (error) return alert('خطأ أثناء تسجيل الموعد: ' + error.message);
@@ -1031,7 +1060,6 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       city: city.trim(),
       phone: phone.trim(),
       email: email.trim().toLowerCase(),
-      ...(pinCode.trim() ? { pin_code: pinCode.trim() } : {}),
       bank_name: firstPay.bank,
       rib: firstPay.account,
       payment_methods: paymentMethods,
@@ -1042,14 +1070,15 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       portfolio_urls: portfolioUrls
     };
 
-    const { data: ok, error } = await supabase.rpc('update_provider_secure', {
-      p_provider_id: provider.id,
-      p_pin: ownerPin || '',
-      p_updates: updatesPayload
-    });
+    const { data: updatedProvider, error } = await supabase
+      .from('providers')
+      .update(updatesPayload)
+      .eq('id', provider.id)
+      .select('id')
+      .maybeSingle();
 
     setSavingSettings(false);
-    if (error || !ok) return alert('خطأ أثناء الحفظ: تأكد من صلاحية رمز الدخول.');
+    if (error || !updatedProvider) return alert('خطأ أثناء الحفظ: ' + (error?.message || 'تعذر تحديث الحساب.'));
     preCacheTranslations([bizName, bio]);
     alert('تم حفظ أوقات العمل والإعدادات بنجاح.');
     onRefresh();
@@ -1266,6 +1295,14 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
       </div>
     );
   }
+  if (!sessionVerified) {
+    return (
+      <div className="card-modern" role={sessionError ? 'alert' : 'status'} style={{ maxWidth: 470, margin: '12px auto', padding: 22, textAlign: 'center' }}>
+        {sessionError || 'جارٍ التحقق من جلسة الدخول...'}
+      </div>
+    );
+  }
+
   return (
     <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
       {/* ترويسة لوحة التحكم بتدرج النيلي الملكي */}
@@ -2763,19 +2800,9 @@ export default function DashboardPage({ provider, bookings, services, ownerPin, 
                 <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>رقم الهاتف</label>
                 <input type="tel" style={{ ...inputStyle, background: '#ffffff' }} value={phone} onChange={(e) => setPhone(e.target.value)} required />
 
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>البريد الإلكتروني</label>
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>البريد الإلكتروني للتواصل</label>
                 <input type="email" style={{ ...inputStyle, background: '#ffffff' }} value={email} onChange={(e) => setEmail(e.target.value)} />
 
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>تغيير رمز الدخول السري (اختياري)</label>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="اتركه فارغاً للإبقاء على الرمز الحالي"
-                  style={{ ...inputStyle, background: '#ffffff', textAlign: 'center', letterSpacing: 4, fontWeight: 800 }}
-                  value={pinCode}
-                  onChange={(e) => setPinCode(e.target.value)}
-                />
               </div>
 
               <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ width: '100%', padding: 14, fontSize: 14.5 }}>

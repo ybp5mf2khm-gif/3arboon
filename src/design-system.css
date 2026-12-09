@@ -1,0 +1,231 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  font-family: 'Cairo', system-ui, sans-serif;
+  color: #172033;
+  background: #f5f7fb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --page: #f5f7fb;
+  --surface: #ffffff;
+  --primary: #5146e5;
+  --primary-dark: #4036c7;
+  --accent: #0b9a78;
+  --text: #172033;
+  --muted: #64748b;
+  --border: #e5e9f2;
+  --shadow-card: 0 12px 34px rgba(28, 39, 72, 0.07);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--page);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(99, 102, 241, 0.08), transparent 34rem),
+    var(--page);
+  color: var(--text);
+  font-family: 'Cairo', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid rgba(81, 70, 229, 0.28);
+  outline-offset: 2px;
+}
+
+.btn-modern-primary,
+.btn-modern-accent,
+.btn-modern-secondary {
+  border-radius: 14px;
+  transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.btn-modern-primary {
+  background: linear-gradient(135deg, #5b52ed, #463cce);
+  box-shadow: 0 7px 18px rgba(81, 70, 229, 0.2);
+}
+
+.btn-modern-primary:hover:not(:disabled),
+.btn-modern-accent:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(55, 65, 160, 0.2);
+}
+
+.btn-modern-secondary {
+  border-radius: 14px;
+}
+
+.card-modern {
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.card-modern-hover {
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.card-modern-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 36px rgba(28, 39, 72, 0.1);
+}
+
+.input-modern {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fbfcfe;
+}
+
+.input-modern:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(81, 70, 229, 0.1);
+}
+
+.owner-auth {
+  width: min(100%, 470px);
+  margin: 10px auto;
+  overflow: hidden;
+}
+
+.owner-auth__header {
+  padding: 28px 26px 22px;
+  background: linear-gradient(140deg, #292568, #5146e5 70%, #746cf2);
+  color: #fff;
+  text-align: center;
+}
+
+.owner-auth__eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e7e8ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.owner-auth__header h1 {
+  margin: 0 0 6px;
+  color: #fff;
+  font-size: clamp(22px, 6vw, 28px);
+  font-weight: 900;
+}
+
+.owner-auth__header p {
+  margin: 0;
+  color: #e4e6ff;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.owner-auth__form {
+  display: grid;
+  gap: 10px;
+  padding: 24px;
+}
+
+.owner-auth__form label {
+  margin-top: 4px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.owner-auth__form input {
+  direction: ltr;
+  text-align: left;
+}
+
+.owner-auth__submit {
+  width: 100%;
+  margin-top: 8px;
+  padding: 13px 18px;
+  font-size: 14px;
+}
+
+.owner-auth__link {
+  display: block;
+  margin: 0 auto 20px;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.owner-auth__message {
+  margin: 4px 0;
+  color: #047857;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.owner-auth__message--error {
+  color: #b91c1c;
+}
+
+@media (max-width: 600px) {
+  body {
+    font-size: 14px;
+  }
+
+  .card-modern {
+    border-radius: 18px;
+  }
+
+  .owner-auth {
+    margin: 8px auto 16px;
+  }
+
+  .owner-auth__header {
+    padding: 24px 18px 20px;
+  }
+
+  .owner-auth__form {
+    padding: 20px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

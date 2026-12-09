@@ -1,20 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
-import './theme.css';
+import { supabase, publicSupabase } from './supabaseClient';
+import './design-system.css';
 import InstallAppBanner from './InstallAppBanner';
 import ArboonLogo from './ArboonLogo.jsx';
 import ChatBotWidget from './ChatBotWidget.jsx';
 import BookingPage from './BookingPage.jsx';
 import DashboardPage from './DashboardPage.jsx';
 import RegisterPage from './RegisterPage.jsx';
+import OwnerAuthPage from './OwnerAuthPage.jsx';
 import ClientPage from './ClientPage.jsx';
 import AdminPage from './AdminPage.js';
-import StaffPortalView from './StaffPortalView.jsx';
 import LandingPortal from './LandingPortal.jsx';
 import { getSavedLang, applyAutoTranslation, runPageAutoTranslate } from './i18n.js';
 
+const PUBLIC_PROVIDER_FIELDS = [
+  'id', 'owner_name', 'business_name', 'city', 'slug', 'logo_url',
+  'google_maps_url', 'bio', 'phone', 'bank_name', 'rib', 'payment_methods',
+  'working_hours', 'weekly_off', 'closed_dates', 'portfolio_urls',
+  'latitude', 'longitude', 'is_active', 'is_featured', 'featured_until',
+  'plan_type', 'plan_expires_at'
+].join(',');
+
 export default function App() {
-  const [view, setView] = useState('booking');
+  const [view, setView] = useState(() => (
+    new URLSearchParams(window.location.search).get('auth') === 'update-password'
+      ? 'update-password'
+      : 'booking'
+  ));
   const [userRole, setUserRole] = useState(null); // null | 'client' | 'owner'
   const [provider, setProvider] = useState(null);
   const [services, setServices] = useState([]);
@@ -40,11 +52,6 @@ export default function App() {
     applyAutoTranslation(newLang);
   };
   const [isUnlocked, setIsUnlocked] = useState(false);
-  const [loggedInStaff, setLoggedInStaff] = useState(null);
-  const [loginIdentifier, setLoginIdentifier] = useState('');
-  const [pinInput, setPinInput] = useState('');
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [sessionPin, setSessionPin] = useState('');
 
   const [aiSearchQuery, setAiSearchQuery] = useState('');
   const [aiSearching, setAiSearching] = useState(false);
@@ -68,31 +75,34 @@ export default function App() {
   const isAdminRoute = params.get('admin') === 'true';
   const slug = params.get('p');
 
-  const loadProviderDetails = async (prov, verifiedPin = '') => {
+  const loadProviderDetails = async (prov, loadOwnerBookings = false) => {
     setProvider(prov);
-    const { data: srvs } = await supabase.from('services').select('*').eq('provider_id', prov.id);
+    const dataClient = loadOwnerBookings ? supabase : publicSupabase;
+    const { data: srvs } = await dataClient.from('services').select('*').eq('provider_id', prov.id);
     setServices(srvs || []);
 
-    if (verifiedPin) {
-      const { data: bks } = await supabase.rpc('get_provider_bookings_secure', {
-        p_provider_id: prov.id,
-        p_pin: verifiedPin
-      });
+    if (loadOwnerBookings) {
+      const { data: bks, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .eq('provider_id', prov.id)
+        .order('booking_date', { ascending: false });
+      if (error) throw error;
       setBookings(bks || []);
     } else {
       setBookings([]);
     }
 
-    const { data: revs } = await supabase.from('reviews').select('*').eq('provider_id', prov.id).order('created_at', { ascending: false });
+    const { data: revs } = await dataClient.from('reviews').select('*').eq('provider_id', prov.id).order('created_at', { ascending: false });
     setReviews(revs || []);
   };
 
   const loadDirectory = async () => {
-    const { data: provs } = await supabase.from('providers').select('*').eq('is_active', true);
+    const { data: provs } = await publicSupabase.from('providers').select(PUBLIC_PROVIDER_FIELDS).eq('is_active', true);
     setAllProviders(provs || []);
-    const { data: srvs } = await supabase.from('services').select('*');
+    const { data: srvs } = await publicSupabase.from('services').select('*');
     setAllServices(srvs || []);
-    const { data: revs } = await supabase.from('reviews').select('*');
+    const { data: revs } = await publicSupabase.from('reviews').select('*');
     setAllReviews(revs || []);
   };
 
@@ -103,7 +113,7 @@ export default function App() {
     }
     await loadDirectory();
     if (slug) {
-      const { data: prov } = await supabase.from('providers').select('*').eq('slug', slug).single();
+      const { data: prov } = await publicSupabase.from('providers').select(PUBLIC_PROVIDER_FIELDS).eq('slug', slug).single();
       if (prov && prov.is_active) {
         await loadProviderDetails(prov);
       }
@@ -116,6 +126,93 @@ export default function App() {
       if (lang !== 'ar') runPageAutoTranslate(lang);
     });
   }, []);
+
+  const loadOwnerSession = async (session) => {
+    if (!session?.user) return;
+    if (new URLSearchParams(window.location.search).get('auth') === 'update-password') return;
+    try {
+      let { data: owner, error } = await supabase
+        .from('providers')
+        .select('*')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+      if (error) throw error;
+
+      if (!owner && session.user.email) {
+        const { data: linkedOwner, error: linkError } = await supabase
+          .from('providers')
+          .update({ user_id: session.user.id })
+          .eq('email', session.user.email.toLowerCase())
+          .is('user_id', null)
+          .select('*')
+          .maybeSingle();
+        if (linkError) throw linkError;
+        owner = linkedOwner;
+      }
+
+      if (!owner) {
+        setIsUnlocked(false);
+        showToast('لا يوجد مشروع مرتبط بهذا البريد الإلكتروني. أكمل تسجيل المشروع أو تواصل مع الإدارة.', 'warning');
+        return;
+      }
+
+      setProvider(owner);
+      setUserRole('owner');
+      setView('dashboard');
+      if (!owner.is_active) {
+        setIsUnlocked(false);
+        showToast('حساب مشروعك بانتظار التفعيل من طرف إدارة المنصة.', 'warning');
+        return;
+      }
+      setIsUnlocked(true);
+      await loadProviderDetails(owner, true);
+    } catch (error) {
+      setIsUnlocked(false);
+      showToast('تعذر تحميل حساب المشروع: ' + error.message, 'error');
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    const applySession = (session) => {
+      if (!active) return;
+      if (session?.user) {
+        window.setTimeout(() => {
+          if (active) loadOwnerSession(session);
+        }, 0);
+      } else {
+        setIsUnlocked(false);
+        setProvider((current) => current?.user_id ? null : current);
+        setBookings([]);
+        setServices([]);
+        setUserRole((current) => current === 'owner' ? null : current);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) showToast('تعذر استعادة جلسة الدخول: ' + error.message, 'error');
+      applySession(data?.session || null);
+    });
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => applySession(session));
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleOwnerSignOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      showToast('تعذر تسجيل الخروج: ' + error.message, 'error');
+      return;
+    }
+    setIsUnlocked(false);
+    setProvider(null);
+    setUserRole(null);
+    setView('booking');
+    showToast('تم تسجيل الخروج بنجاح.', 'success');
+  };
   const handleAiDirectorySearch = async (e) => {
     e.preventDefault();
     const q = aiSearchQuery.trim();
@@ -201,50 +298,6 @@ export default function App() {
       </>
     );
   }
-
-  const handleProviderLogin = async (e) => {
-    e.preventDefault();
-    setLoginLoading(true);
-
-    try {
-      const { data: res, error } = await supabase.rpc('verify_arboon_login', {
-        p_identifier: loginIdentifier.trim(),
-        p_pin: pinInput.trim()
-      });
-
-      if (error) throw error;
-
-      if (!res || res.status === 'not_found') {
-        showToast('لم يتم العثور على حساب بهذا البريد الإلكتروني أو رقم الهاتف.', 'error');
-      } else if (res.status === 'inactive') {
-        showToast('حسابك بانتظار التفعيل من طرف إدارة المنصة.', 'warning');
-      } else if (res.status === 'locked') {
-        showToast(`تم إيقاف الدخول مؤقتاً. يرجى المحاولة بعد ${res.minutes_left || 15} دقيقة.`, 'error');
-      } else if (res.status === 'wrong_pin') {
-        showToast('الرمز السري غير صحيح.', 'error');
-      } else if (res.status === 'ok' && res.role === 'owner') {
-        const cleanPin = pinInput.trim();
-        setSessionPin(cleanPin);
-        await loadProviderDetails(res.provider, cleanPin);
-        setLoggedInStaff(null);
-        setIsUnlocked(true);
-        setPinInput('');
-        showToast('تم تسجيل الدخول إلى لوحة التحكم بنجاح.', 'success');
-      } else if (res.status === 'ok' && res.role === 'staff') {
-        const cleanPin = pinInput.trim();
-        setSessionPin(cleanPin);
-        setProvider(res.provider);
-        setLoggedInStaff(res.staff);
-        setIsUnlocked(true);
-        setPinInput('');
-        showToast(`مرحباً ${res.staff?.name || ''}، تم الدخول لبوابة الأخصائي.`, 'success');
-      }
-    } catch (err) {
-      showToast('حدث خطأ أثناء تسجيل الدخول: ' + err.message, 'error');
-    } finally {
-      setLoginLoading(false);
-    }
-  };
 
   const getProviderRating = (provId) => {
     const provRevs = allReviews.filter((r) => r.provider_id === provId);
@@ -354,10 +407,11 @@ export default function App() {
               if (slug) {
                 window.location.href = '/';
               } else {
-                setIsUnlocked(false);
-                setLoggedInStaff(null);
-                setUserRole(null);
-                setView('booking');
+                if (userRole === 'owner') handleOwnerSignOut();
+                else {
+                  setUserRole(null);
+                  setView('booking');
+                }
               }
             }}
           />
@@ -388,13 +442,7 @@ export default function App() {
             {view === 'dashboard' && isUnlocked && (
               <button
                 type="button"
-                onClick={() => {
-                  setIsUnlocked(false);
-                  setLoggedInStaff(null);
-                  setLoginIdentifier('');
-                  setPinInput('');
-                  showToast('تم تسجيل الخروج بنجاح.');
-                }}
+                onClick={handleOwnerSignOut}
                 className="btn-modern-secondary"
                 style={{ padding: '7px 12px', fontSize: 12, borderColor: '#fecaca', background: '#fef2f2', color: '#b91c1c' }}
               >
@@ -408,10 +456,11 @@ export default function App() {
                 if (slug && view === 'booking') {
                   window.location.href = '/';
                 } else {
-                  setIsUnlocked(false);
-                  setLoggedInStaff(null);
-                  setUserRole(null);
-                  setView('booking');
+                  if (userRole === 'owner') handleOwnerSignOut();
+                  else {
+                    setUserRole(null);
+                    setView('booking');
+                  }
                 }
               }}
               className="btn-modern-secondary"
@@ -423,7 +472,7 @@ export default function App() {
         </div>
       )}
 
-      {!slug && userRole === null && (
+      {!slug && userRole === null && view !== 'update-password' && view !== 'forgot' && (
         <LandingPortal
           lang={lang}
           onLanguageChange={handleLanguageChange}
@@ -436,7 +485,6 @@ export default function App() {
           onSelectOwner={() => {
             setUserRole('owner');
             setIsUnlocked(false);
-            setLoggedInStaff(null);
             setView('dashboard');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
@@ -853,8 +901,22 @@ export default function App() {
       {view === 'register' && (
         <div style={{ padding: '0 12px 12px' }}>
           <RegisterPage
-            onCancel={() => {
-              setView('dashboard');
+            onCancel={async (registeredProvider) => {
+              if (!registeredProvider) {
+                setView('dashboard');
+                return;
+              }
+              const { data, error } = await supabase.auth.getSession();
+              if (error) {
+                showToast('تم إنشاء المشروع، لكن تعذر استعادة جلسة الدخول: ' + error.message, 'error');
+                setView('dashboard');
+                return;
+              }
+              if (data.session) {
+                await loadOwnerSession(data.session);
+              } else {
+                setView('dashboard');
+              }
             }}
           />
         </div>
@@ -889,58 +951,24 @@ export default function App() {
           ) : (
             <>
               {!isUnlocked ? (
-                <div className="card-modern" style={{ maxWidth: 470, margin: '0 auto', overflow: 'hidden', textAlign: 'center', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
-                  <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '26px 20px 22px' }}>
-                    <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '3px 12px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
-                      بوابة الإدارة وفريق العمل
-                    </span>
-                    <h3 style={{ margin: '0 0 4px', fontWeight: 800, fontSize: 20 }}>تسجيل الدخول</h3>
-                    <p style={{ fontSize: 12.5, color: '#e0e7ff', margin: 0 }}>أدخل البريد الإلكتروني أو الهاتف والرمز السري</p>
-                  </div>
-                  <form onSubmit={handleProviderLogin} autoComplete="off" style={{ padding: 22 }}>
-                    <input
-                      type="text"
-                      name="arboon_user_id"
-                      autoComplete="off"
-                      placeholder="البريد الإلكتروني أو رقم الهاتف"
-                      value={loginIdentifier}
-                      onChange={(e) => setLoginIdentifier(e.target.value)}
-                      className="input-modern"
-                      style={{ textAlign: 'center', marginBottom: 12 }}
-                      required
-                    />
-                    <input
-                      type="password"
-                      name="arboon_secret_pin"
-                      autoComplete="new-password"
-                      inputMode="numeric"
-                      maxLength={8}
-                      placeholder="••••••"
-                      value={pinInput}
-                      onChange={(e) => setPinInput(e.target.value)}
-                      className="input-modern"
-                      style={{ fontSize: 20, textAlign: 'center', letterSpacing: 8, marginBottom: 16 }}
-                      required
-                    />
-                    <button
-                      type="submit"
-                      disabled={loginLoading}
-                      className="btn-modern-primary"
-                      style={{ width: '100%', padding: 13 }}
-                    >
-                      {loginLoading ? 'جاري التحقق...' : 'دخول'}
-                    </button>
-                  </form>
-                </div>
-              ) : loggedInStaff ? (
-                <StaffPortalView staffMember={loggedInStaff} provider={provider} staffPin={sessionPin} />
+                <OwnerAuthPage
+                  initialMode={view === 'forgot' ? 'forgot' : view === 'update-password' ? 'update-password' : 'login'}
+                  onAuthenticated={loadOwnerSession}
+                  onPasswordUpdated={async () => {
+                    const { data, error } = await supabase.auth.getSession();
+                    if (error) {
+                      showToast('تم تحديث كلمة المرور، لكن تعذر تحميل الجلسة: ' + error.message, 'error');
+                      return;
+                    }
+                    await loadOwnerSession(data.session);
+                  }}
+                />
               ) : (
                 <DashboardPage
                   provider={provider}
                   bookings={bookings}
                   services={services}
-                  ownerPin={sessionPin}
-                  onRefresh={() => loadProviderDetails(provider, sessionPin)}
+                  onRefresh={() => loadProviderDetails(provider, true)}
                 />
               )}
             </>
@@ -987,15 +1015,12 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   if (navItem.id === 'portal') {
-                    setIsUnlocked(false);
-                    setLoggedInStaff(null);
-                    setUserRole(null);
-                    setView('booking');
-                  } else {
-                    if (navItem.id === 'dashboard') {
-                      setIsUnlocked(false);
-                      setLoggedInStaff(null);
+                    if (userRole === 'owner') handleOwnerSignOut();
+                    else {
+                      setUserRole(null);
+                      setView('booking');
                     }
+                  } else {
                     setView(navItem.id);
                   }
                   window.scrollTo({ top: 0, behavior: 'smooth' });

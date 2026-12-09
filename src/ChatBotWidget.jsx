@@ -190,14 +190,13 @@ export default function ChatBotWidget({
       return { closed: true, slots: [] };
     }
 
-    const { data, error } = await supabase
-      .from('bookings')
-      .select('booking_time')
-      .eq('provider_id', prov.id)
-      .eq('booking_date', dateStr)
-      .neq('status', 'rejected');
+    const { data, error } = await supabase.rpc('get_public_booked_slots', {
+      p_provider_id: prov.id,
+      p_date: dateStr
+    });
+    if (error) throw error;
 
-    const taken = (!error && Array.isArray(data)) ? data.map((b) => b.booking_time) : [];
+    const taken = Array.isArray(data) ? data.map((b) => b.booking_time) : [];
     const free = defaultHours.filter((hr) => !taken.includes(hr));
     return { closed: false, slots: free };
   };
@@ -373,8 +372,24 @@ export default function ChatBotWidget({
 
     if (choice.type === 'date') {
       setSending(true);
-      const { closed, slots } = await getAvailableSlotsForDate(bookingDraft.provider, choice.value);
+      let availability;
+      try {
+        availability = await getAvailableSlotsForDate(bookingDraft.provider, choice.value);
+      } catch (error) {
+        setSending(false);
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'bot',
+            text: 'تعذر تحميل الأوقات المتاحة: ' + error.message,
+            choices: [{ type: 'cancel_booking', label: 'إلغاء الحجز', value: null }],
+            matchedProvs: []
+          }
+        ]);
+        return;
+      }
       setSending(false);
+      const { closed, slots } = availability;
 
       if (closed || slots.length === 0) {
         setMessages((prev) => [
@@ -499,14 +514,13 @@ export default function ChatBotWidget({
     try {
       const fileHash = await computeFileHash(file);
       if (fileHash) {
-        const { data: dupHash } = await supabase
-          .from('bookings')
-          .select('id')
-          .eq('receipt_hash', fileHash)
-          .neq('status', 'rejected')
-          .limit(1);
+        const { data: dupHash, error: dupHashError } = await supabase.rpc('check_booking_duplicate', {
+          p_receipt_hash: fileHash,
+          p_transaction_ref: null
+        });
+        if (dupHashError) throw dupHashError;
 
-        if (dupHash && dupHash.length > 0) {
+        if (dupHash) {
           setSending(false);
           setMessages((prev) => [
             ...prev,
@@ -522,15 +536,13 @@ export default function ChatBotWidget({
         }
       }
 
-      const { data: existing } = await supabase
-        .from('bookings')
-        .select('id')
-        .eq('provider_id', prov.id)
-        .eq('booking_date', bookingDraft.date)
-        .eq('booking_time', bookingDraft.time)
-        .neq('status', 'rejected');
+      const { data: existing, error: slotsError } = await supabase.rpc('get_public_booked_slots', {
+        p_provider_id: prov.id,
+        p_date: bookingDraft.date
+      });
+      if (slotsError) throw slotsError;
 
-      if (existing && existing.length > 0) {
+      if ((existing || []).some((booking) => booking.booking_time === bookingDraft.time)) {
         setSending(false);
         setBookingDraft((prev) => ({ ...prev, step: 'select_date', time: '' }));
         setMessages((prev) => [
@@ -562,55 +574,66 @@ export default function ChatBotWidget({
       let extractedRef = '';
 
       if (canAutoVerify) {
+        let verification;
+        let verificationError = '';
         try {
-          const { data: aiRes, error: aiErr } = await supabase.functions.invoke('ai-assistant', {
+          const { data, error } = await supabase.functions.invoke('ai-assistant', {
             body: {
               action: 'verify_receipt',
               receiptUrl: receiptPublicUrl,
               expectedAmount: srv.deposit_amount || 0
             }
           });
-          if (!aiErr && aiRes) {
-            aiReportText = aiRes.result || '';
-            extractedRef = String(aiRes.transaction_ref || '').trim();
+          if (error) throw error;
+          verification = data;
+        } catch (error) {
+          verificationError = error.message || 'خطأ غير معروف';
+          verification = null;
+        }
 
-            let isDuplicateRef = false;
-            if (extractedRef && extractedRef.length >= 4) {
-              const { data: dupRef } = await supabase
-                .from('bookings')
-                .select('id')
-                .eq('transaction_ref', extractedRef)
-                .neq('status', 'rejected')
-                .limit(1);
+        if (verificationError) {
+          aiReportText = 'تعذر التحقق التلقائي من الوصل (' + verificationError + ')، وسيبقى الحجز قيد المراجعة اليدوية.';
+        }
 
-              if (dupRef && dupRef.length > 0) {
-                isDuplicateRef = true;
-                aiReportText = `تنبيه تكرار: رقم مرجع هذه العملية (${extractedRef}) استُخدم مسبقاً في حجز آخر.`;
-              }
-            }
+        if (verification) {
+          aiReportText = verification.result || '';
+          extractedRef = String(verification.transaction_ref || '').trim();
 
-            if (aiRes.auto_approve === true && !isDuplicateRef) {
-              bookingStatus = 'confirmed';
+          let isDuplicateRef = false;
+          if (extractedRef && extractedRef.length >= 4) {
+            const { data: dupRef, error: dupRefError } = await supabase.rpc('check_booking_duplicate', {
+              p_receipt_hash: null,
+              p_transaction_ref: extractedRef
+            });
+            if (dupRefError) throw dupRefError;
+
+            if (dupRef) {
+              isDuplicateRef = true;
+              aiReportText = `تنبيه تكرار: رقم مرجع هذه العملية (${extractedRef}) استُخدم مسبقاً في حجز آخر.`;
             }
           }
-        } catch {
-          // يبقى الحجز قيد المراجعة اليدوية
+
+          if (verification.auto_approve === true && !isDuplicateRef) {
+            bookingStatus = 'confirmed';
+          }
         }
       }
 
-      const { error: insErr } = await supabase.from('bookings').insert([{
-        provider_id: prov.id,
-        service_id: srv.id,
-        client_name: bookingDraft.clientName,
-        client_phone: bookingDraft.clientPhone,
-        booking_date: bookingDraft.date,
-        booking_time: bookingDraft.time,
-        receipt_url: receiptPublicUrl,
-        status: bookingStatus,
-        ai_note: aiReportText || null,
-        receipt_hash: fileHash || null,
-        transaction_ref: extractedRef || null
-      }]);
+      const { error: insErr } = await supabase.rpc('create_booking_secure', {
+        p_booking: {
+          provider_id: prov.id,
+          service_id: srv.id,
+          client_name: bookingDraft.clientName,
+          client_phone: bookingDraft.clientPhone,
+          booking_date: bookingDraft.date,
+          booking_time: bookingDraft.time,
+          receipt_url: receiptPublicUrl,
+          status: bookingStatus,
+          ai_note: aiReportText || null,
+          receipt_hash: fileHash || null,
+          transaction_ref: extractedRef || null
+        }
+      });
 
       if (insErr) throw insErr;
 

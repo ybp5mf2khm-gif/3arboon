@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { supabase, publicSupabase } from './supabaseClient';
 import { generateQrDataUrl } from './qrGenerator';
 import React, { useState, useEffect } from 'react';
 
@@ -144,7 +144,7 @@ export default function ClientPage({ onBack }) {
     }));
     setMyBookings(formattedBookings);
 
-    const { data: activeProvs } = await supabase
+    const { data: activeProvs } = await publicSupabase
       .from('providers')
       .select('id, business_name, city, slug, bio, logo_url, google_maps_url, latitude, longitude, services(id, title, total_price, deposit_amount)')
       .eq('is_active', true);
