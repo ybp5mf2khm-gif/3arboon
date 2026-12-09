@@ -1350,23 +1350,25 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
         {/* تنبيهات المواعيد القادمة خلال ساعتين */}
         {upcomingReminders.length > 0 && (
-          <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+          <div className="timeline-reminders" style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 18, padding: 14, marginBottom: 14 }}>
             <div style={{ fontSize: 12, fontWeight: 800, color: '#92400e', marginBottom: 8 }}>
               مواعيد قريبة (خلال ساعتين)
             </div>
             {upcomingReminders.map((rem) => (
-              <div key={rem.id} style={{ background: '#ffffff', border: '1px solid #fef3c7', borderRadius: 10, padding: 10, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div key={rem.id} className="timeline-card" style={{ background: '#ffffff', border: '1px solid #fef3c7', borderRadius: 14, padding: 12, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <div style={{ fontSize: 13 }}>
                   <strong style={{ color: '#0f172a' }}>{rem.client_name}</strong>
-                  <div style={{ color: '#64748b', fontSize: 12 }}>الساعة: {rem.booking_time}</div>
+                  <div style={{ color: '#64748b', fontSize: 12 }}>{rem.booking_date} · الساعة {rem.booking_time}</div>
                 </div>
                 <button
                   type="button"
                   disabled={updatingId === rem.id}
                   onClick={() => handleSendReminder(rem, false)}
-                  style={{ ...primaryBtn, padding: '7px 12px', fontSize: 12 }}
+                  className="timeline-reminder-button"
+                  aria-label={'إرسال تذكير واتساب إلى ' + rem.client_name}
+                  title="تذكير عبر واتساب"
                 >
-                  {updatingId === rem.id ? 'جاري الإرسال...' : 'إرسال تذكير'}
+                  {updatingId === rem.id ? '…' : '↗'}
                 </button>
               </div>
             ))}
@@ -1385,7 +1387,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
               </span>
             </div>
             {tomorrowBookings.map((tm) => (
-              <div key={tm.id} style={{ background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 10, padding: 10, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div key={tm.id} className="timeline-card" style={{ background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <div style={{ fontSize: 13 }}>
                   <strong style={{ color: '#0f172a' }}>{tm.client_name}</strong>
                   <div style={{ color: '#64748b', fontSize: 12 }}>الساعة: {tm.booking_time}</div>
@@ -1394,9 +1396,11 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   href={getTomorrowReminderUrl(tm)}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ ...primaryBtn, textDecoration: 'none', padding: '7px 12px', fontSize: 12, whiteSpace: 'nowrap' }}
+                  className="timeline-reminder-button"
+                  aria-label={'إرسال تذكير واتساب إلى ' + tm.client_name}
+                  title="تذكير عبر واتساب"
                 >
-                  تذكير واتساب
+                  ↗
                 </a>
               </div>
             ))}

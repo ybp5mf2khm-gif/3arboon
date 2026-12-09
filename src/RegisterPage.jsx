@@ -391,13 +391,13 @@ export default function RegisterPage({ onCancel }) {
               required
             />
 
-            <label style={labelStyle}>كلمة المرور (8 أحرف على الأقل) *</label>
+            <label style={labelStyle}>كلمة المرور (6 أحرف على الأقل) *</label>
             <input
               type="password"
               name="arboon_new_password"
               autoComplete="new-password"
-              minLength={8}
-              placeholder="أدخل كلمة مرور قوية"
+              minLength={6}
+              placeholder="6 أحرف على الأقل"
               className="input-modern"
               style={{ background: '#ffffff', direction: 'ltr', textAlign: 'left' }}
               value={password}

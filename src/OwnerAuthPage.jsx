@@ -89,13 +89,19 @@ export default function OwnerAuthPage({ initialMode = 'login', onAuthenticated, 
               className="input-modern"
               type="password"
               autoComplete={isRecovery ? 'new-password' : 'current-password'}
-              minLength={8}
+              minLength={6}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
-              placeholder={isRecovery ? '8 أحرف على الأقل' : 'أدخل كلمة المرور'}
+              placeholder={isRecovery ? '6 أحرف على الأقل' : 'أدخل كلمة المرور'}
             />
           </>
+        )}
+
+        {mode === 'login' && (
+          <p className="owner-auth__legacy-note">
+            لديك حساب قديم؟ سجّل الدخول بالبريد الإلكتروني نفسه لربط مشروعك بحسابك الآمن.
+          </p>
         )}
 
         {errorMessage && <p className="owner-auth__message owner-auth__message--error" role="alert">{errorMessage}</p>}

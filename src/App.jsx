@@ -39,6 +39,31 @@ export default function App() {
 
   const [lang, setLang] = useState(getSavedLang);
   const [toast, setToast] = useState(null);
+  const [themePreference, setThemePreference] = useState(() => localStorage.getItem('arboon_theme') || 'system');
+  const [systemPrefersDark, setSystemPrefersDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const [favoriteProviderIds, setFavoriteProviderIds] = useState(() => new Set());
+  const theme = themePreference === 'system' ? (systemPrefersDark ? 'dark' : 'light') : themePreference;
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const updateSystemTheme = (event) => setSystemPrefersDark(event.matches);
+    setSystemPrefersDark(mediaQuery.matches);
+    if (mediaQuery.addEventListener) mediaQuery.addEventListener('change', updateSystemTheme);
+    else mediaQuery.addListener(updateSystemTheme);
+    return () => {
+      if (mediaQuery.removeEventListener) mediaQuery.removeEventListener('change', updateSystemTheme);
+      else mediaQuery.removeListener(updateSystemTheme);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('arboon_theme', themePreference);
+  }, [theme, themePreference]);
+
+  const toggleTheme = () => {
+    setThemePreference(theme === 'dark' ? 'light' : 'dark');
+  };
 
   const showToast = (message, type = 'info') => {
     setToast({ message, type });
@@ -213,9 +238,9 @@ export default function App() {
     setView('booking');
     showToast('تم تسجيل الخروج بنجاح.', 'success');
   };
-  const handleAiDirectorySearch = async (e) => {
-    e.preventDefault();
-    const q = aiSearchQuery.trim();
+  const handleAiDirectorySearch = async (e, searchValue = aiSearchQuery) => {
+    if (e) e.preventDefault();
+    const q = searchValue.trim();
     if (!q) {
       setAiSearchResult('');
       setMatchedProviders([]);
@@ -306,18 +331,6 @@ export default function App() {
     return { avg: (sum / provRevs.length).toFixed(1), count: provRevs.length };
   };
 
-  const getMapsLink = (p) => {
-    const raw = String(p.google_maps_url || '').trim();
-    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
-    const coords = raw.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
-    if (coords) {
-      return 'https://google.com' + coords.at(1) + ',' + coords.at(2);
-    }
-    if (p.latitude && p.longitude) {
-      return 'https://google.com' + p.latitude + ',' + p.longitude;
-    }
-    return null;
-  };
   const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr', paddingBottom: (!slug && userRole) ? 76 : 16 };
 
   if (loading) {
@@ -439,6 +452,16 @@ export default function App() {
               <option value="en">EN</option>
             </select>
 
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="btn-modern-secondary"
+              aria-label={theme === 'dark' ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
+              style={{ padding: '7px 11px', fontSize: 12 }}
+            >
+              {theme === 'dark' ? '☼' : '☾'}
+            </button>
+
             {view === 'dashboard' && isUnlocked && (
               <button
                 type="button"
@@ -476,7 +499,22 @@ export default function App() {
         <LandingPortal
           lang={lang}
           onLanguageChange={handleLanguageChange}
-          providersCount={allProviders.length}
+          providers={allProviders}
+          cities={availableCities}
+          selectedCity={selectedCity}
+          onCityChange={setSelectedCity}
+          searchQuery={aiSearchQuery}
+          onSearchQueryChange={setAiSearchQuery}
+          onSearch={(query, city) => {
+            setAiSearchQuery(query);
+            setSelectedCity(city);
+            setUserRole('client');
+            setView('booking');
+            if (query) handleAiDirectorySearch(null, query);
+          }}
+          getProviderRating={getProviderRating}
+          theme={theme}
+          onThemeToggle={toggleTheme}
           onSelectClient={() => {
             setUserRole('client');
             setView('booking');
@@ -486,6 +524,12 @@ export default function App() {
             setUserRole('owner');
             setIsUnlocked(false);
             setView('dashboard');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onSelectBusiness={() => {
+            setUserRole('owner');
+            setIsUnlocked(false);
+            setView('register');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
@@ -759,93 +803,49 @@ export default function App() {
                       )}
                     </div>
 
-                    {displayedProviders.map((p) => {
-                      const pServices = allServices.filter((s) => s.provider_id === p.id);
-                      const ratingObj = getProviderRating(p.id);
-                      const mapsUrl = getMapsLink(p);
-                      const firstLetter = String(p.business_name || 'ع').trim().charAt(0);
-
-                      return (
-                        <div key={p.id} className="card-modern card-modern-hover" style={{ padding: 16, marginBottom: 14 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                              {p.logo_url ? (
-                                <img
-                                  src={p.logo_url}
-                                  alt={p.business_name}
-                                  style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', border: '2px solid #e0e7ff', background: '#ffffff' }}
-                                />
-                              ) : (
-                                <div style={{ width: 52, height: 52, borderRadius: 16, background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 20, flexShrink: 0 }}>
-                                  {firstLetter}
-                                </div>
-                              )}
-                              <div>
-                                <h4 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>{p.business_name}</h4>
-                                                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                                  <span style={{ fontSize: 11.5, fontWeight: 700, color: '#64748b' }}>
-                                    {p.city ? p.city : 'المغرب'}
+                    <div className="provider-results-list">
+                      {displayedProviders.map((p) => {
+                        const rating = getProviderRating(p.id);
+                        const favorite = favoriteProviderIds.has(p.id);
+                        return (
+                          <article key={p.id} className="provider-card">
+                            <a href={'/?p=' + p.slug} className="provider-card__link" aria-label={'افتح صفحة ' + p.business_name}>
+                              <div className="provider-card__media">
+                                {p.logo_url ? (
+                                  <img src={p.logo_url} alt={p.business_name} loading="lazy" />
+                                ) : (
+                                  <span aria-hidden="true" style={{ display: 'grid', height: '100%', placeItems: 'center', color: '#6d28d9', fontSize: 44, fontWeight: 900 }}>
+                                    {String(p.business_name || 'ع').trim().charAt(0)}
                                   </span>
-                                  {mapsUrl && (
-                                    <a
-                                      href={mapsUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      style={{
-                                        fontSize: 11.5,
-                                        fontWeight: 700,
-                                        color: '#4f46e5',
-                                        textDecoration: 'none'
-                                      }}
-                                    >
-                                      • الخريطة ↗
-                                    </a>
-                                  )}
-                                </div>
-
+                                )}
+                                <span className="provider-card__badge">{p.is_featured ? 'مميز' : 'صالون وعناية'}</span>
                               </div>
-                            </div>
-
-                            <a
-                              href={'/?p=' + p.slug}
-                              className="btn-modern-accent"
-                              style={{ textDecoration: 'none', padding: '10px 15px', fontSize: 12.5, whiteSpace: 'nowrap', flexShrink: 0 }}
+                              <div className="provider-card__details">
+                                <h4 className="provider-card__name">
+                                  <span>{p.business_name}</span>
+                                  <span className="provider-card__rating">★ {rating.count ? rating.avg : 'جديد'}</span>
+                                </h4>
+                                <div className="provider-card__meta">{p.city || 'المغرب'} · صالون وعناية</div>
+                              </div>
+                            </a>
+                            <button
+                              type="button"
+                              className="provider-card__heart"
+                              aria-label={favorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+                              aria-pressed={favorite}
+                              onClick={() => setFavoriteProviderIds((current) => {
+                                const next = new Set(current);
+                                if (next.has(p.id)) next.delete(p.id);
+                                else next.add(p.id);
+                                return next;
+                              })}
                             >
-                              احجز الآن
-                            </a>
-                          </div>
-
-                          {p.bio && (
-                            <p style={{ margin: '12px 0 0', fontSize: 12.5, color: '#475569', background: '#f8fafc', padding: '9px 12px', borderRadius: 11, border: '1px solid #f1f5f9', lineHeight: 1.6 }}>
-                              {p.bio}
-                            </p>
-                          )}
-
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f5f9', fontSize: 12 }}>
-                            <div style={{ fontWeight: 700, color: '#0f172a' }}>
-                              التقييم: <span style={{ color: '#4f46e5' }}>{ratingObj.avg}</span>{' '}
-                              <span style={{ color: '#64748b', fontWeight: 600 }}>
-                                ({ratingObj.count > 0 ? ratingObj.count + ' تقييم' : 'جديد'})
-                              </span>
-                            </div>
-                            <a href={'/?p=' + p.slug} style={{ color: '#4f46e5', fontWeight: 700, textDecoration: 'none' }}>
-                              عرض جميع الخدمات ↗
-                            </a>
-                          </div>
-
-                          {pServices.length > 0 && (
-                            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                              {pServices.slice(0, 2).map((s) => (
-                                <div key={s.id} style={{ background: '#f8faff', padding: '8px 11px', borderRadius: 10, border: '1px solid #eef2ff', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{s.title}</span>
-                                  <span style={{ color: '#059669', fontWeight: 700 }}>{s.total_price} درهم (عربون: {s.deposit_amount})</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                              {favorite ? '♥' : '♡'}
+                            </button>
+                          </article>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
@@ -998,14 +998,14 @@ export default function App() {
         >
           {(userRole === 'client'
             ? [
-                { id: 'portal', label: 'تغيير المسار', icon: '↺' },
-                { id: 'booking', label: 'المحلات', icon: '◈' },
-                { id: 'client', label: 'حسابي وتذاكري', icon: '✓' }
+                { id: 'portal', label: 'الرئيسية', icon: '⌂' },
+                { id: 'booking', label: 'اكتشف', icon: '⌕' },
+                { id: 'client', label: 'حجوزاتي', icon: '▣' }
               ]
             : [
-                { id: 'portal', label: 'تغيير المسار', icon: '↺' },
-                { id: 'dashboard', label: 'لوحة التحكم', icon: '⚙' },
-                { id: 'register', label: 'صفحة جديدة', icon: '+' }
+                { id: 'portal', label: 'الرئيسية', icon: '⌂' },
+                { id: 'dashboard', label: 'المواعيد', icon: '▣' },
+                { id: 'register', label: 'مشروعي', icon: '+' }
               ]
           ).map((navItem) => {
             const isCurrent = navItem.id !== 'portal' && view === navItem.id;

@@ -976,12 +976,13 @@ export default function ClientPage({ onBack }) {
             required
           />
 
-          <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>الرمز السري *</label>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>الرمز السري (6 أرقام) *</label>
           <input
             type="password"
             name="arboon_client_pin"
             autoComplete="new-password"
             inputMode="numeric"
+            minLength={6}
             maxLength={6}
             placeholder="••••••"
             className="input-modern"
