@@ -8,6 +8,7 @@ import SubscriptionBanner from './SubscriptionBanner';
 import StaffDrawer from './StaffDrawer';
 import { preCacheTranslations } from './i18n.js';
 import { generateQrDataUrl } from './qrGenerator';
+import ScheduleTimeline from './ScheduleTimeline.jsx';
 
 const ALL_HALF_HOURS = [];
 for (let h = 8; h <= 23; h++) {
@@ -27,6 +28,10 @@ const buildWhatsAppBaseUrl = (pathSuffix = '') => {
   const host = ['wa', 'me'].join('.');
   return pathSuffix ? `https://${host}/${pathSuffix}` : `https://${host}`;
 };
+const getLocalIsoDate = (date = new Date()) => {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
 
 export default function DashboardPage({ provider, bookings, services, onRefresh }) {
   const [sessionVerified, setSessionVerified] = useState(false);
@@ -39,7 +44,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [selectedClientPhone, setSelectedClientPhone] = useState(null);
   const [copied, setCopied] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
-  const [showAdBox, setShowAdBox] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   const [bizName, setBizName] = useState(provider.business_name || '');
   const [ownerName, setOwnerName] = useState(provider.owner_name || '');
@@ -91,15 +96,28 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [breakEnd, setBreakEnd] = useState('14:00');
   const [savingSettings, setSavingSettings] = useState(false);
   const [bookingFilter, setBookingFilter] = useState('pending');
+  const [scheduleView, setScheduleView] = useState('timeline');
+  const [scheduleDate, setScheduleDate] = useState(getLocalIsoDate());
+  const [scheduleStaff, setScheduleStaff] = useState('all');
   const [archiveSubFilter, setArchiveSubFilter] = useState('confirmed');
   const [analyticsRange, setAnalyticsRange] = useState('all');
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualName, setManualName] = useState('');
   const [manualPhone, setManualPhone] = useState('');
   const [manualServiceId, setManualServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
-  const [manualDate, setManualDate] = useState(new Date().toISOString().split('T').at(0));
+  const [manualDate, setManualDate] = useState(getLocalIsoDate());
   const [manualTime, setManualTime] = useState('');
   const [savingManual, setSavingManual] = useState(false);
+
+  useEffect(() => {
+    const handleManualBooking = (event) => {
+      setManualDate(event.detail?.date || getLocalIsoDate());
+      setManualTime(event.detail?.time || '');
+      setShowManualModal(true);
+    };
+    window.addEventListener('arboon:manual-booking', handleManualBooking);
+    return () => window.removeEventListener('arboon:manual-booking', handleManualBooking);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -344,14 +362,14 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
   const getQuickReminderUrl = (b) => {
     const ph = formatMoroccanPhone(b.client_phone);
-    const name = b.client_name || 'زبوننا الكريم';
-    const businessName = provider.business_name || 'صالوننا';
+    const name = b.client_name || 'عميلنا الكريم';
+    const businessName = provider.business_name || 'مشروعنا';
     const message = 'مرحبا ' + name + '، نذكرك بموعدك في ' + businessName + ' يوم ' + b.booking_date + ' على الساعة ' + b.booking_time + '.';
     return buildWhatsAppBaseUrl(ph) + '?text=' + encodeURIComponent(message);
   };
 
   const getTomorrowReminderUrl = (b) => {
-    const mapPart = googleMapsUrl ? '\nموقع المحل على الخريطة: ' + googleMapsUrl : '';
+    const mapPart = googleMapsUrl ? '\nموقع المنشأة على الخريطة: ' + googleMapsUrl : '';
     const msg = 'مرحبا ' + b.client_name + '، نذكرك بموعدك غداً في ' + provider.business_name + ' يوم ' + b.booking_date + ' على الساعة ' + b.booking_time + '.' + mapPart;
     return getWhatsAppUrl(b, msg);
   };
@@ -687,7 +705,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       ctx.lineTo(680, 158);
       ctx.stroke();
 
-      // 2. شعار صاحب المحل (Logo) أو الحرف الأول
+      // 2. شعار المشروع أو الحرف الأول
       const logoCenterY = 234;
       const logoRadius = 56;
       let logoLoaded = false;
@@ -732,7 +750,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       ctx.arc(450, logoCenterY, logoRadius + 4, 0, Math.PI * 2);
       ctx.stroke();
 
-      // اسم المحل والمدينة
+      // اسم المشروع والمدينة
       ctx.fillStyle = '#0f172a';
       ctx.font = '900 44px Cairo, sans-serif';
       ctx.fillText(provider.business_name || 'احجز موعدك الآن', 450, 342);
@@ -858,7 +876,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       if (!ph) return;
       if (!map[ph] || b.booking_date > map[ph].lastDate) {
         map[ph] = {
-          name: b.client_name || 'زبوننا الكريم',
+          name: b.client_name || 'عميلنا الكريم',
           phone: b.client_phone,
           lastDate: b.booking_date
         };
@@ -893,7 +911,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     if (isTomorrow) {
       window.open(getTomorrowReminderUrl(b), '_blank');
     } else {
-      const mapPart = googleMapsUrl ? '\nموقع المحل: ' + googleMapsUrl : '';
+      const mapPart = googleMapsUrl ? '\nموقع المنشأة: ' + googleMapsUrl : '';
       const msg = 'مرحبا ' + b.client_name + '، نذكرك بموعدك اليوم في ' + provider.business_name + ' على الساعة ' + b.booking_time + '.' + mapPart;
       window.open(getWhatsAppUrl(b, msg), '_blank');
     }
@@ -934,6 +952,31 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       alert('تم رفض الحجز.');
     }
   };
+
+  const handleQuickCheckIn = async (booking) => {
+    if (booking.status !== 'confirmed') {
+      return alert('يجب تأكيد الموعد قبل تسجيل الحضور.');
+    }
+    if (booking.checked_in_at) return alert('تم تسجيل الحضور لهذا الموعد مسبقاً.');
+
+    setUpdatingId(booking.id);
+    const { data, error } = await supabase
+      .from('bookings')
+      .update({ checked_in_at: new Date().toISOString() })
+      .eq('id', booking.id)
+      .eq('provider_id', provider.id)
+      .eq('status', 'confirmed')
+      .is('checked_in_at', null)
+      .select('id')
+      .maybeSingle();
+    setUpdatingId(null);
+
+    if (error || !data) {
+      return alert('تعذر تسجيل الحضور' + (error ? ': ' + error.message : '، ربما تم تسجيله مسبقاً.'));
+    }
+    if (onRefresh) await onRefresh();
+  };
+
   const handleAddService = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -994,7 +1037,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       (b) => b.booking_date === manualDate && b.booking_time === manualTime && b.status !== 'rejected'
     );
     if (conflict) {
-      return alert(`تنبيه: هذا التوقيت (${manualTime}) محجوز مسبقاً للزبون ${conflict.client_name}.`);
+      return alert(`تنبيه: هذا التوقيت (${manualTime}) محجوز مسبقاً للعميل ${conflict.client_name}.`);
     }
 
     setSavingManual(true);
@@ -1144,7 +1187,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       .sort((a, b) => String(b.booking_date + b.booking_time).localeCompare(String(a.booking_date + a.booking_time)));
 
     const latestRecord = clientBookings.at(0) || {};
-    const displayName = latestRecord.client_name || 'زبون';
+    const displayName = latestRecord.client_name || 'عميل';
     const displayPhone = latestRecord.client_phone || selectedClientPhone;
 
     const confirmedList = clientBookings.filter((b) => b.status === 'confirmed');
@@ -1176,8 +1219,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       : confirmedList.length >= 3
       ? { label: 'فئة ذهبية', badgeBg: '#fef3c7', badgeColor: '#92400e' }
       : confirmedList.length >= 1
-      ? { label: 'زبون منتظم', badgeBg: '#ecfdf5', badgeColor: '#065f46' }
-      : { label: 'زبون جديد', badgeBg: '#f1f5f9', badgeColor: '#475569' };
+      ? { label: 'عميل منتظم', badgeBg: '#ecfdf5', badgeColor: '#065f46' }
+      : { label: 'عميل جديد', badgeBg: '#f1f5f9', badgeColor: '#475569' };
     return (
       <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
         <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '18px 20px 22px' }}>
@@ -1206,7 +1249,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           </div>
         </div>
 
-        <div style={{ padding: 18 }}>
+        <div style={{ padding: 18, paddingBottom: 128 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 18 }}>
             <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
               <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>الحجوزات المؤكدة</div>
@@ -1407,92 +1450,48 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           </div>
         )}
 
-        {/* بطاقة رابط الحجز */}
-        <div style={sectionCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: 12.5, color: '#312e81', fontWeight: 800 }}>رابط صفحة الحجز</span>
-            <button
-              type="button"
-              onClick={() => setShowAdBox(!showAdBox)}
-              style={{ background: 'none', border: 'none', color: '#4f46e5', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}
-            >
-              {showAdBox ? 'إخفاء أداة الإعلان' : 'إنشاء نص ترويجي'}
-            </button>
-          </div>
-
-          <div style={{ background: '#ffffff', border: '1px solid #c7d2fe', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#334155', direction: 'ltr', textAlign: 'left', overflowX: 'auto', whiteSpace: 'nowrap', marginBottom: 10, fontFamily: 'monospace' }}>
-            {bookingLink}
-          </div>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className={copied ? 'btn-modern-accent' : 'btn-modern-primary'}
-              style={{ flex: 1, padding: '10px 12px', fontSize: 12.5 }}
-            >
-              {copied ? 'تم نسخ الرابط' : 'نسخ الرابط'}
-            </button>
-            <button
-              type="button"
-              onClick={handleShareWhatsApp}
-              className="btn-modern-secondary"
-              style={{ flex: 1, padding: '10px 12px', fontSize: 12.5 }}
-            >
-              مشاركة الرابط
-            </button>
-          </div>
+        <div className="dashboard-booking-link">
+          <span className="dashboard-booking-link__label">رابط الحجز</span>
+          <span className="dashboard-booking-link__url" title={bookingLink}>{bookingLink}</span>
+          <button type="button" onClick={handleCopyLink} aria-label="نسخ رابط الحجز" title={copied ? 'تم النسخ' : 'نسخ الرابط'}>
+            {copied ? '✓' : '⧉'}
+          </button>
+          <button type="button" onClick={() => setShowShareModal(true)} aria-label="مشاركة رابط الحجز" title="مشاركة">
+            ↗
+          </button>
           <button
             type="button"
             disabled={generatingPoster}
             onClick={handleDownloadQrPoster}
-            className="btn-modern-accent"
-            style={{ width: '100%', marginTop: 8, padding: '10px 12px', fontSize: 12.5 }}
+            aria-label="إنشاء QR لرابط الحجز"
+            title={generatingPoster ? 'جاري تجهيز QR' : 'QR'}
           >
-            {generatingPoster ? 'جاري تجهيز البطاقة...' : 'تحميل ملصق QR للطباعة (للمحل)'}
+            {generatingPoster ? '…' : '▦'}
           </button>
+        </div>
 
-          {showAdBox && (
-            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #e0e7ff' }}>
-              <button
-                type="button"
-                disabled={generatingAd}
-                onClick={handleGenerateAdAI}
-                className="btn-modern-secondary"
-                style={{ width: '100%' }}
-              >
-                {generatingAd ? 'جاري صياغة الإعلان...' : 'توليد نص إعلاني بالذكاء الاصطناعي'}
-              </button>
-
+        {showShareModal && (
+          <div className="dashboard-share-modal" role="presentation" onClick={() => setShowShareModal(false)}>
+            <section className="dashboard-share-modal__panel" role="dialog" aria-modal="true" aria-label="مشاركة رابط الحجز" onClick={(event) => event.stopPropagation()}>
+              <button type="button" className="dashboard-share-modal__close" onClick={() => setShowShareModal(false)} aria-label="إغلاق">×</button>
+              <h3>مشاركة رابط الحجز</h3>
+              <p>{bookingLink}</p>
+              <div className="dashboard-share-modal__actions">
+                <button type="button" onClick={handleShareWhatsApp}>مشاركة الرابط</button>
+                <button type="button" disabled={generatingAd} onClick={handleGenerateAdAI}>
+                  {generatingAd ? 'جاري إنشاء النص...' : 'إنشاء نص ترويجي'}
+                </button>
+              </div>
               {generatedAd && (
-                <div style={{ marginTop: 10, background: '#ffffff', border: '1px solid #c7d2fe', borderRadius: 12, padding: 12 }}>
-                  <div style={{ fontSize: 13, color: '#1e293b', whiteSpace: 'pre-line', lineHeight: 1.6, marginBottom: 10 }}>
-                    {generatedAd}
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      type="button"
-                      onClick={handleCopyAd}
-                      className={copiedAd ? 'btn-modern-accent' : 'btn-modern-primary'}
-                      style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
-                    >
-                      {copiedAd ? 'تم النسخ' : 'نسخ النص'}
-                    </button>
-                    <a
-                      href={buildWhatsAppBaseUrl('') + '?text=' + encodeURIComponent(generatedAd)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn-modern-secondary"
-                      style={{ flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 12 }}
-                    >
-                      نشر عبر واتساب
-                    </a>
-                  </div>
+                <div className="dashboard-share-modal__ad">
+                  <p>{generatedAd}</p>
+                  <button type="button" onClick={handleCopyAd}>{copiedAd ? 'تم النسخ' : 'نسخ النص'}</button>
+                  <a href={buildWhatsAppBaseUrl('') + '?text=' + encodeURIComponent(generatedAd)} target="_blank" rel="noreferrer">إرسال عبر واتساب</a>
                 </div>
               )}
-            </div>
-          )}
-        </div>
+            </section>
+          </div>
+        )}
         {/* شريط التبويبات الموحد */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
           {[
@@ -1562,7 +1561,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             {inactiveClients.length > 0 && (
               <div style={sectionCard}>
                 <strong style={{ display: 'block', fontSize: 13, color: '#312e81', marginBottom: 4 }}>
-                  الزبائن الغائبون (أكثر من 30 يوماً)
+                  العملاء غير النشطين (أكثر من 30 يوماً)
                 </strong>
                 <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 10px' }}>
                   إرسال دعوة متابعة مخصصة عبر واتساب لتشجيعهم على الحجز مجدداً:
@@ -1636,16 +1635,35 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             bookingFilter === 'confirmed' ? confirmedList :
             bookingFilter === 'rejected' ? rejectedList :
             archiveSubFilter === 'confirmed' ? archiveConfirmedList : archiveRejectedList;
+          const displayedBookings = filteredBookings
+            .filter((booking) => bookingFilter === 'archive' || booking.booking_date === scheduleDate)
+            .filter((booking) => scheduleStaff === 'all' || booking.staff_name === scheduleStaff);
 
           return (
             <div>
+              <ScheduleTimeline
+                bookings={bookings}
+                services={services}
+                staff={activeStaffList.filter((member) => member.is_active !== false)}
+                view={scheduleView}
+                onViewChange={setScheduleView}
+                onAddStaff={() => setIsStaffDrawerOpen(true)}
+                onConfirm={(booking) => updateStatus(booking, 'confirmed')}
+                onReject={(booking) => updateStatus(booking, 'rejected')}
+                onReceipt={openReceiptSecure}
+                onCheckIn={handleQuickCheckIn}
+                onReminder={getQuickReminderUrl}
+                onSelectClient={setSelectedClientPhone}
+                onDateChange={setScheduleDate}
+                onStaffChange={setScheduleStaff}
+              />
               {/* زر إضافة حجز يدوي سريع */}
               <div style={{ marginBottom: 12 }}>
                 <button
                   type="button"
                   onClick={() => setShowManualModal(!showManualModal)}
                   className={showManualModal ? 'btn-modern-secondary' : 'btn-modern-accent'}
-                  style={{ width: '100%', padding: '11px 14px', fontSize: 13 }}
+                  style={{ padding: '8px 14px', borderRadius: 999, fontSize: 11.5 }}
                 >
                   {showManualModal ? 'إغلاق نموذج الحجز اليدوي' : '+ حجز موعد يدوي (هاتفي / مباشر)'}
                 </button>
@@ -1657,7 +1675,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     </strong>
                     <input
                       type="text"
-                      placeholder="اسم الزبون"
+                      placeholder="اسم العميل"
                       value={manualName}
                       onChange={(e) => setManualName(e.target.value)}
                       style={{ ...inputStyle, background: '#ffffff' }}
@@ -1698,7 +1716,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                         required
                       />
                     </div>
-                    <button type="submit" disabled={savingManual} className="btn-modern-primary" style={{ width: '100%', padding: 10 }}>
+                    <button type="submit" disabled={savingManual} className="btn-modern-primary" style={{ padding: '8px 14px', borderRadius: 999, fontSize: 11.5 }}>
                       {savingManual ? 'جاري التسجيل...' : 'تأكيد وحفظ الموعد'}
                     </button>
                   </form>
@@ -1715,9 +1733,9 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   }}
                   style={{
                     ...(showScanner ? secondaryBtn : primaryBtn),
-                    width: '100%',
-                    padding: '11px 14px',
-                    fontSize: 13
+                    padding: '8px 14px',
+                    borderRadius: 999,
+                    fontSize: 11.5
                   }}
                 >
                   {showScanner ? 'إغلاق التحقق من التذاكر' : 'التحقق من تذكرة (مسح QR أو بحث)'}
@@ -1727,7 +1745,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
                       <input
                         type="text"
-                        placeholder="رقم التذكرة (3RB-...) أو اسم الزبون أو الهاتف"
+                        placeholder="رقم التذكرة (3RB-...) أو اسم العميل أو الهاتف"
                         value={ticketQuery}
                         onChange={(e) => setTicketQuery(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && findBookingByText(ticketQuery)}
@@ -1811,7 +1829,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                             type="button"
                             onClick={() => updateStatus(scannedBooking, 'confirmed')}
                             className="btn-modern-accent"
-                            style={{ width: '100%', marginTop: 10, padding: 9 }}
+                            style={{ marginTop: 10, padding: '8px 14px', borderRadius: 999, fontSize: 11.5 }}
                           >
                             تأكيد الحجز
                           </button>
@@ -1821,6 +1839,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   </div>
                 )}
               </div>
+              {scheduleView === 'list' && <>
               {/* التبويبات الأربعة: قيد المعالجة / مؤكد / مرفوض / الأرشيف */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, marginBottom: 12, background: '#f1f5f9', padding: 4, borderRadius: 12, border: '1px solid #e2e8f0' }}>
                 {[
@@ -1893,13 +1912,13 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 </div>
               )}
 
-              {filteredBookings.length === 0 && (
+              {displayedBookings.length === 0 && (
                 <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13, padding: 28, background: '#f8fafc', borderRadius: 12, border: '1px solid #e2e8f0' }}>
                   لا توجد حجوزات في هذا القسم حالياً.
                 </div>
               )}
 
-              {filteredBookings.map((b) => (
+              {displayedBookings.map((b) => (
                 <div key={b.id} className="card-modern" style={{ padding: 14, marginBottom: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <button
@@ -1978,7 +1997,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                             }}
                           >
                             <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 2 }}>
-                              {isRescheduleReq ? 'طلب تعديل موعد من الزبون:' : isAutoApproved ? 'تم التحقق والتأكيد تلقائياً:' : 'ملاحظة النظام / التدقيق:'}
+                              {isRescheduleReq ? 'طلب تعديل موعد من العميل:' : isAutoApproved ? 'تم التحقق والتأكيد تلقائياً:' : 'ملاحظة النظام / التدقيق:'}
                             </div>
                             <div>{aiSummary}</div>
                           </div>
@@ -2046,6 +2065,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   </div>
                 </div>
               ))}
+              </>}
             </div>
           );
         })()}
@@ -2203,13 +2223,13 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 </div>
 
                 <div className="card-modern" style={{ padding: 13, background: '#f8faff' }}>
-                  <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>قاعدة الزبائن الفريدين</div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: '#0f172a', marginTop: 4 }}>{allUniqueClients.length} <span style={{ fontSize: 12 }}>زبون</span></div>
+                  <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>قاعدة العملاء الفريدين</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: '#0f172a', marginTop: 4 }}>{allUniqueClients.length} <span style={{ fontSize: 12 }}>عميل</span></div>
                   <div style={{ fontSize: 10.5, color: '#4f46e5', marginTop: 2 }}>زبائن متكررون: {returningClientsCount}</div>
                 </div>
 
                 <div className="card-modern" style={{ padding: 13, background: '#f8faff' }}>
-                  <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>نسبة الاحتفاظ بالزبائن</div>
+                  <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700 }}>نسبة الاحتفاظ بالعملاء</div>
                   <div style={{ fontSize: 20, fontWeight: 900, color: '#4f46e5', marginTop: 4 }}>{retentionRate}%</div>
                   <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 2 }}>إجمالي الحجوزات: {scopedBookings.length}</div>
                 </div>
@@ -2395,12 +2415,12 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
               <div className="card-modern" style={{ padding: 15 }}>
                 <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 10 }}>
-                  أفضل الزبائن وفاءً وإنفاقاً
+                  أفضل العملاء وفاءً وإنفاقاً
                 </strong>
 
                 {allUniqueClients.length === 0 ? (
                   <div style={{ fontSize: 12.5, color: '#64748b', textAlign: 'center', padding: 14 }}>
-                    ستظهر بيانات الزبائن هنا بمجرد استقبال الحجوزات.
+                    ستظهر بيانات العملاء هنا بمجرد استقبال الحجوزات.
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -2462,7 +2482,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
               <div style={{ display: 'flex', gap: 6 }}>
                 <input
                   type="text"
-                  placeholder="مثال: صالون حلاقة، عناية بالبشرة..."
+                  placeholder="مثال: عيادة، مكتب استشارات، مركز خدمات..."
                   style={{ ...inputStyle, margin: 0, flex: 2, background: '#ffffff' }}
                   value={serviceCategory}
                   onChange={(e) => setServiceCategory(e.target.value)}
@@ -2537,7 +2557,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 <input type="number" placeholder="الثمن الإجمالي (درهم)" style={{ ...inputStyle, background: '#ffffff' }} value={price} onChange={(e) => setPrice(e.target.value)} required />
                 <input type="number" placeholder="مبلغ العربون (درهم)" style={{ ...inputStyle, background: '#ffffff' }} value={deposit} onChange={(e) => setDeposit(e.target.value)} required />
               </div>
-              <button type="submit" disabled={saving} className="btn-modern-accent" style={{ width: '100%', padding: 11 }}>
+              <button type="submit" disabled={saving} className="btn-modern-accent" style={{ padding: '8px 14px', borderRadius: 999, fontSize: 11.5 }}>
                 {saving ? 'جاري الحفظ...' : 'حفظ الخدمة'}
               </button>
             </form>
@@ -2623,7 +2643,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 />
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>نبذة تعريفية عن المحل</label>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>نبذة تعريفية عن مشروعك</label>
                   <button
                     type="button"
                     onClick={handleImproveBioAI}
@@ -2635,7 +2655,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 </div>
                 <textarea
                   rows="3"
-                  placeholder="مثال: صالون تجميل وحلاقة للنساء - حي جليز مراكش..."
+                  placeholder="اكتب وصف منشأتك وخدماتها وموقعها..."
                   style={{ ...inputStyle, background: '#ffffff', resize: 'vertical' }}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
@@ -2644,7 +2664,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 <div style={{ marginTop: 8 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
-                      معرض صور الأعمال / المحل (حتى 4 صور)
+                      معرض أعمال المشروع (حتى 4 صور)
                     </label>
                     <span style={{ fontSize: 11, color: '#4f46e5', fontWeight: 700 }}>
                       {portfolioUrls.length} / 4
@@ -2728,7 +2748,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   أوقات العمل اليومية
                 </strong>
                 <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 12px' }}>
-                  حدد ساعة بداية ونهاية العمل ليختار الزبون الوقت المناسب داخل هذا النطاق:
+                  حدد ساعة بداية ونهاية العمل ليختار العميل الوقت المناسب داخل هذا النطاق:
                 </p>
 
                 <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
@@ -2831,7 +2851,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
               </div>
 
-              <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ width: '100%', padding: 14, fontSize: 14.5 }}>
+              <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ padding: '8px 14px', borderRadius: 999, fontSize: 11.5 }}>
                 {savingSettings ? 'جاري الحفظ...' : 'حفظ الإعدادات'}
               </button>
             </form>
