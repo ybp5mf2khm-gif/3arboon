@@ -386,7 +386,7 @@ export default function App() {
     return { avg: (sum / provRevs.length).toFixed(1), count: provRevs.length };
   };
 
-  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr', paddingBottom: (!slug && userRole) ? 128 : 16 };
+  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr' };
 
   if (loading) {
     return (
