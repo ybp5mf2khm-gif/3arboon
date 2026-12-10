@@ -12,6 +12,7 @@
     "test:qa": "playwright test"
   },
   "dependencies": {
+    "@sentry/react": "^11.26.0",
     "@supabase/supabase-js": "latest",
     "jsqr": "^1.4.0",
     "qrcode": "^1.5.3",

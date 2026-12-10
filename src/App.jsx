@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import * as Sentry from '@sentry/react';
 import { supabase, publicSupabase } from './supabaseClient';
 import './design-system.css';
 import InstallAppBanner from './InstallAppBanner';
@@ -388,8 +389,28 @@ export default function App() {
 
   const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr' };
 
-  if (loading) {
+    if (loading) {
     return (
+      <Sentry.ErrorBoundary
+        fallback={
+          <div style={{ ...appFont, maxWidth: 490, margin: '40px auto', padding: '0 20px', textAlign: 'center' }}>
+            <div className="card-modern" style={{ padding: 32 }}>
+              <h2 style={{ fontSize: 20, fontWeight: 900, color: '#0f172a', marginBottom: 10 }}>عذراً، حدث عطل غير متوقع في النظام</h2>
+              <p style={{ fontSize: 13.5, color: '#64748b', lineHeight: 1.6, marginBottom: 20 }}>
+                نعتذر عن هذا الخلل المؤقت. يرجى إعادة تحميل الصفحة أو المحاولة لاحقاً لاستئناف استخدام المنصة.
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="btn-modern-primary"
+                style={{ padding: '12px 24px', fontSize: 14 }}
+              >
+                إعادة تحميل الصفحة
+              </button>
+            </div>
+          </div>
+        }
+      >
       <div style={{ ...appFont, maxWidth: 490, margin: '14px auto', padding: '0 14px' }}>
         <div className="card-modern" style={{ overflow: 'hidden', padding: 0 }}>
           <div style={{ height: 185, background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
@@ -421,9 +442,30 @@ export default function App() {
           </div>
         </div>
       </div>
+      </Sentry.ErrorBoundary>
     );
   }
   return (
+    <Sentry.ErrorBoundary
+      fallback={
+        <div style={{ ...appFont, maxWidth: 490, margin: '40px auto', padding: '0 20px', textAlign: 'center' }}>
+          <div className="card-modern" style={{ padding: 32 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 900, color: '#0f172a', marginBottom: 10 }}>عذراً، حدث عطل غير متوقع في النظام</h2>
+            <p style={{ fontSize: 13.5, color: '#64748b', lineHeight: 1.6, marginBottom: 20 }}>
+              نعتذر عن هذا الخلل المؤقت. يرجى إعادة تحميل الصفحة أو المحاولة لاحقاً لاستئناف استخدام المنصة.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="btn-modern-primary"
+              style={{ padding: '12px 24px', fontSize: 14 }}
+            >
+              إعادة تحميل الصفحة
+            </button>
+          </div>
+        </div>
+      }
+    >
     <div className={`app-shell${!slug && userRole ? ' app-shell--with-bottom-nav' : ''}`} style={appFont}>
       {toast && (
         <div
@@ -1093,7 +1135,7 @@ export default function App() {
         </nav>
       )}
 
-      <ChatBotWidget
+            <ChatBotWidget
         allProviders={allProviders}
         allServices={allServices}
         currentProvider={slug ? provider : null}
@@ -1103,5 +1145,6 @@ export default function App() {
         }}
       />
     </div>
+    </Sentry.ErrorBoundary>
   );
 }
