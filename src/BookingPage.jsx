@@ -161,13 +161,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [authMode, setAuthMode] = useState('register');
   const [authName, setAuthName] = useState('');
   const [authPhone, setAuthPhone] = useState('');
-  const [authPin, setAuthPin] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authUser, setAuthUser] = useState(null);
-  const [pendingClient, setPendingClient] = useState(null);
-  const [authOtp, setAuthOtp] = useState('');
-  const [authOtpSent, setAuthOtpSent] = useState(false);
   const [clientAuthMessage, setClientAuthMessage] = useState('');
+  const [resettingPassword, setResettingPassword] = useState(false);
 
   useEffect(() => {
     if (clientSession) {
@@ -197,112 +196,82 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   useEffect(() => {
     if (!authUser) return;
-    setPhone((current) => current || authUser.phone || '');
-    setName((current) => current || authUser.user_metadata?.full_name || '');
+    const profile = {
+      id: authUser.id,
+      email: authUser.email || '',
+      full_name: authUser.user_metadata?.full_name || '',
+      phone: authUser.user_metadata?.phone || ''
+    };
+    setClientSession(profile);
+    setPhone(profile.phone || '');
+    setName(profile.full_name || '');
   }, [authUser]);
 
   const handleQuickClientAuth = async (e) => {
     e.preventDefault();
+    const normalizedEmail = authEmail.trim().toLowerCase();
     const cleanPhone = authPhone.trim().replace(/\s+/g, '');
-    if (cleanPhone.length < 8 || authPin.trim().length < 4) {
-      return alert('يرجى إدخال رقم هاتف صحيح ورمز سري من 4 أرقام على الأقل.');
+    if (!normalizedEmail || authPassword.length < 6) {
+      return setClientAuthMessage('يرجى إدخال بريد إلكتروني وكلمة مرور من 6 أحرف على الأقل.');
     }
     if (authMode === 'register' && authName.trim().length < 2) {
-      return alert('يرجى إدخال الاسم الكامل.');
+      return setClientAuthMessage('يرجى إدخال الاسم الكامل.');
+    }
+    if (authMode === 'register' && cleanPhone.replace(/\D/g, '').length < 8) {
+      return setClientAuthMessage('يرجى إدخال رقم هاتف صالح للتواصل والواتساب.');
     }
 
     setAuthLoading(true);
+    setClientAuthMessage('');
     try {
-      const { data: res, error } = await supabase.rpc('verify_client_auth', {
-        p_mode: authMode,
-        p_phone: cleanPhone,
-        p_pin: authPin.trim(),
-        p_full_name: authName.trim()
-      });
-
-      if (error) throw error;
-      if (!res || res.status === 'invalid_input') {
-        throw new Error('بيانات غير صالحة، تأكد من الرقم والرمز السري.');
+      if (authMode === 'register') {
+        const { data, error } = await supabase.auth.signUp({
+          email: normalizedEmail,
+          password: authPassword,
+          options: {
+            data: {
+              full_name: authName.trim(),
+              phone: cleanPhone
+            }
+          }
+        });
+        if (error) throw error;
+        setClientAuthMessage(data.session
+          ? 'تم إنشاء حسابك وتسجيل دخولك بنجاح.'
+          : 'تم إنشاء حسابك. تحقق من بريدك الإلكتروني لتفعيل الحساب ثم سجّل الدخول.');
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password: authPassword
+        });
+        if (error) throw error;
+        setClientAuthMessage('تم تسجيل الدخول بنجاح.');
       }
-      if (res.status === 'exists') {
-        setAuthMode('login');
-        throw new Error('هذا الرقم مسجل مسبقاً! تم تحويلك لتسجيل الدخول، أدخل رمزك السري.');
-      }
-      if (res.status === 'not_found') {
-        setAuthMode('register');
-        throw new Error('هذا الرقم غير مسجل بعد. تم تحويلك لإنشاء حساب جديد.');
-      }
-      if (res.status === 'wrong_pin') {
-        throw new Error('الرمز السري غير صحيح!');
-      }
-
-      const digits = cleanPhone.replace(/\D/g, '');
-      const e164Phone = cleanPhone.startsWith('+')
-        ? `+${digits}`
-        : digits.startsWith('212')
-          ? `+${digits}`
-          : digits.startsWith('0')
-            ? `+212${digits.slice(1)}`
-            : `+${digits}`;
-      const { error: otpError } = await supabase.auth.signInWithOtp({
-        phone: e164Phone,
-        options: {
-          shouldCreateUser: authMode === 'register',
-          data: { full_name: authName.trim() || res.client?.full_name || '' }
-        }
-      });
-      if (otpError) throw otpError;
-
-      setPendingClient(res.client);
-      setAuthOtpSent(true);
-      setClientAuthMessage('أرسلنا رمز تحقق SMS إلى رقمك. أدخله لإكمال تسجيل الدخول.');
-      setAuthPin('');
     } catch (err) {
       setClientAuthMessage('تعذر بدء تسجيل الدخول: ' + err.message);
     } finally {
       setAuthLoading(false);
     }
   };
-  const handleVerifyClientOtp = async () => {
-    const cleanPhone = authPhone.trim().replace(/\s+/g, '');
-    const digits = cleanPhone.replace(/\D/g, '');
-    const e164Phone = cleanPhone.startsWith('+')
-      ? `+${digits}`
-      : digits.startsWith('212')
-        ? `+${digits}`
-        : digits.startsWith('0')
-          ? `+212${digits.slice(1)}`
-          : `+${digits}`;
-    if (!authOtp.trim()) {
-      setClientAuthMessage('أدخل رمز التحقق المرسل إلى هاتفك.');
+
+  const handleResetPassword = async () => {
+    const normalizedEmail = authEmail.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setClientAuthMessage('أدخل بريدك الإلكتروني أولاً ثم اضغط نسيت كلمة المرور.');
       return;
     }
-
-    setAuthLoading(true);
+    setResettingPassword(true);
     setClientAuthMessage('');
     try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        phone: e164Phone,
-        token: authOtp.trim(),
-        type: 'sms'
+      const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: window.location.origin + '/?client-reset-password=1'
       });
       if (error) throw error;
-      const verifiedClient = pendingClient || {
-        full_name: data.user?.user_metadata?.full_name || authName.trim(),
-        phone: cleanPhone
-      };
-      setAuthUser(data.user || null);
-      setClientSession(verifiedClient);
-      localStorage.setItem('arboon_client_session', JSON.stringify(verifiedClient));
-      setName(verifiedClient.full_name || '');
-      setPhone(verifiedClient.phone || cleanPhone);
-      setAuthOtp('');
-      setAuthOtpSent(false);
-      setClientAuthMessage('تم توثيق حسابك ويمكنك إكمال الحجز.');
+      setClientAuthMessage('أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.');
     } catch (err) {
-      setClientAuthMessage('تعذر التحقق من الرمز: ' + err.message);
+      setClientAuthMessage('تعذر إرسال رابط إعادة التعيين: ' + err.message);
     } finally {
-      setAuthLoading(false);
+      setResettingPassword(false);
     }
   };
   const [file, setFile] = useState(null);
@@ -846,7 +815,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       return alert('تعذر التحقق من تسجيل الدخول: ' + authError.message);
     }
     if (!authData.session?.user) {
-      return alert('يلزم تسجيل الدخول أو إنشاء حساب والتحقق من رقم الهاتف قبل إتمام الحجز.');
+      return alert('يلزم تسجيل الدخول أو إنشاء حساب بالبريد الإلكتروني قبل إتمام الحجز.');
     }
 
     const activeAuthUser = authData.session.user;
@@ -1319,7 +1288,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     );
   }
   return (
-    <div className="card-modern booking-page" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+    <div className="card-modern booking-page max-w-6xl mx-auto px-4 sm:px-6 pb-28" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
 
       <header className="booking-hero">
         <div className="booking-hero__cover">
@@ -1851,7 +1820,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   يلزم تسجيل الدخول قبل الحجز
                 </strong>
                 <p style={{ fontSize: 11.5, color: '#64748b', margin: '0 0 10px', lineHeight: 1.5 }}>
-                  أنشئ حساب العميل أو سجّل الدخول، ثم أكّد رقم هاتفك برمز SMS لمتابعة الحجوزات والتذاكر.
+                  أنشئ حساباً بالبريد الإلكتروني أو سجّل الدخول لمتابعة حجوزاتك وتذاكرك.
                 </p>
 
                 <div style={{ display: 'flex', gap: 6, marginBottom: 10, background: '#f1f5f9', padding: 4, borderRadius: 10 }}>
@@ -1891,25 +1860,48 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                 )}
 
                 <input
-                  type="tel"
-                  placeholder="رقم الهاتف (واتساب) 06XXXXXXXX *"
-                  value={authPhone}
-                  onChange={(e) => setAuthPhone(e.target.value)}
+                  type="email"
+                  placeholder="البريد الإلكتروني *"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
                   className="input-modern"
                   style={{ marginBottom: 8 }}
+                  autoComplete="email"
                 />
+
+                {authMode === 'register' && (
+                  <input
+                    type="tel"
+                    placeholder="رقم الهاتف (للتواصل والواتساب) *"
+                    value={authPhone}
+                    onChange={(e) => setAuthPhone(e.target.value)}
+                    className="input-modern"
+                    style={{ marginBottom: 8 }}
+                    autoComplete="tel"
+                  />
+                )}
 
                 <input
                   type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="اختر رمزاً سرياً (4 أرقام) *"
-                  value={authPin}
-                  onChange={(e) => setAuthPin(e.target.value)}
+                  minLength={6}
+                  placeholder="كلمة المرور (6 أحرف على الأقل) *"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
                   className="input-modern"
-                  style={{ marginBottom: 10, textAlign: 'center', letterSpacing: 4, fontWeight: 800 }}
-                  autoComplete="new-password"
+                  style={{ marginBottom: 10 }}
+                  autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
                 />
+
+                {authMode === 'login' && (
+                  <button
+                    type="button"
+                    disabled={resettingPassword}
+                    onClick={handleResetPassword}
+                    style={{ display: 'block', border: 0, background: 'transparent', color: '#4f46e5', fontWeight: 800, fontSize: 12, padding: '2px 0 10px', cursor: 'pointer', fontFamily: 'inherit' }}
+                  >
+                    {resettingPassword ? 'جاري إرسال الرابط...' : 'نسيت كلمة المرور؟'}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -1918,34 +1910,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   className="btn-modern-primary"
                   style={{ width: '100%', padding: 11, fontSize: 13 }}
                 >
-                  {authLoading ? 'جاري إرسال رمز التحقق...' : authMode === 'register' ? 'إنشاء الحساب وإرسال رمز SMS' : 'تسجيل الدخول وإرسال رمز SMS'}
+                  {authLoading ? 'جاري المعالجة...' : authMode === 'register' ? 'إنشاء الحساب بالبريد الإلكتروني' : 'تسجيل الدخول'}
                 </button>
-                {authOtpSent && (
-                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
-                    <label htmlFor="client-sms-otp" style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6, color: '#334155' }}>
-                      رمز التحقق المرسل إلى الهاتف
-                    </label>
-                    <input
-                      id="client-sms-otp"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      value={authOtp}
-                      onChange={(event) => setAuthOtp(event.target.value)}
-                      className="input-modern"
-                      style={{ marginBottom: 8, direction: 'ltr', textAlign: 'center', letterSpacing: 5, fontWeight: 800 }}
-                    />
-                    <button
-                      type="button"
-                      disabled={authLoading}
-                      onClick={handleVerifyClientOtp}
-                      className="btn-modern-accent"
-                      style={{ width: '100%', padding: 11, fontSize: 13 }}
-                    >
-                      {authLoading ? 'جارٍ التحقق...' : 'تأكيد الرمز وتفعيل الحساب'}
-                    </button>
-                  </div>
-                )}
                 {clientAuthMessage && (
                   <p role="status" style={{ margin: '10px 0 0', color: authUser ? '#047857' : '#475569', fontSize: 11.5, lineHeight: 1.6 }}>
                     {clientAuthMessage}
@@ -1957,7 +1923,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                 <div>
                   <span style={{ fontSize: 11, color: '#065f46', fontWeight: 700, display: 'block' }}>حساب موثّق عبر Supabase Auth</span>
                   <strong style={{ fontSize: 13.5, color: '#0f172a' }}>{clientSession?.full_name || authUser.user_metadata?.full_name || 'عميل عربون'}</strong>
-                  <span style={{ fontSize: 12, color: '#059669', fontFamily: 'monospace', display: 'block' }}>{clientSession?.phone || authUser.phone || phone}</span>
+                  <span style={{ fontSize: 12, color: '#059669', display: 'block' }}>{authUser.email || clientSession?.email}</span>
+                  <span style={{ fontSize: 12, color: '#059669', fontFamily: 'monospace', display: 'block' }}>{clientSession?.phone || authUser.user_metadata?.phone || phone}</span>
                   {clientAuthMessage && <span role="status" style={{ display: 'block', marginTop: 4, fontSize: 11, color: '#047857' }}>{clientAuthMessage}</span>}
                 </div>
                 <button
@@ -1970,7 +1937,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                     }
                     localStorage.removeItem('arboon_client_session');
                     setClientSession(null);
-                    setPendingClient(null);
                     setName('');
                     setPhone('');
                   }}

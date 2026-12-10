@@ -7,11 +7,23 @@ export default function ClientPage({ onBack }) {
   const [activeTab, setActiveTab] = useState('offers');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [pinCode, setPinCode] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [client, setClient] = useState(null);
+  const [authUser, setAuthUser] = useState(null);
   const [myBookings, setMyBookings] = useState([]);
   const [offers, setOffers] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [authMessage, setAuthMessage] = useState('');
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [favorites, setFavorites] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('arboon_client_favorites') || '[]');
+      return new Set(Array.isArray(saved) ? saved.map(String) : []);
+    } catch {
+      return new Set();
+    }
+  });
 
   const [offerQuery, setOfferQuery] = useState('');
   const [aiOfferReply, setAiOfferReply] = useState('');
@@ -110,17 +122,47 @@ export default function ClientPage({ onBack }) {
   }, [selectedTicket]);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('arboon_client_session');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.phone) {
-          setClient(parsed);
-          loadClientData(parsed.phone);
-        }
+    let active = true;
+    const applySession = (session) => {
+      if (!active) return;
+      const user = session?.user || null;
+      setAuthUser(user);
+      if (!user) {
+        setClient(null);
+        setMyBookings([]);
+        return;
       }
-    } catch {}
+      const profile = {
+        id: user.id,
+        email: user.email || '',
+        full_name: user.user_metadata?.full_name || '',
+        phone: user.user_metadata?.phone || ''
+      };
+      setClient(profile);
+      if (profile.phone) loadClientData(profile.phone);
+    };
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) {
+        setAuthMessage('تعذر التحقق من جلسة الدخول: ' + error.message);
+        return;
+      }
+      applySession(data.session);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      applySession(session);
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
+
+  useEffect(() => {
+    localStorage.setItem('arboon_client_favorites', JSON.stringify([...favorites]));
+  }, [favorites]);
 
   const loadClientData = async (clientPhone) => {
     const cleanPhone = String(clientPhone || '').replace(/\s+/g, '');
@@ -146,36 +188,40 @@ export default function ClientPage({ onBack }) {
 
     const { data: activeProvs } = await publicSupabase
       .from('providers')
-      .select('id, business_name, city, slug, bio, logo_url, google_maps_url, latitude, longitude, services(id, title, total_price, deposit_amount)')
+      .select('id, business_name, city, slug, bio, logo_url, google_maps_url, latitude, longitude, services(id, title, total_price, deposit_amount), reviews(rating)')
       .eq('is_active', true);
     setOffers(activeProvs || []);
   };
   const handleRegister = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setAuthMessage('');
     const cleanPhone = phone.trim().replace(/\s+/g, '');
+    const normalizedEmail = email.trim().toLowerCase();
 
     try {
-      const { data: res, error } = await supabase.rpc('verify_client_auth', {
-        p_mode: 'register',
-        p_phone: cleanPhone,
-        p_pin: pinCode.trim(),
-        p_full_name: fullName.trim()
+      if (fullName.trim().length < 2 || cleanPhone.replace(/\D/g, '').length < 8) {
+        throw new Error('يرجى إدخال الاسم الكامل ورقم هاتف صالح.');
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            phone: cleanPhone
+          }
+        }
       });
 
       if (error) throw error;
-      if (!res || res.status === 'invalid_input') {
-        throw new Error('يرجى إدخال رقم هاتف ورمز سري صحيحين.');
+      if (data.session) {
+        setAuthMessage('تم إنشاء حسابك وتسجيل دخولك بنجاح.');
+      } else {
+        setAuthMessage('تم إنشاء حسابك. تحقق من بريدك الإلكتروني لتفعيل الحساب ثم سجّل الدخول.');
       }
-      if (res.status === 'exists') {
-        throw new Error('رقم الهاتف مسجل مسبقاً! جرب تسجيل الدخول.');
-      }
-
-      setClient(res.client);
-      localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
-      await loadClientData(cleanPhone);
     } catch (err) {
-      alert(err.message);
+      setAuthMessage(err.message);
     } finally {
       setLoading(false);
     }
@@ -184,31 +230,52 @@ export default function ClientPage({ onBack }) {
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
-    const cleanPhone = phone.trim().replace(/\s+/g, '');
+    setAuthMessage('');
 
     try {
-      const { data: res, error } = await supabase.rpc('verify_client_auth', {
-        p_mode: 'login',
-        p_phone: cleanPhone,
-        p_pin: pinCode.trim()
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password
       });
 
       if (error) throw error;
-      if (!res || res.status === 'not_found') {
-        throw new Error('رقم الهاتف غير مسجل. أنشئ حساباً جديداً أولاً.');
-      }
-      if (res.status === 'wrong_pin') {
-        throw new Error('الرمز السري غير صحيح!');
-      }
-
-      setClient(res.client);
-      localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
-      await loadClientData(cleanPhone);
+      setAuthMessage('تم تسجيل الدخول بنجاح.');
     } catch (err) {
-      alert(err.message);
+      setAuthMessage(err.message);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleResetPassword = async () => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setAuthMessage('أدخل بريدك الإلكتروني أولاً ثم اضغط نسيت كلمة المرور.');
+      return;
+    }
+    setResettingPassword(true);
+    setAuthMessage('');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: window.location.origin + '/?client-reset-password=1'
+      });
+      if (error) throw error;
+      setAuthMessage('أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.');
+    } catch (err) {
+      setAuthMessage(err.message);
+    } finally {
+      setResettingPassword(false);
+    }
+  };
+
+  const toggleFavorite = (providerId) => {
+    setFavorites((current) => {
+      const next = new Set(current);
+      const key = String(providerId);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   };
 
   const handleSmartOfferSearch = async (e) => {
@@ -342,9 +409,20 @@ export default function ClientPage({ onBack }) {
 
   if (client) {
     const confirmedCount = myBookings.filter((b) => b.status === 'confirmed').length;
+    const favoriteOffers = offers.filter((offer) => favorites.has(String(offer.id)));
+    const orderedBookings = [...myBookings].sort((a, b) => {
+      const aTime = new Date(`${a.booking_date}T${a.booking_time || '00:00'}`).getTime();
+      const bTime = new Date(`${b.booking_date}T${b.booking_time || '00:00'}`).getTime();
+      return bTime - aTime;
+    });
+    const upcomingBookings = orderedBookings.filter((booking) => {
+      const bookingTime = new Date(`${booking.booking_date}T${booking.booking_time || '00:00'}`).getTime();
+      return bookingTime >= Date.now() && !['rejected', 'cancelled'].includes(booking.status);
+    });
+    const pastBookings = orderedBookings.filter((booking) => !upcomingBookings.includes(booking));
 
     return (
-      <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+      <div className="card-modern max-w-6xl mx-auto px-4 sm:px-6" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
         <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '24px 20px 20px' }}>
           <div style={{ position: 'absolute', top: -35, left: -35, width: 130, height: 130, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
@@ -354,14 +432,19 @@ export default function ClientPage({ onBack }) {
                 فضاء الزبائن
               </span>
               <h3 style={{ margin: '0 0 2px', fontSize: 19.5, fontWeight: 900 }}>مرحباً، {client.full_name}</h3>
-              <small style={{ color: '#e0e7ff', fontSize: 12 }}>رقم الهاتف: {client.phone}</small>
+              <small style={{ color: '#e0e7ff', fontSize: 12 }}>{client.email || 'حساب بريد إلكتروني'} · {client.phone || 'لا يوجد هاتف'}</small>
             </div>
             <button
               type="button"
-              onClick={() => {
-                localStorage.removeItem('arboon_client_session');
+              onClick={async () => {
+                const { error } = await supabase.auth.signOut();
+                if (error) {
+                  setAuthMessage('تعذر تسجيل الخروج: ' + error.message);
+                  return;
+                }
                 setClient(null);
-                setPinCode('');
+                setAuthUser(null);
+                setMyBookings([]);
               }}
               className="btn-modern-secondary"
               style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)', padding: '7px 14px', fontSize: 12 }}
@@ -382,8 +465,8 @@ export default function ClientPage({ onBack }) {
           </div>
         </div>
 
-        <div style={{ padding: 20 }}>
-          <div style={{ display: 'flex', gap: 6, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
+        <div style={{ padding: '20px clamp(16px, 4vw, 28px)' }}>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0', overflowX: 'auto' }}>
             <button
               type="button"
               onClick={() => setActiveTab('offers')}
@@ -424,6 +507,26 @@ export default function ClientPage({ onBack }) {
             >
               حجوزاتي ({myBookings.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('favorites')}
+              style={{
+                flex: 1,
+                minWidth: 110,
+                padding: '10px 8px',
+                borderRadius: 10,
+                border: 'none',
+                fontWeight: 800,
+                fontSize: 13,
+                background: activeTab === 'favorites' ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent',
+                color: activeTab === 'favorites' ? '#ffffff' : '#64748b',
+                boxShadow: activeTab === 'favorites' ? '0 4px 10px rgba(79,70,229,0.28)' : 'none',
+                cursor: 'pointer',
+                fontFamily: 'inherit'
+              }}
+            >
+              مفضلتي ({favoriteOffers.length})
+            </button>
           </div>
           {activeTab === 'offers' ? (
             <div>
@@ -463,72 +566,83 @@ export default function ClientPage({ onBack }) {
                   لا توجد مشاريع أو عروض مفعّلة حالياً.
                 </div>
               ) : (
-                offers.map((prov) => {
+                <div
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
+                  style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20 }}
+                >
+                {offers.map((prov) => {
                   const mapsUrl = getMapsLink(prov);
                   const firstLetter = String(prov.business_name || 'ع').trim().charAt(0);
+                  const ratings = (prov.reviews || []).map((review) => Number(review.rating)).filter(Number.isFinite);
+                  const ratingAverage = ratings.length
+                    ? (ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length).toFixed(1)
+                    : 'جديد';
+                  const favorite = favorites.has(String(prov.id));
 
                   return (
-                    <div key={prov.id} className="card-modern card-modern-hover" style={{ padding: 15, marginBottom: 14 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <article key={prov.id} className="card-modern card-modern-hover" style={{ position: 'relative', overflow: 'hidden', minWidth: 0 }}>
+                      <button
+                        type="button"
+                        aria-label={favorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+                        aria-pressed={favorite}
+                        onClick={() => toggleFavorite(prov.id)}
+                        style={{ position: 'absolute', top: 10, left: 10, zIndex: 2, width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(226,232,240,.9)', background: 'rgba(255,255,255,.92)', color: favorite ? '#e11d48' : '#475569', fontSize: 23, cursor: 'pointer' }}
+                      >
+                        {favorite ? '♥' : '♡'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { window.location.href = '/?p=' + prov.slug; }}
+                        style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit' }}
+                      >
+                        <div style={{ height: 190, background: 'linear-gradient(135deg, #ede9fe, #fce7f3)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
                           {prov.logo_url ? (
-                            <img
-                              src={prov.logo_url}
-                              alt={prov.business_name}
-                              style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2px solid #e0e7ff', background: '#ffffff' }}
-                            />
+                            <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           ) : (
-                            <div style={{ width: 48, height: 48, borderRadius: 15, background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 18, flexShrink: 0 }}>
-                              {firstLetter}
-                            </div>
+                            <span style={{ fontSize: 54, fontWeight: 900, color: '#6d28d9' }}>{firstLetter}</span>
                           )}
-                          <div>
-                            <strong style={{ display: 'block', fontSize: 15, fontWeight: 800, color: '#0f172a' }}>{prov.business_name}</strong>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 3 }}>
-                              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#64748b' }}>
-                                {prov.city ? prov.city : 'المغرب'}
-                              </span>
-                              {mapsUrl && (
-                                <a
-                                  href={mapsUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  style={{ fontSize: 11.5, fontWeight: 700, color: '#4f46e5', textDecoration: 'none' }}
-                                >
-                                  • الخريطة ↗
-                                </a>
-                              )}
-                            </div>
+                        </div>
+                        <div style={{ padding: 16 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+                            <strong style={{ fontSize: 16, fontWeight: 900 }}>{prov.business_name}</strong>
+                            <span style={{ color: '#d97706', fontWeight: 800, whiteSpace: 'nowrap' }}>★ {ratingAverage}</span>
+                          </div>
+                          <div style={{ color: '#64748b', fontSize: 12.5, marginTop: 5 }}>{prov.city || 'المغرب'} · {mapsUrl ? 'الموقع متاح' : 'خدمات ومواعيد'}</div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>
+                            {(prov.services || []).slice(0, 3).map((srv) => (
+                              <span key={srv.id} style={{ padding: '5px 8px', borderRadius: 999, background: '#f5f3ff', color: '#5b21b6', fontSize: 11.5, fontWeight: 700 }}>{srv.title}</span>
+                            ))}
+                            {(prov.services || []).length === 0 && <span style={{ color: '#64748b', fontSize: 12 }}>خدمات متنوعة</span>}
                           </div>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={() => { window.location.href = '/?p=' + prov.slug; }}
-                          className="btn-modern-accent"
-                          style={{ padding: '8px 14px', fontSize: 12.5, whiteSpace: 'nowrap' }}
-                        >
-                          احجز الآن
-                        </button>
-                      </div>
-
-                      {prov.services && prov.services.length > 0 ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: 8 }}>
-                          {prov.services.map((srv) => (
-                            <div key={srv.id} style={{ background: '#f8faff', padding: '9px 12px', borderRadius: 10, border: '1px solid #eef2ff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-                              <span style={{ fontWeight: 700, color: '#0f172a' }}>{srv.title}</span>
-                              <span style={{ color: '#059669', fontWeight: 700, fontSize: 12 }}>
-                                {srv.total_price} درهم (عربون: {srv.deposit_amount})
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <small style={{ color: '#64748b' }}>لم تُضف خدمات بعد.</small>
-                      )}
-                    </div>
+                      </button>
+                    </article>
                   );
-                })
+                })}
+                </div>
+              )}
+            </div>
+          ) : activeTab === 'favorites' ? (
+            <div>
+              {favoriteOffers.length === 0 ? (
+                <div style={{ textAlign: 'center', color: '#64748b', padding: 28, borderRadius: 14, border: '1px solid #e2e8f0' }}>
+                  لم تضف أي محل إلى مفضلتك بعد.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20 }}>
+                  {favoriteOffers.map((prov) => (
+                    <article key={prov.id} className="card-modern" style={{ overflow: 'hidden' }}>
+                      <button type="button" onClick={() => { window.location.href = '/?p=' + prov.slug; }} style={{ width: '100%', border: 0, background: 'transparent', padding: 0, textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
+                        <img src={prov.logo_url || ''} alt={prov.business_name} style={{ width: '100%', height: 180, objectFit: 'cover', background: '#ede9fe' }} />
+                        <div style={{ padding: 16 }}>
+                          <strong>{prov.business_name}</strong>
+                          <div style={{ color: '#64748b', fontSize: 12, marginTop: 5 }}>{prov.city || 'المغرب'} · {(prov.services || []).slice(0, 2).map((service) => service.title).join('، ')}</div>
+                        </div>
+                      </button>
+                      <button type="button" onClick={() => toggleFavorite(prov.id)} style={{ margin: '0 16px 16px', border: 'none', background: '#fff1f2', color: '#be123c', borderRadius: 10, padding: '8px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>إزالة من المفضلة</button>
+                    </article>
+                  ))}
+                </div>
               )}
             </div>
           ) : (
@@ -538,12 +652,17 @@ export default function ClientPage({ onBack }) {
                   لا توجد لديك حجوزات مسجلة بهذا الرقم بعد.
                 </div>
               ) : (
-                myBookings.map((b) => {
+                orderedBookings.map((b) => {
                   const waUrl = getWhatsAppProviderUrl(b);
                   const provSlug = b.providers ? b.providers.slug : null;
+                  const bookingTime = new Date(`${b.booking_date}T${b.booking_time || '00:00'}`).getTime();
+                  const isPast = bookingTime < Date.now() || ['rejected', 'cancelled'].includes(b.status);
 
                   return (
-                    <div key={b.id} className="card-modern" style={{ padding: 15, marginBottom: 12 }}>
+                    <div key={b.id} className="card-modern" style={{ padding: 15, marginBottom: 12, borderRight: `4px solid ${isPast ? '#94a3b8' : '#10b981'}` }}>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: isPast ? '#64748b' : '#047857', marginBottom: 6 }}>
+                        {isPast ? 'الحجوزات السابقة' : 'الحجوزات القادمة'}
+                      </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <strong style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>
                           {b.providers ? b.providers.business_name : 'مشروع'}
@@ -637,14 +756,14 @@ export default function ClientPage({ onBack }) {
                           </button>
                         )}
 
-                        {b.status === 'rejected' && provSlug && (
+                        {isPast && provSlug && (
                           <button
                             type="button"
                             onClick={() => { window.location.href = '/?p=' + provSlug; }}
                             className="btn-modern-secondary"
                             style={{ flex: 1, color: '#4f46e5', borderColor: '#c7d2fe', background: '#f8faff', padding: '8px 10px', fontSize: 12 }}
                           >
-                            حجز موعد جديد
+                            إعادة الحجز
                           </button>
                         )}
                       </div>
@@ -896,7 +1015,7 @@ export default function ClientPage({ onBack }) {
     );
   }
   return (
-    <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+    <div className="card-modern max-w-6xl mx-auto px-4 sm:px-6" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
       <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '26px 20px 22px', textAlign: 'center' }}>
         <div style={{ position: 'absolute', top: -40, right: -40, width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
         <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
@@ -906,7 +1025,7 @@ export default function ClientPage({ onBack }) {
         <p style={{ margin: 0, color: '#e0e7ff', fontSize: 13 }}>سجّل دخولك لتصفح العروض وتتبع حالة مواعيدك</p>
       </div>
 
-      <div style={{ padding: 22 }}>
+      <div style={{ padding: '22px clamp(16px, 4vw, 28px)', maxWidth: 560, width: '100%', margin: '0 auto' }}>
         <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
           <button
             type="button"
@@ -950,7 +1069,7 @@ export default function ClientPage({ onBack }) {
           </button>
         </div>
 
-        <form onSubmit={mode === 'login' ? handleLogin : handleRegister} autoComplete="off">
+        <form onSubmit={mode === 'login' ? handleLogin : handleRegister} autoComplete="on">
           {mode === 'register' && (
             <div>
               <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>الاسم الكامل *</label>
@@ -966,34 +1085,60 @@ export default function ClientPage({ onBack }) {
             </div>
           )}
 
-          <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>رقم الهاتف (واتساب) *</label>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>البريد الإلكتروني *</label>
           <input
-            type="tel"
-            name="arboon_client_phone"
-            autoComplete="off"
-            placeholder="06XXXXXXXX"
+            type="email"
+            name="email"
+            autoComplete="email"
+            placeholder="name@example.com"
             className="input-modern"
             style={{ background: '#ffffff', marginBottom: 12 }}
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
           />
 
-          <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>الرمز السري (6 أرقام) *</label>
+          {mode === 'register' && (
+            <>
+              <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>رقم الهاتف (للتواصل والواتساب) *</label>
+              <input
+                type="tel"
+                name="tel"
+                autoComplete="tel"
+                placeholder="06XXXXXXXX"
+                className="input-modern"
+                style={{ background: '#ffffff', marginBottom: 12 }}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+              />
+            </>
+          )}
+
+          <label style={{ display: 'block', fontWeight: 700, fontSize: 12.5, color: '#334155', marginBottom: 5 }}>كلمة المرور *</label>
           <input
             type="password"
-            name="arboon_client_pin"
-            autoComplete="new-password"
-            inputMode="numeric"
+            name="password"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             minLength={6}
-            maxLength={6}
-            placeholder="••••••"
+            placeholder="6 أحرف على الأقل"
             className="input-modern"
-            style={{ background: '#ffffff', textAlign: 'center', letterSpacing: 6, fontSize: 18, fontWeight: 800, marginBottom: 16 }}
-            value={pinCode}
-            onChange={(e) => setPinCode(e.target.value)}
+            style={{ background: '#ffffff', marginBottom: 10 }}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             required
           />
+
+          {mode === 'login' && (
+            <button
+              type="button"
+              disabled={resettingPassword}
+              onClick={handleResetPassword}
+              style={{ display: 'block', border: 0, background: 'transparent', color: '#4f46e5', fontWeight: 800, fontSize: 12.5, padding: '4px 0 14px', cursor: 'pointer', fontFamily: 'inherit' }}
+            >
+              {resettingPassword ? 'جاري إرسال الرابط...' : 'نسيت كلمة المرور؟'}
+            </button>
+          )}
 
           <button
             type="submit"
@@ -1003,6 +1148,12 @@ export default function ClientPage({ onBack }) {
           >
             {loading ? 'جاري التحقق...' : mode === 'login' ? 'دخول لحسابي' : 'إنشاء حساب زبون'}
           </button>
+
+          {authMessage && (
+            <p role="status" style={{ margin: '12px 0 0', padding: '10px 12px', borderRadius: 10, background: '#f8faff', border: '1px solid #e0e7ff', color: '#334155', fontSize: 12.5, lineHeight: 1.6 }}>
+              {authMessage}
+            </p>
+          )}
 
           <button
             type="button"
