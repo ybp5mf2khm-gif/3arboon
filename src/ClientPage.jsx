@@ -422,8 +422,8 @@ export default function ClientPage({ onBack }) {
     const pastBookings = orderedBookings.filter((booking) => !upcomingBookings.includes(booking));
 
     return (
-      <div className="card-modern max-w-6xl mx-auto px-4 sm:px-6" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
-        <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '24px 20px 20px' }}>
+      <div className="card-modern max-w-6xl mx-auto px-4 pt-6" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 16px 112px' }}>
+        <div className="rounded-3xl" style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '24px 20px 20px', borderRadius: 24 }}>
           <div style={{ position: 'absolute', top: -35, left: -35, width: 130, height: 130, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 1 }}>
@@ -1015,8 +1015,8 @@ export default function ClientPage({ onBack }) {
     );
   }
   return (
-    <div className="card-modern max-w-6xl mx-auto px-4 sm:px-6" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
-      <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '26px 20px 22px', textAlign: 'center' }}>
+    <div className="card-modern max-w-6xl mx-auto px-4 pt-6" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 16px 112px' }}>
+      <div className="rounded-3xl" style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '26px 20px 22px', textAlign: 'center', borderRadius: 24 }}>
         <div style={{ position: 'absolute', top: -40, right: -40, width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
         <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
           فضاء الزبائن

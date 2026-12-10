@@ -1291,8 +1291,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     <div className="card-modern booking-page max-w-6xl mx-auto px-4 sm:px-6 pb-28" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
 
       <header className="booking-hero">
-        <div className="booking-hero__cover">
-          {portfolioList[0] && <img src={portfolioList[0]} alt="" />}
+        <div className="booking-cover-container max-w-5xl mx-auto">
+          <div className="booking-hero__cover h-48 sm:h-64 md:h-72 w-full rounded-3xl">
+            {portfolioList[0] && <img src={portfolioList[0]} alt="" />}
+          </div>
         </div>
         <div className="booking-hero__identity">
           {provider.logo_url ? (

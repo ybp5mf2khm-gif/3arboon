@@ -32,6 +32,14 @@
   ],
   "rewrites": [
     {
+      "source": "/partner",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/partner/(.*)",
+      "destination": "/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

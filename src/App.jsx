@@ -23,13 +23,31 @@ const PUBLIC_PROVIDER_FIELDS = [
   'plan_type', 'plan_expires_at'
 ].join(',');
 
+const getInitialRoute = () => {
+  const pathname = window.location.pathname;
+  if (pathname === '/partner' || pathname.startsWith('/partner/')) {
+    const view = pathname === '/partner/dashboard'
+      ? 'dashboard'
+      : pathname === '/partner/register'
+        ? 'register'
+        : pathname === '/partner/forgot'
+          ? 'forgot'
+          : 'login';
+    return { pathname, view, role: 'owner' };
+  }
+  if (pathname === '/client') return { pathname, view: 'client', role: 'client' };
+  if (pathname === '/booking' || pathname.startsWith('/booking/')) return { pathname, view: 'booking', role: 'client' };
+  return { pathname, view: 'booking', role: null };
+};
+
 export default function App() {
+  const initialRoute = getInitialRoute();
   const [view, setView] = useState(() => (
     new URLSearchParams(window.location.search).get('auth') === 'update-password'
       ? 'update-password'
-      : 'booking'
+      : initialRoute.view
   ));
-  const [userRole, setUserRole] = useState(null); // null | 'client' | 'owner'
+  const [userRole, setUserRole] = useState(initialRoute.role); // null | 'client' | 'owner'
   const [provider, setProvider] = useState(null);
   const [services, setServices] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -45,6 +63,24 @@ export default function App() {
   const [systemPrefersDark, setSystemPrefersDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   const [favoriteProviderIds, setFavoriteProviderIds] = useState(() => new Set());
   const theme = themePreference === 'system' ? (systemPrefersDark ? 'dark' : 'light') : themePreference;
+
+  const navigateTo = (nextPathname, nextView, nextRole) => {
+    if (window.location.pathname !== nextPathname) {
+      window.history.pushState({}, '', nextPathname);
+    }
+    setView(nextView);
+    setUserRole(nextRole);
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = getInitialRoute();
+      setView(route.view);
+      setUserRole(route.role);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -158,6 +194,7 @@ export default function App() {
 
   const loadOwnerSession = async (session) => {
     if (!session?.user) return;
+    if (!window.location.pathname.startsWith('/partner')) return;
     if (new URLSearchParams(window.location.search).get('auth') === 'update-password') return;
     try {
       let { data: owner, error } = await supabase
@@ -188,6 +225,7 @@ export default function App() {
       setProvider(owner);
       setUserRole('owner');
       setView('dashboard');
+      navigateTo('/partner/dashboard', 'dashboard', 'owner');
       if (!owner.is_active) {
         setIsUnlocked(false);
         showToast('حساب مشروعك بانتظار التفعيل من طرف إدارة المنصة.', 'warning');
@@ -214,7 +252,11 @@ export default function App() {
         setProvider((current) => current?.user_id ? null : current);
         setBookings([]);
         setServices([]);
-        setUserRole((current) => current === 'owner' ? null : current);
+        setUserRole((current) => (
+          current === 'owner' && !window.location.pathname.startsWith('/partner')
+            ? null
+            : current
+        ));
       }
     };
 
@@ -238,9 +280,18 @@ export default function App() {
     }
     setIsUnlocked(false);
     setProvider(null);
-    setUserRole(null);
-    setView('booking');
+    navigateTo('/partner/login', 'login', 'owner');
     showToast('تم تسجيل الخروج بنجاح.', 'success');
+  };
+
+  const handleOpenPartner = async () => {
+    navigateTo('/partner/login', 'login', 'owner');
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      showToast('تعذر استعادة جلسة الدخول: ' + error.message, 'error');
+      return;
+    }
+    if (data.session) await loadOwnerSession(data.session);
   };
   const handleAiDirectorySearch = async (e, searchValue = aiSearchQuery) => {
     if (e) e.preventDefault();
@@ -415,11 +466,7 @@ export default function App() {
               if (slug) {
                 window.location.href = '/';
               } else {
-                if (userRole === 'owner') handleOwnerSignOut();
-                else {
-                  setUserRole(null);
-                  setView('booking');
-                }
+                navigateTo('/', 'booking', null);
               }
             }}
           />
@@ -474,11 +521,7 @@ export default function App() {
                 if (slug && view === 'booking') {
                   window.location.href = '/';
                 } else {
-                  if (userRole === 'owner') handleOwnerSignOut();
-                  else {
-                    setUserRole(null);
-                    setView('booking');
-                  }
+                  navigateTo('/', 'booking', null);
                 }
               }}
               className="btn-modern-secondary"
@@ -503,33 +546,25 @@ export default function App() {
           onSearch={(query, city) => {
             setAiSearchQuery(query);
             setSelectedCity(city);
-            setUserRole('client');
-            setView('booking');
+            navigateTo('/booking', 'booking', 'client');
             if (query) handleAiDirectorySearch(null, query);
           }}
           getProviderRating={getProviderRating}
           theme={theme}
           onThemeToggle={toggleTheme}
           onSelectClient={() => {
-            setUserRole('client');
-            setView('booking');
+            navigateTo('/booking', 'booking', 'client');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onSelectAccount={() => {
-            setUserRole('client');
-            setView('client');
+            navigateTo('/client', 'client', 'client');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onSelectOwner={() => {
-            setUserRole('owner');
-            setIsUnlocked(false);
-            setView('dashboard');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            handleOpenPartner();
           }}
           onSelectBusiness={() => {
-            setUserRole('owner');
-            setIsUnlocked(false);
-            setView('register');
+            navigateTo('/partner/register', 'register', 'owner');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
@@ -539,7 +574,7 @@ export default function App() {
           <div style={{ display: 'flex', gap: 6, background: '#f1f5f9', padding: 4, borderRadius: 12 }}>
             <button
               type="button"
-              onClick={() => setView('booking')}
+              onClick={() => navigateTo('/booking', 'booking', 'client')}
               style={{
                 flex: 1,
                 padding: '9px 8px',
@@ -558,7 +593,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setView('client')}
+              onClick={() => navigateTo('/client', 'client', 'client')}
               style={{
                 flex: 1,
                 padding: '9px 8px',
@@ -583,7 +618,7 @@ export default function App() {
         <div style={{ padding: '0 12px 12px' }}>
           <ClientPage
             onBack={() => {
-              setView('booking');
+              navigateTo('/booking', 'booking', 'client');
             }}
           />
         </div>
@@ -858,7 +893,7 @@ export default function App() {
           <div style={{ display: 'flex', gap: 6, background: '#f1f5f9', padding: 4, borderRadius: 12 }}>
             <button
               type="button"
-              onClick={() => setView('dashboard')}
+              onClick={() => navigateTo('/partner/login', 'login', 'owner')}
               style={{
                 flex: 1,
                 padding: '9px 8px',
@@ -877,7 +912,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setView('register')}
+              onClick={() => navigateTo('/partner/register', 'register', 'owner')}
               style={{
                 flex: 1,
                 padding: '9px 8px',
@@ -903,19 +938,19 @@ export default function App() {
           <RegisterPage
             onCancel={async (registeredProvider) => {
               if (!registeredProvider) {
-                setView('dashboard');
+                navigateTo('/partner/login', 'login', 'owner');
                 return;
               }
               const { data, error } = await supabase.auth.getSession();
               if (error) {
                 showToast('تم إنشاء المشروع، لكن تعذر استعادة جلسة الدخول: ' + error.message, 'error');
-                setView('dashboard');
+                navigateTo('/partner/login', 'login', 'owner');
                 return;
               }
               if (data.session) {
                 await loadOwnerSession(data.session);
               } else {
-                setView('dashboard');
+                navigateTo('/partner/login', 'login', 'owner');
               }
             }}
           />
@@ -933,8 +968,7 @@ export default function App() {
                   reviews={reviews}
                   onSuccess={() => loadProviderDetails(provider)}
                   onSelectClient={() => {
-                    setUserRole('client');
-                    setView('client');
+                    navigateTo('/client', 'client', 'client');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                 />
@@ -1021,13 +1055,16 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   if (navItem.id === 'portal') {
-                    if (userRole === 'owner') handleOwnerSignOut();
-                    else {
-                      setUserRole(null);
-                      setView('booking');
-                    }
+                    navigateTo('/', 'booking', null);
                   } else {
-                    setView(navItem.id);
+                    if (userRole === 'client') {
+                      navigateTo(`/${navItem.id}`, navItem.id, 'client');
+                    } else {
+                      const nextPathname = navItem.id === 'dashboard'
+                        ? '/partner/dashboard'
+                        : '/partner/register';
+                      navigateTo(nextPathname, navItem.id, 'owner');
+                    }
                   }
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}

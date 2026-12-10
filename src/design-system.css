@@ -922,16 +922,35 @@ nav[aria-label='التنقل السريع'] button[style*='background: #eef2ff']
 }
 
 .booking-hero__cover {
-  height: 126px;
+  height: 12rem;
   margin: 0 -18px;
   overflow: hidden;
+  border-radius: 1.5rem;
   background: linear-gradient(135deg, #e5e7eb, #f3f4f6);
+}
+
+.booking-cover-container {
+  width: 100%;
+  max-width: 64rem;
+  margin-inline: auto;
 }
 
 .booking-hero__cover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+@media (min-width: 640px) {
+  .booking-hero__cover {
+    height: 16rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .booking-hero__cover {
+    height: 18rem;
+  }
 }
 
 .booking-hero__identity {
@@ -1588,7 +1607,7 @@ nav[aria-label='التنقل السريع'] button[style*='background: #eef2ff']
   color: var(--text) !important;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .booking-page {
     overflow: visible !important;
     margin-bottom: 0 !important;
@@ -1626,7 +1645,7 @@ nav[aria-label='التنقل السريع'] button[style*='background: #eef2ff']
   }
 
   .booking-hero__cover {
-    height: 112px;
+    height: 12rem;
     margin-inline: -14px;
   }
 
