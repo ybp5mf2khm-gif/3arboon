@@ -277,47 +277,60 @@
   width: 100%;
   max-width: 100%;
   gap: 2px;
-  padding: 8px 10px;
-  border: 0;
+  min-height: 60px;
+  padding: 12px;
+  border: 1px solid currentColor;
   border-right: 4px solid currentColor;
   border-radius: 12px;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 10%);
   text-align: left;
   font: inherit;
   cursor: pointer;
 }
 
-.schedule__event small { opacity: .9; font-family: monospace; }
+.schedule__event small {
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: .8;
+}
 .schedule__event strong,
 .schedule__event span,
 .schedule__event small {
   overflow: hidden;
-  font-size: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .schedule__event strong {
-  font-size: 10px;
+  margin: 2px 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.schedule__event span {
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .schedule__event--confirmed {
-  color: #047857;
-  background: #ecfdf5;
+  color: #065f46;
+  background: #d1fae5;
 }
 
 .schedule__event--pending {
-  color: #a16207;
-  background: #fffbeb;
+  color: #92400e;
+  background: #fef3c7;
 }
 
 .schedule__event--completed {
-  color: #1d4ed8;
-  background: #eff6ff;
+  color: #075985;
+  background: #cffafe;
 }
 
 .schedule__event--rejected {
-  color: #b91c1c;
-  background: #fef2f2;
+  color: #5b21b6;
+  background: #ede9fe;
 }
 
 .schedule__blocked {
@@ -334,10 +347,10 @@
   text-align: center;
 }
 
-:root[data-theme='dark'] .schedule__event--confirmed { background: #102a24; color: #6ee7b7; }
-:root[data-theme='dark'] .schedule__event--pending { background: #302713; color: #fcd34d; }
-:root[data-theme='dark'] .schedule__event--completed { background: #17243b; color: #93c5fd; }
-:root[data-theme='dark'] .schedule__event--rejected { background: #321b20; color: #fca5a5; }
+:root[data-theme='dark'] .schedule__event--confirmed { background: #12392e; color: #a7f3d0; }
+:root[data-theme='dark'] .schedule__event--pending { background: #422f0d; color: #fde68a; }
+:root[data-theme='dark'] .schedule__event--completed { background: #123447; color: #a5f3fc; }
+:root[data-theme='dark'] .schedule__event--rejected { background: #33204e; color: #ddd6fe; }
 :root[data-theme='dark'] .schedule__blocked {
   color: #e2e8f0;
   background: repeating-linear-gradient(135deg, #262a32, #262a32 7px, #1d2128 7px, #1d2128 14px);

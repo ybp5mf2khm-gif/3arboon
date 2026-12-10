@@ -81,9 +81,11 @@ export default function LandingPortal({
   theme = 'light',
   onThemeToggle,
   onSelectClient,
+  onSelectAccount,
   onSelectOwner,
   onSelectBusiness
 }) {
+  const openClientAccount = onSelectAccount || onSelectClient;
   const isRtl = lang === 'ar';
   const cityProviders = useMemo(
     () => providers.filter((provider) => selectedCity === 'all' || String(provider.city || '').trim() === selectedCity),
@@ -104,7 +106,7 @@ export default function LandingPortal({
   };
 
   return (
-    <main className="landing-page" dir={isRtl ? 'rtl' : 'ltr'}>
+    <main className="landing-page" dir={isRtl ? 'rtl' : 'ltr'} style={{ paddingBottom: 88 }}>
       <header className="landing-header">
         <ArboonLogo variant="default" />
         <div className="landing-header__controls">
@@ -128,6 +130,9 @@ export default function LandingPortal({
             </button>
             <button type="button" className="landing-action landing-action--primary" onClick={onSelectOwner}>
               تسجيل الدخول
+            </button>
+            <button type="button" className="landing-action" onClick={openClientAccount}>
+              حسابي / حجوزاتي
             </button>
           </div>
         </div>
@@ -176,6 +181,10 @@ export default function LandingPortal({
           اكتشف الأماكن والخدمات التي تناسبك عند انضمامها إلى عربون.
         </section>
       )}
+      <nav className="portal-bottom-nav" aria-label="التنقل السريع">
+        <button type="button" onClick={onSelectClient}>الرئيسية</button>
+        <button type="button" onClick={openClientAccount}>حسابي / حجوزاتي</button>
+      </nav>
     </main>
   );
 }

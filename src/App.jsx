@@ -515,6 +515,11 @@ export default function App() {
             setView('booking');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
+          onSelectAccount={() => {
+            setUserRole('client');
+            setView('client');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           onSelectOwner={() => {
             setUserRole('owner');
             setIsUnlocked(false);
@@ -927,6 +932,11 @@ export default function App() {
                   services={services}
                   reviews={reviews}
                   onSuccess={() => loadProviderDetails(provider)}
+                  onSelectClient={() => {
+                    setUserRole('client');
+                    setView('client');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
                 />
               ) : (
                 <div className="card-modern" style={{ textAlign: 'center', padding: 28, maxWidth: 470, margin: '0 auto', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>

@@ -105,6 +105,16 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [newAddOnName, setNewAddOnName] = useState('');
   const [newAddOnPrice, setNewAddOnPrice] = useState('');
   const [newAddOnService, setNewAddOnService] = useState('');
+  const [providerStaffMembers, setProviderStaffMembers] = useState(() => (
+    Array.isArray(provider.staff_members)
+      ? provider.staff_members.map((member, index) => (
+        typeof member === 'string'
+          ? { id: `member-${index}`, name: member, specialty: '' }
+          : { ...member, id: member.id || `member-${index}`, name: member.name || '', specialty: member.specialty || '' }
+      ))
+      : []
+  ));
+  const [newStaffMemberName, setNewStaffMemberName] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [bookingFilter, setBookingFilter] = useState('pending');
   const [scheduleView, setScheduleView] = useState('timeline');
@@ -1152,7 +1162,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       intake_question_2: intakeQuestion2.trim() || null,
       happy_hour_discount: Number(happyHourDiscount) || 0,
       happy_hour_slots: happyHourSlots.split(',').map((slot) => slot.trim()).filter((slot) => /^\d{2}:\d{2}$/.test(slot)),
-      add_ons: addOns
+      add_ons: addOns,
+      staff_members: providerStaffMembers
     };
 
     const { data: updatedProvider, error } = await supabase
@@ -2864,7 +2875,12 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 )}
               </div>
               <div style={sectionCard}>
-                <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>ميزات الحجز الذكي</strong>
+                <strong style={{ display: 'block', marginBottom: 6, fontSize: 15, color: '#312e81' }}>
+                  الميزات الذكية لتسيير المواعيد
+                </strong>
+                <p style={{ margin: '0 0 12px', fontSize: 11.5, color: '#64748b', lineHeight: 1.6 }}>
+                  اضبط الفواصل والأسئلة والخصومات والإضافات وفريق العمل، ثم احفظ التغييرات لتظهر مباشرة في صفحة الحجز.
+                </p>
                 <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>وقت التحضير / التعقيم بعد الموعد</label>
                 <select style={{ ...inputStyle, background: '#ffffff' }} value={bufferMinutes} onChange={(event) => setBufferMinutes(Number(event.target.value))}>
                   {[0, 5, 10, 15, 30].map((minutes) => <option key={minutes} value={minutes}>{minutes} دقيقة</option>)}
@@ -2877,16 +2893,39 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
                 <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>خصم الساعات الهادئة</label>
                 <select style={{ ...inputStyle, background: '#ffffff' }} value={happyHourDiscount} onChange={(event) => setHappyHourDiscount(Number(event.target.value))}>
-                  {[0, 10, 15].map((discount) => <option key={discount} value={discount}>{discount ? `${discount}% خصم` : 'غير مفعّل'}</option>)}
+                  {[0, 5, 10, 15, 20, 25, 30, 50].map((discount) => <option key={discount} value={discount}>{discount ? `${discount}% خصم` : 'غير مفعّل'}</option>)}
                 </select>
                 <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>ساعات الخصم (مثال: 10:00, 14:30)</label>
                 <input type="text" dir="ltr" placeholder="10:00, 14:30" style={{ ...inputStyle, background: '#ffffff', textAlign: 'left' }} value={happyHourSlots} onChange={(event) => setHappyHourSlots(event.target.value)} />
 
                 <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>إضافات اختيارية للحجز</label>
                 {addOns.map((addOn, index) => (
-                  <div key={addOn.id || index} className="dashboard-addon-row">
-                    <span>{addOn.name} · {addOn.price} درهم</span>
-                    <button type="button" className="btn-modern-secondary" onClick={() => setAddOns((current) => current.filter((_, itemIndex) => itemIndex !== index))}>حذف</button>
+                  <div key={addOn.id || index} className="dashboard-addon-editor">
+                    <input
+                      type="text"
+                      aria-label={`اسم الإضافة ${index + 1}`}
+                      value={addOn.name || ''}
+                      onChange={(event) => setAddOns((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))}
+                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      aria-label={`سعر الإضافة ${index + 1}`}
+                      value={addOn.price ?? 0}
+                      onChange={(event) => setAddOns((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: Number(event.target.value) || 0 } : item))}
+                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
+                    />
+                    <select
+                      aria-label={`الخدمة المرتبطة بالإضافة ${index + 1}`}
+                      value={addOn.service_id || ''}
+                      onChange={(event) => setAddOns((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, service_id: event.target.value || null } : item))}
+                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
+                    >
+                      <option value="">متاح لكل الخدمات</option>
+                      {services.map((service) => <option key={service.id} value={service.id}>{service.title}</option>)}
+                    </select>
+                    <button type="button" className="btn-modern-secondary" onClick={() => setAddOns((current) => current.filter((_, itemIndex) => itemIndex !== index))}>حذف الإضافة</button>
                   </div>
                 ))}
                 <div className="dashboard-addon-editor">
@@ -2903,6 +2942,60 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     setNewAddOnPrice('');
                     setNewAddOnService('');
                   }}>إضافة</button>
+                </div>
+
+                <label style={{ display: 'block', marginTop: 16, fontSize: 12, fontWeight: 700, color: '#334155' }}>
+                  أعضاء فريق العمل الظاهرون للعملاء
+                </label>
+                <p style={{ margin: '4px 0 8px', fontSize: 11, color: '#64748b' }}>
+                  أدخل اسم العضو وتخصصه؛ ستُحفظ القائمة في إعدادات المشروع.
+                </p>
+                {providerStaffMembers.map((member, index) => (
+                  <div key={member.id || index} className="dashboard-addon-editor">
+                    <input
+                      type="text"
+                      aria-label={`اسم عضو الفريق ${index + 1}`}
+                      placeholder="اسم الموظف"
+                      value={member.name}
+                      onChange={(event) => setProviderStaffMembers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))}
+                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
+                    />
+                    <input
+                      type="text"
+                      aria-label={`تخصص عضو الفريق ${index + 1}`}
+                      placeholder="التخصص (اختياري)"
+                      value={member.specialty}
+                      onChange={(event) => setProviderStaffMembers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, specialty: event.target.value } : item))}
+                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
+                    />
+                    <button type="button" className="btn-modern-secondary" onClick={() => setProviderStaffMembers((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
+                      حذف العضو
+                    </button>
+                  </div>
+                ))}
+                <div className="dashboard-addon-editor">
+                  <input
+                    type="text"
+                    placeholder="اسم عضو جديد"
+                    value={newStaffMemberName}
+                    onChange={(event) => setNewStaffMemberName(event.target.value)}
+                    style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-modern-secondary"
+                    onClick={() => {
+                      const memberName = newStaffMemberName.trim();
+                      if (!memberName) return;
+                      setProviderStaffMembers((current) => [
+                        ...current,
+                        { id: globalThis.crypto?.randomUUID?.() || `member-${Date.now()}`, name: memberName, specialty: '' }
+                      ]);
+                      setNewStaffMemberName('');
+                    }}
+                  >
+                    إضافة عضو
+                  </button>
                 </div>
               </div>
               <div style={sectionCard}>

@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from './supabaseClient';
 import { generateQrDataUrl } from './qrGenerator';
 
-export default function BookingPage({ provider = {}, services = [], reviews = [], onSuccess }) {
+export default function BookingPage({ provider = {}, services = [], reviews = [], onSuccess, onSelectClient }) {
   const defaultHours = (Array.isArray(provider.working_hours) && provider.working_hours.length > 0)
     ? provider.working_hours
     : ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
@@ -85,7 +85,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           const srvListStr = (services || [])
             .map((s) => `ID: ${s.id} | الاسم: ${s.title} | الثمن: ${s.total_price} درهم`)
             .join('\n');
-          const stfListStr = (staffList || [])
+          const stfListStr = (bookingStaffList || [])
             .map((st) => `ID: ${st.id} | الاسم: ${st.name} | التخصص: ${st.specialty || ''}`)
             .join('\n');
 
@@ -147,7 +147,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const [name, setName] = useState(() => localStorage.getItem('arboon_guest_name') || '');
   const [phone, setPhone] = useState(() => localStorage.getItem('arboon_guest_phone') || '');
-  const [showClientAuth, setShowClientAuth] = useState(false);
   const [intakeAnswer, setIntakeAnswer] = useState('');
   const [intakeAnswer2, setIntakeAnswer2] = useState('');
   const [selectedAddOns, setSelectedAddOns] = useState([]);
@@ -164,6 +163,11 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [authPhone, setAuthPhone] = useState('');
   const [authPin, setAuthPin] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+  const [authUser, setAuthUser] = useState(null);
+  const [pendingClient, setPendingClient] = useState(null);
+  const [authOtp, setAuthOtp] = useState('');
+  const [authOtpSent, setAuthOtpSent] = useState(false);
+  const [clientAuthMessage, setClientAuthMessage] = useState('');
 
   useEffect(() => {
     if (clientSession) {
@@ -171,6 +175,31 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       setPhone(clientSession.phone || '');
     }
   }, [clientSession]);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        setClientAuthMessage('تعذر التحقق من جلسة الدخول: ' + error.message);
+        return;
+      }
+      setAuthUser(data.session?.user || null);
+    });
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user || null);
+    });
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authUser) return;
+    setPhone((current) => current || authUser.phone || '');
+    setName((current) => current || authUser.user_metadata?.full_name || '');
+  }, [authUser]);
 
   const handleQuickClientAuth = async (e) => {
     e.preventDefault();
@@ -207,11 +236,71 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         throw new Error('الرمز السري غير صحيح!');
       }
 
-      localStorage.setItem('arboon_client_session', JSON.stringify(res.client));
-      setClientSession(res.client);
+      const digits = cleanPhone.replace(/\D/g, '');
+      const e164Phone = cleanPhone.startsWith('+')
+        ? `+${digits}`
+        : digits.startsWith('212')
+          ? `+${digits}`
+          : digits.startsWith('0')
+            ? `+212${digits.slice(1)}`
+            : `+${digits}`;
+      const { error: otpError } = await supabase.auth.signInWithOtp({
+        phone: e164Phone,
+        options: {
+          shouldCreateUser: authMode === 'register',
+          data: { full_name: authName.trim() || res.client?.full_name || '' }
+        }
+      });
+      if (otpError) throw otpError;
+
+      setPendingClient(res.client);
+      setAuthOtpSent(true);
+      setClientAuthMessage('أرسلنا رمز تحقق SMS إلى رقمك. أدخله لإكمال تسجيل الدخول.');
       setAuthPin('');
     } catch (err) {
-      alert(err.message);
+      setClientAuthMessage('تعذر بدء تسجيل الدخول: ' + err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+  const handleVerifyClientOtp = async () => {
+    const cleanPhone = authPhone.trim().replace(/\s+/g, '');
+    const digits = cleanPhone.replace(/\D/g, '');
+    const e164Phone = cleanPhone.startsWith('+')
+      ? `+${digits}`
+      : digits.startsWith('212')
+        ? `+${digits}`
+        : digits.startsWith('0')
+          ? `+212${digits.slice(1)}`
+          : `+${digits}`;
+    if (!authOtp.trim()) {
+      setClientAuthMessage('أدخل رمز التحقق المرسل إلى هاتفك.');
+      return;
+    }
+
+    setAuthLoading(true);
+    setClientAuthMessage('');
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        phone: e164Phone,
+        token: authOtp.trim(),
+        type: 'sms'
+      });
+      if (error) throw error;
+      const verifiedClient = pendingClient || {
+        full_name: data.user?.user_metadata?.full_name || authName.trim(),
+        phone: cleanPhone
+      };
+      setAuthUser(data.user || null);
+      setClientSession(verifiedClient);
+      localStorage.setItem('arboon_client_session', JSON.stringify(verifiedClient));
+      setName(verifiedClient.full_name || '');
+      setPhone(verifiedClient.phone || cleanPhone);
+      setAuthOtp('');
+      setAuthOtpSent(false);
+      setClientAuthMessage('تم توثيق حسابك ويمكنك إكمال الحجز.');
+    } catch (err) {
+      setClientAuthMessage('تعذر التحقق من الرمز: ' + err.message);
     } finally {
       setAuthLoading(false);
     }
@@ -247,6 +336,16 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const portfolioList = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
   const selectedSrv = services.find((s) => String(s.id) === String(serviceId));
+  const providerTeam = useMemo(() => (
+    Array.isArray(provider.staff_members)
+      ? provider.staff_members.map((member, index) => (
+        typeof member === 'string'
+          ? { id: `provider-staff-${index}`, name: member, specialty: '', provider_staff_member: true }
+          : { ...member, id: member?.id || `provider-staff-${index}`, name: member?.name || '', specialty: member?.specialty || '', provider_staff_member: true }
+      )).filter((member) => member.name)
+      : []
+  ), [provider.staff_members]);
+  const bookingStaffList = staffList.length > 0 ? staffList : providerTeam;
   const providerAddOns = Array.isArray(provider.add_ons) ? provider.add_ons : [];
   const applicableAddOns = providerAddOns.filter((addOn) => !addOn.service_id || String(addOn.service_id) === String(serviceId));
   const happyHourSlots = Array.isArray(provider.happy_hour_slots) ? provider.happy_hour_slots : [];
@@ -294,7 +393,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       });
   }, [provider?.id]);
 
-  const chosenStaffObj = staffList.find((s) => String(s.id) === String(selectedStaffId));
+  const chosenStaffObj = bookingStaffList.find((s) => String(s.id) === String(selectedStaffId));
   const effectiveStart = chosenStaffObj?.work_start ? chosenStaffObj.work_start.slice(0, 5) : workRangeStart;
   const effectiveEnd = chosenStaffObj?.work_end ? chosenStaffObj.work_end.slice(0, 5) : workRangeEnd;
 
@@ -325,13 +424,13 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
         const taken = Object.keys(byTime).filter((tSlot) => {
           const slotBookings = byTime[tSlot];
-          if (staffList.length <= 1) return true;
+          if (bookingStaffList.length <= 1) return true;
           if (selectedStaffId) {
             return slotBookings.some(
               (b) => String(b.staff_id) === String(selectedStaffId) || (!b.staff_id && !b.staff_name)
             );
           }
-          const activeInSlot = staffList.filter((st) => {
+          const activeInSlot = bookingStaffList.filter((st) => {
             const stStart = st.work_start ? st.work_start.slice(0, 5) : workRangeStart;
             const stEnd = st.work_end ? st.work_end.slice(0, 5) : workRangeEnd;
             return tSlot >= stStart && tSlot <= stEnd;
@@ -347,7 +446,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     };
 
     fetchBookedSlots();
-  }, [date, provider.id, selectedStaffId, staffList]);
+  }, [date, provider.id, selectedStaffId, bookingStaffList]);
   const timeToMinutes = (tStr) => {
     const [hh, mm] = String(tStr || '00:00').split(':').map(Number);
     return (hh || 0) * 60 + (mm || 0);
@@ -742,8 +841,17 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const clientName = clientSession?.full_name || name.trim();
-    const clientPhone = clientSession?.phone || phone.trim();
+    const { data: authData, error: authError } = await supabase.auth.getSession();
+    if (authError) {
+      return alert('تعذر التحقق من تسجيل الدخول: ' + authError.message);
+    }
+    if (!authData.session?.user) {
+      return alert('يلزم تسجيل الدخول أو إنشاء حساب والتحقق من رقم الهاتف قبل إتمام الحجز.');
+    }
+
+    const activeAuthUser = authData.session.user;
+    const clientName = clientSession?.full_name || activeAuthUser.user_metadata?.full_name || name.trim();
+    const clientPhone = clientSession?.phone || activeAuthUser.phone || phone.trim();
     if (clientName.length < 2 || clientPhone.replace(/\D/g, '').length < 8) {
       return alert('يرجى إدخال الاسم ورقم هاتف صحيح لإتمام الحجز.');
     }
@@ -799,8 +907,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       };
 
       let finalStaffObj = chosenStaffObj || null;
-      if (!finalStaffObj && staffList.length > 0) {
-        const availableStaff = staffList.filter((st) => {
+      if (!finalStaffObj && bookingStaffList.length > 0) {
+        const availableStaff = bookingStaffList.filter((st) => {
           const stStart = st.work_start ? st.work_start.slice(0, 5) : workRangeStart;
           const stEnd = st.work_end ? st.work_end.slice(0, 5) : workRangeEnd;
           const inShift = time >= stStart && time <= stEnd;
@@ -837,7 +945,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           client_phone: clientPhone,
           booking_date: date,
           booking_time: time,
-          staff_id: finalStaffObj ? finalStaffObj.id : null,
+          staff_id: finalStaffObj && !finalStaffObj.provider_staff_member ? finalStaffObj.id : null,
           staff_name: finalStaffObj ? finalStaffObj.name : null,
           receipt_url: receiptPublicUrl,
           reschedule_token: rescheduleToken,
@@ -1200,6 +1308,11 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             >
               حجز موعد جديد
             </button>
+            {onSelectClient && (
+              <button type="button" className="btn-modern-secondary" onClick={onSelectClient}>
+                حسابي / حجوزاتي
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -1245,6 +1358,11 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
         >
           {showAssistant ? 'إغلاق المساعد' : 'المساعد الذكي'}
         </button>
+        {onSelectClient && (
+          <button type="button" className="btn-modern-secondary booking-account-link" onClick={onSelectClient}>
+            حسابي / حجوزاتي
+          </button>
+        )}
       </header>
       <div className="booking-content">
         {showAssistant && (
@@ -1489,10 +1607,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             </section>
           )}
 
-          {(staffList.length > 1 || selectedStaffId) && (
+          {bookingStaffList.length > 0 && (
             <div style={{ marginTop: 12, marginBottom: 16, background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 6 }}>
-                الأخصائي المفضل (اختياري)
+                اختر عضو فريق العمل (اختياري)
               </label>
               <select
                 value={selectedStaffId}
@@ -1513,7 +1631,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                 }}
               >
                 <option value="">أي أخصائي متاح (توزيع تلقائي — أسرع موعد)</option>
-                {staffList.map((st) => (
+                {bookingStaffList.map((st) => (
                   <option key={st.id} value={st.id}>
                     {st.name} {st.specialty ? `— ${st.specialty}` : ''} ({st.work_start?.slice(0, 5)} - {st.work_end?.slice(0, 5)})
                   </option>
@@ -1727,20 +1845,13 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               3. البيانات الشخصية وتحويل العربون
             </strong>
 
-            {!clientSession ? (
+            {!authUser ? (
               <div style={{ background: '#ffffff', border: '1.5px solid #c7d2fe', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
-                  احجز كضيف — الحساب اختياري
-                </div>
-                <input type="text" autoComplete="name" placeholder="الاسم الكامل *" value={name} onChange={(e) => setName(e.target.value)} className="input-modern" style={{ marginBottom: 8 }} />
-                <input type="tel" autoComplete="tel" placeholder="رقم الهاتف (واتساب) *" value={phone} onChange={(e) => setPhone(e.target.value)} className="input-modern" style={{ marginBottom: 8 }} />
-                <button type="button" className="btn-modern-secondary" onClick={() => setShowClientAuth((shown) => !shown)} aria-expanded={showClientAuth}>
-                  {showClientAuth ? 'إخفاء خيارات الحساب' : 'لدي حساب / أريد إنشاء حساب'}
-                </button>
-
-                {showClientAuth && <div style={{ marginTop: 12 }}>
+                <strong style={{ display: 'block', fontSize: 13, color: '#312e81', marginBottom: 6 }}>
+                  يلزم تسجيل الدخول قبل الحجز
+                </strong>
                 <p style={{ fontSize: 11.5, color: '#64748b', margin: '0 0 10px', lineHeight: 1.5 }}>
-                  سجّل الدخول اختياريًا لمتابعة تذاكرك وحجوزاتك:
+                  أنشئ حساب العميل أو سجّل الدخول، ثم أكّد رقم هاتفك برمز SMS لمتابعة الحجوزات والتذاكر.
                 </p>
 
                 <div style={{ display: 'flex', gap: 6, marginBottom: 10, background: '#f1f5f9', padding: 4, borderRadius: 10 }}>
@@ -1797,6 +1908,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   onChange={(e) => setAuthPin(e.target.value)}
                   className="input-modern"
                   style={{ marginBottom: 10, textAlign: 'center', letterSpacing: 4, fontWeight: 800 }}
+                  autoComplete="new-password"
                 />
 
                 <button
@@ -1806,22 +1918,59 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   className="btn-modern-primary"
                   style={{ width: '100%', padding: 11, fontSize: 13 }}
                 >
-                  {authLoading ? 'جاري التحقق...' : authMode === 'register' ? 'إنشاء الحساب والمتابعة للحجز' : 'تسجيل الدخول والمتابعة'}
+                  {authLoading ? 'جاري إرسال رمز التحقق...' : authMode === 'register' ? 'إنشاء الحساب وإرسال رمز SMS' : 'تسجيل الدخول وإرسال رمز SMS'}
                 </button>
-                </div>}
+                {authOtpSent && (
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
+                    <label htmlFor="client-sms-otp" style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6, color: '#334155' }}>
+                      رمز التحقق المرسل إلى الهاتف
+                    </label>
+                    <input
+                      id="client-sms-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={authOtp}
+                      onChange={(event) => setAuthOtp(event.target.value)}
+                      className="input-modern"
+                      style={{ marginBottom: 8, direction: 'ltr', textAlign: 'center', letterSpacing: 5, fontWeight: 800 }}
+                    />
+                    <button
+                      type="button"
+                      disabled={authLoading}
+                      onClick={handleVerifyClientOtp}
+                      className="btn-modern-accent"
+                      style={{ width: '100%', padding: 11, fontSize: 13 }}
+                    >
+                      {authLoading ? 'جارٍ التحقق...' : 'تأكيد الرمز وتفعيل الحساب'}
+                    </button>
+                  </div>
+                )}
+                {clientAuthMessage && (
+                  <p role="status" style={{ margin: '10px 0 0', color: authUser ? '#047857' : '#475569', fontSize: 11.5, lineHeight: 1.6 }}>
+                    {clientAuthMessage}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="booking-verified-client" style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 12, padding: '10px 12px', marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <span style={{ fontSize: 11, color: '#065f46', fontWeight: 700, display: 'block' }}>مسجل كزبون موثق:</span>
-                  <strong style={{ fontSize: 13.5, color: '#0f172a' }}>{clientSession.full_name}</strong>
-                  <span style={{ fontSize: 12, color: '#059669', fontFamily: 'monospace', display: 'block' }}>{clientSession.phone}</span>
+                  <span style={{ fontSize: 11, color: '#065f46', fontWeight: 700, display: 'block' }}>حساب موثّق عبر Supabase Auth</span>
+                  <strong style={{ fontSize: 13.5, color: '#0f172a' }}>{clientSession?.full_name || authUser.user_metadata?.full_name || 'عميل عربون'}</strong>
+                  <span style={{ fontSize: 12, color: '#059669', fontFamily: 'monospace', display: 'block' }}>{clientSession?.phone || authUser.phone || phone}</span>
+                  {clientAuthMessage && <span role="status" style={{ display: 'block', marginTop: 4, fontSize: 11, color: '#047857' }}>{clientAuthMessage}</span>}
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
+                    const { error } = await supabase.auth.signOut();
+                    if (error) {
+                      setClientAuthMessage('تعذر تسجيل الخروج: ' + error.message);
+                      return;
+                    }
                     localStorage.removeItem('arboon_client_session');
                     setClientSession(null);
+                    setPendingClient(null);
                     setName('');
                     setPhone('');
                   }}
@@ -1947,6 +2096,11 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               {loading ? 'جاري الإرسال...' : 'تأكيد الحجز'}
             </button>
           </div>
+        )}
+        {onSelectClient && (
+          <nav className="booking-account-nav" aria-label="حساب العميل">
+            <button type="button" onClick={onSelectClient}>حسابي / حجوزاتي</button>
+          </nav>
         )}
         <div id="arboon-reviews-section" style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
