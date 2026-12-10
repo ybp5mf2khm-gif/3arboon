@@ -18,6 +18,8 @@ const PUBLIC_PROVIDER_FIELDS = [
   'google_maps_url', 'bio', 'phone', 'bank_name', 'rib', 'payment_methods',
   'working_hours', 'weekly_off', 'closed_dates', 'portfolio_urls',
   'latitude', 'longitude', 'is_active', 'is_featured', 'featured_until',
+  'buffer_minutes', 'intake_question', 'intake_question_2',
+  'happy_hour_discount', 'happy_hour_slots', 'blocked_slots', 'staff_members', 'add_ons',
   'plan_type', 'plan_expires_at'
 ].join(',');
 
@@ -971,6 +973,7 @@ export default function App() {
       {!slug && userRole !== null && (
         <nav
           aria-label="التنقل السريع"
+          className="app-bottom-nav"
           style={{
             position: 'fixed',
             bottom: 0,

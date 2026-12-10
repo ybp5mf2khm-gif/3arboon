@@ -47,7 +47,7 @@ function ProviderCarousel({ title, description, providers, badge, getRating }) {
                       ★ {rating.count ? rating.avg : 'جديد'}
                     </span>
                   </div>
-                  <div className="provider-tile__meta">{provider.city || 'المغرب'} · صالون وعناية</div>
+                  <div className="provider-tile__meta">{provider.city || 'المغرب'} · خدمات ومواعيد</div>
                 </div>
               </a>
               <button
@@ -135,14 +135,14 @@ export default function LandingPortal({
 
       <section className="landing-hero">
         <h1>موعدك المثالي أقرب مما تتخيل</h1>
-        <p>اكتشف صالونات وخدمات العناية المميزة في مدينتك، واحجز موعدك بكل سهولة.</p>
+        <p>اكتشف مقدمي الخدمات المميزين في مدينتك، من العيادات والاستشارات إلى العناية والصيانة والتدريب.</p>
         <form className="landing-search" onSubmit={handleSearch}>
           <input
             type="search"
             value={searchQuery}
             onChange={(event) => onSearchQueryChange && onSearchQueryChange(event.target.value)}
-            placeholder="ما الخدمة أو الصالون الذي تبحث عنه؟"
-            aria-label="ابحث عن خدمة أو صالون"
+            placeholder="ما الخدمة أو مقدم الخدمة الذي تبحث عنه؟"
+            aria-label="ابحث عن خدمة أو مقدم خدمة"
           />
           <select
             value={selectedCity}
@@ -157,8 +157,8 @@ export default function LandingPortal({
       </section>
 
       <ProviderCarousel
-        title="صالونات مميزة في مدينتك"
-        description="أماكن مختارة لتجربة عناية تستحق وقتك."
+        title="مقدمو خدمات مميزون في مدينتك"
+        description="أماكن مختارة لتجربة خدمة تستحق وقتك."
         providers={featuredProviders}
         badge="مميز"
         getRating={getProviderRating}

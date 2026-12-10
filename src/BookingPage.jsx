@@ -109,6 +109,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           if (parsed.transcript) setVoiceTranscript(parsed.transcript);
           if (parsed.service_id && services.some((s) => String(s.id) === String(parsed.service_id))) {
             setServiceId(String(parsed.service_id));
+            setSelectedAddOns([]);
           }
           if (parsed.staff_id && typeof setSelectedStaffId === 'function') {
             setSelectedStaffId(String(parsed.staff_id));
@@ -144,8 +145,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     }
   };
 
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [name, setName] = useState(() => localStorage.getItem('arboon_guest_name') || '');
+  const [phone, setPhone] = useState(() => localStorage.getItem('arboon_guest_phone') || '');
+  const [showClientAuth, setShowClientAuth] = useState(false);
+  const [intakeAnswer, setIntakeAnswer] = useState('');
+  const [intakeAnswer2, setIntakeAnswer2] = useState('');
+  const [selectedAddOns, setSelectedAddOns] = useState([]);
   const [clientSession, setClientSession] = useState(() => {
     try {
       const saved = localStorage.getItem('arboon_client_session');
@@ -216,6 +221,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [bookedInfo, setBookedInfo] = useState(null);
+  const [showReschedule, setShowReschedule] = useState(false);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [rescheduling, setRescheduling] = useState(false);
   const [qrImageUrl, setQrImageUrl] = useState('');
   const [copiedAcc, setCopiedAcc] = useState('');
 
@@ -238,6 +247,15 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const portfolioList = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
   const selectedSrv = services.find((s) => String(s.id) === String(serviceId));
+  const providerAddOns = Array.isArray(provider.add_ons) ? provider.add_ons : [];
+  const applicableAddOns = providerAddOns.filter((addOn) => !addOn.service_id || String(addOn.service_id) === String(serviceId));
+  const happyHourSlots = Array.isArray(provider.happy_hour_slots) ? provider.happy_hour_slots : [];
+  const happyHourDiscount = Number(provider.happy_hour_discount) || 0;
+  const selectedAddOnTotal = applicableAddOns
+    .filter((addOn) => selectedAddOns.includes(String(addOn.id)))
+    .reduce((sum, addOn) => sum + (Number(addOn.price) || 0), 0);
+  const isHappyHour = happyHourDiscount > 0 && happyHourSlots.includes(time);
+  const selectedTotal = Number(selectedSrv?.total_price || selectedSrv?.price || 0) + selectedAddOnTotal;
   const currentStep = (date && time) ? 3 : serviceId ? 2 : 1;
 
   useEffect(() => {
@@ -335,13 +353,34 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     return (hh || 0) * 60 + (mm || 0);
   };
 
+  const blockedSlots = Array.isArray(provider.blocked_slots) ? provider.blocked_slots : [];
+  const bufferMinutes = Number(provider.buffer_minutes) || 0;
+  const selectedDuration = Number(selectedSrv?.duration_minutes) || 30;
+  const isWithinBlockedSlot = (candidate) => blockedSlots.some((slot) => (
+    slot.date === date &&
+    (!slot.staff_id || !selectedStaffId || String(slot.staff_id) === String(selectedStaffId)) &&
+    timeToMinutes(candidate) < timeToMinutes(slot.end) &&
+    timeToMinutes(candidate) + selectedDuration > timeToMinutes(slot.start)
+  ));
+  const isBookingConflict = (candidate) => dayBookingsData.some((booking) => {
+    if (booking.status === 'rejected') return false;
+    if (selectedStaffId && booking.staff_id && String(booking.staff_id) !== String(selectedStaffId)) return false;
+    const bookedStart = timeToMinutes(booking.booking_time);
+    const service = services.find((item) => String(item.id) === String(booking.service_id));
+    const bookedDuration = Number(service?.duration_minutes) || 30;
+    const candidateStart = timeToMinutes(candidate);
+    return candidateStart < bookedStart + bookedDuration + bufferMinutes &&
+      candidateStart + selectedDuration + bufferMinutes > bookedStart;
+  });
   const availableTimeSlots = hourOptions.flatMap((hh) =>
     ['00', '30']
       .map((mm) => `${hh}:${mm}`)
       .filter((slot) => (
         timeToMinutes(slot) >= timeToMinutes(effectiveStart) &&
         timeToMinutes(slot) <= timeToMinutes(effectiveEnd) &&
-        !bookedTimes.includes(slot)
+        !bookedTimes.includes(slot) &&
+        !isWithinBlockedSlot(slot) &&
+        !isBookingConflict(slot)
       ))
   );
 
@@ -396,12 +435,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       return;
     }
 
-    if (bookedTimes.includes(fullTime)) {
+    if (bookedTimes.includes(fullTime) || isWithinBlockedSlot(fullTime) || isBookingConflict(fullTime)) {
       const nearest = findNearestAvailableTime(fullTime);
       setTime('');
       setTimeNotice({
         type: 'busy',
-        text: `عذراً، الموعد في الساعة ${fullTime} محجوز مسبقاً.`,
+        text: `عذراً، الموعد في الساعة ${fullTime} غير متاح أو يتعارض مع مدة خدمة أخرى.`,
         suggested: nearest
       });
       return;
@@ -703,8 +742,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!clientSession || !clientSession.phone) {
-      return alert('يرجى تسجيل الدخول أو إنشاء حساب زبون في الخطوة 3 لإتمام الحجز ومتابعة مواعيدك.');
+    const clientName = clientSession?.full_name || name.trim();
+    const clientPhone = clientSession?.phone || phone.trim();
+    if (clientName.length < 2 || clientPhone.replace(/\D/g, '').length < 8) {
+      return alert('يرجى إدخال الاسم ورقم هاتف صحيح لإتمام الحجز.');
     }
     if (!date) return alert('يرجى اختيار تاريخ الموعد.');
     if (isSelectedDateClosed) return alert('المحل مغلق في هذا التاريخ. يرجى اختيار يوم آخر.');
@@ -787,17 +828,25 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       const receiptPublicUrl = urlData.publicUrl;
 
       setMsg('جاري تسجيل الموعد وتوليد التذكرة...');
+      const rescheduleToken = window.crypto.randomUUID();
       const { data: insertedBooking, error: insErr } = await supabase.rpc('create_booking_secure', {
         p_booking: {
           provider_id: provider.id,
           service_id: serviceId,
-          client_name: clientSession.full_name || name,
-          client_phone: clientSession.phone || phone,
+          client_name: clientName,
+          client_phone: clientPhone,
           booking_date: date,
           booking_time: time,
           staff_id: finalStaffObj ? finalStaffObj.id : null,
           staff_name: finalStaffObj ? finalStaffObj.name : null,
           receipt_url: receiptPublicUrl,
+          reschedule_token: rescheduleToken,
+          intake_answers: {
+            [provider.intake_question || '']: intakeAnswer.trim(),
+            [provider.intake_question_2 || '']: intakeAnswer2.trim()
+          },
+          add_ons: applicableAddOns.filter((addOn) => selectedAddOns.includes(String(addOn.id))),
+          total_price: Math.round(selectedTotal * (isHappyHour ? (100 - happyHourDiscount) / 100 : 1)),
           status: 'pending'
         }
       });
@@ -821,9 +870,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       const newTicketObj = {
         bookingId: insertedBooking ? insertedBooking.id : null,
         ticketCode: '3RB-' + shortCode,
-        clientName: clientSession.full_name || name,
+        rescheduleToken: insertedBooking?.reschedule_token || rescheduleToken,
+        clientName,
         staffName: finalStaffObj ? finalStaffObj.name : '',
-        clientPhone: clientSession.phone || phone,
+        clientPhone,
         serviceTitle: selectedSrv ? selectedSrv.title : '',
         depositAmount: selectedSrv ? selectedSrv.deposit_amount : '',
         date,
@@ -833,6 +883,8 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
       };
 
       setBookedInfo(newTicketObj);
+      localStorage.setItem('arboon_guest_name', clientName);
+      localStorage.setItem('arboon_guest_phone', clientPhone);
       setBookedTimes((prev) => [...prev, time]);
       setMsg('');
       setTime('');
@@ -857,6 +909,28 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     } finally {
       setLoading(false);
     }
+  };
+  const handleReschedule = async (event) => {
+    event.preventDefault();
+    if (!bookedInfo?.rescheduleToken || !rescheduleDate || !rescheduleTime) return;
+    setRescheduling(true);
+    const { data, error } = await supabase.rpc('reschedule_booking_secure', {
+      p_reschedule_token: bookedInfo.rescheduleToken,
+      p_booking_date: rescheduleDate,
+      p_booking_time: rescheduleTime
+    });
+    setRescheduling(false);
+    if (error) {
+      setMsg('تعذر تعديل الموعد: ' + error.message);
+      return;
+    }
+    if (data !== true) {
+      setMsg('الوقت المختار غير متاح أو أن رابط إعادة الجدولة لم يعد صالحاً.');
+      return;
+    }
+    setBookedInfo((current) => ({ ...current, date: rescheduleDate, time: rescheduleTime }));
+    setShowReschedule(false);
+    setMsg('تم تحديث موعدك بنجاح.');
   };
   const downloadTicketImage = async (info) => {
     const canvas = document.createElement('canvas');
@@ -981,7 +1055,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     const safeStaff = String(bookedInfo.staffName || '');
 
     return (
-      <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '12px auto', overflow: 'hidden' }}>
+      <div className="card-modern booking-page booking-ticket" style={{ ...pageFont, maxWidth: 720, margin: '12px auto', overflow: 'hidden' }}>
         <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '26px 20px', textAlign: 'center' }}>
           <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, letterSpacing: 0.5 }}>
             تذكرة موعد رقمية
@@ -1100,6 +1174,25 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </a>
             )}
 
+            {bookedInfo.rescheduleToken && (
+              <>
+                <button type="button" className="btn-modern-secondary" onClick={() => {
+                  setRescheduleDate(bookedInfo.date);
+                  setRescheduleTime(bookedInfo.time);
+                  setShowReschedule((shown) => !shown);
+                }}>
+                  تعديل موعد الحجز
+                </button>
+                {showReschedule && (
+                  <form className="ticket-reschedule-form" onSubmit={handleReschedule}>
+                    <label>التاريخ<input type="date" min={todayIso} value={rescheduleDate} onChange={(event) => setRescheduleDate(event.target.value)} required /></label>
+                    <label>الوقت<input type="time" value={rescheduleTime} onChange={(event) => setRescheduleTime(event.target.value)} required /></label>
+                    <button type="submit" className="btn-modern-primary" disabled={rescheduling}>{rescheduling ? 'جارٍ التعديل...' : 'حفظ الموعد الجديد'}</button>
+                  </form>
+                )}
+              </>
+            )}
+            {msg && <div role="status" className="ticket-feedback">{msg}</div>}
             <button
               type="button"
               onClick={() => setBookedInfo(null)}
@@ -1113,7 +1206,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     );
   }
   return (
-    <div className="card-modern booking-page" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+    <div className="card-modern booking-page" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
 
       <header className="booking-hero">
         <div className="booking-hero__cover">
@@ -1362,6 +1455,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                         onClick={(event) => {
                           event.stopPropagation();
                           setServiceId(srv.id);
+                          setSelectedAddOns([]);
                         }}
                       >
                         {isSelected ? '✓ تم الاختيار' : 'اختيار'}
@@ -1372,6 +1466,28 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </div>
             )}
           </div>
+
+          {applicableAddOns.length > 0 && (
+            <section className="booking-extra-card" aria-label="إضافات اختيارية">
+              <strong>إضافات اختيارية</strong>
+              {applicableAddOns.map((addOn, index) => {
+                const addOnId = String(addOn.id || index);
+                return (
+                  <label key={addOnId} className="booking-addon-option">
+                    <input
+                      type="checkbox"
+                      checked={selectedAddOns.includes(addOnId)}
+                      onChange={(event) => setSelectedAddOns((current) => event.target.checked
+                        ? [...current, addOnId]
+                        : current.filter((id) => id !== addOnId))}
+                    />
+                    <span>{addOn.name}</span>
+                    <strong>+{Number(addOn.price) || 0} درهم</strong>
+                  </label>
+                );
+              })}
+            </section>
+          )}
 
           {(staffList.length > 1 || selectedStaffId) && (
             <div style={{ marginTop: 12, marginBottom: 16, background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
@@ -1478,6 +1594,9 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                         }}
                       >
                         {slot}
+                        {happyHourDiscount > 0 && happyHourSlots.includes(slot) && (
+                          <span className="booking-slot-discount">خصم {happyHourDiscount}%</span>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -1585,6 +1704,24 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             )}
           </div>
 
+          {(provider.intake_question || provider.intake_question_2) && (
+            <section className="booking-extra-card" aria-label="معلومات اختيارية قبل الموعد">
+              <strong>معلومات اختيارية قبل الموعد</strong>
+              {provider.intake_question && (
+                <label>
+                  <span>{provider.intake_question}</span>
+                  <textarea rows="2" value={intakeAnswer} onChange={(event) => setIntakeAnswer(event.target.value)} />
+                </label>
+              )}
+              {provider.intake_question_2 && (
+                <label>
+                  <span>{provider.intake_question_2}</span>
+                  <textarea rows="2" value={intakeAnswer2} onChange={(event) => setIntakeAnswer2(event.target.value)} />
+                </label>
+              )}
+            </section>
+          )}
+
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
             <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
               3. البيانات الشخصية وتحويل العربون
@@ -1592,11 +1729,18 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
             {!clientSession ? (
               <div style={{ background: '#ffffff', border: '1.5px solid #c7d2fe', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 4 }}>
-                  تسجيل الدخول أو إنشاء حساب زبون للمتابعة
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
+                  احجز كضيف — الحساب اختياري
                 </div>
+                <input type="text" autoComplete="name" placeholder="الاسم الكامل *" value={name} onChange={(e) => setName(e.target.value)} className="input-modern" style={{ marginBottom: 8 }} />
+                <input type="tel" autoComplete="tel" placeholder="رقم الهاتف (واتساب) *" value={phone} onChange={(e) => setPhone(e.target.value)} className="input-modern" style={{ marginBottom: 8 }} />
+                <button type="button" className="btn-modern-secondary" onClick={() => setShowClientAuth((shown) => !shown)} aria-expanded={showClientAuth}>
+                  {showClientAuth ? 'إخفاء خيارات الحساب' : 'لدي حساب / أريد إنشاء حساب'}
+                </button>
+
+                {showClientAuth && <div style={{ marginTop: 12 }}>
                 <p style={{ fontSize: 11.5, color: '#64748b', margin: '0 0 10px', lineHeight: 1.5 }}>
-                  أنشئ حسابك السريع لتأكيد حجزك وتتبع تذكرتك وحالة موعدك في أي وقت:
+                  سجّل الدخول اختياريًا لمتابعة تذاكرك وحجوزاتك:
                 </p>
 
                 <div style={{ display: 'flex', gap: 6, marginBottom: 10, background: '#f1f5f9', padding: 4, borderRadius: 10 }}>
@@ -1664,9 +1808,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                 >
                   {authLoading ? 'جاري التحقق...' : authMode === 'register' ? 'إنشاء الحساب والمتابعة للحجز' : 'تسجيل الدخول والمتابعة'}
                 </button>
+                </div>}
               </div>
             ) : (
-              <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 12, padding: '10px 12px', marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div className="booking-verified-client" style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 12, padding: '10px 12px', marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <span style={{ fontSize: 11, color: '#065f46', fontWeight: 700, display: 'block' }}>مسجل كزبون موثق:</span>
                   <strong style={{ fontSize: 13.5, color: '#0f172a' }}>{clientSession.full_name}</strong>
@@ -1788,7 +1933,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           <div className="booking-sticky-bar">
             <div className="booking-sticky-bar__total">
               <span>الإجمالي</span>
-              <strong>{selectedSrv ? (selectedSrv.total_price || selectedSrv.price || 0) : '—'}{selectedSrv ? ' درهم' : ''}</strong>
+              <strong>
+                {selectedSrv ? Math.round(selectedTotal * (isHappyHour ? (100 - happyHourDiscount) / 100 : 1)) : '—'}{selectedSrv ? ' درهم' : ''}
+              </strong>
+              {isHappyHour && <small className="booking-discount-note">خصم {happyHourDiscount}%</small>}
             </div>
             <button
               type="submit"

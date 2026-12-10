@@ -94,6 +94,17 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [hasBreak, setHasBreak] = useState(false);
   const [breakStart, setBreakStart] = useState('13:00');
   const [breakEnd, setBreakEnd] = useState('14:00');
+  const [bufferMinutes, setBufferMinutes] = useState(Number(provider.buffer_minutes) || 0);
+  const [intakeQuestion, setIntakeQuestion] = useState(provider.intake_question || '');
+  const [intakeQuestion2, setIntakeQuestion2] = useState(provider.intake_question_2 || '');
+  const [happyHourDiscount, setHappyHourDiscount] = useState(Number(provider.happy_hour_discount) || 0);
+  const [happyHourSlots, setHappyHourSlots] = useState(
+    Array.isArray(provider.happy_hour_slots) ? provider.happy_hour_slots.join(', ') : ''
+  );
+  const [addOns, setAddOns] = useState(Array.isArray(provider.add_ons) ? provider.add_ons : []);
+  const [newAddOnName, setNewAddOnName] = useState('');
+  const [newAddOnPrice, setNewAddOnPrice] = useState('');
+  const [newAddOnService, setNewAddOnService] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [bookingFilter, setBookingFilter] = useState('pending');
   const [scheduleView, setScheduleView] = useState('timeline');
@@ -107,12 +118,16 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [manualServiceId, setManualServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
   const [manualDate, setManualDate] = useState(getLocalIsoDate());
   const [manualTime, setManualTime] = useState('');
+  const [manualStaffId, setManualStaffId] = useState('');
+  const [manualStaffName, setManualStaffName] = useState('');
   const [savingManual, setSavingManual] = useState(false);
 
   useEffect(() => {
     const handleManualBooking = (event) => {
       setManualDate(event.detail?.date || getLocalIsoDate());
       setManualTime(event.detail?.time || '');
+      setManualStaffId(event.detail?.staff_id || '');
+      setManualStaffName(event.detail?.staff_name || '');
       setShowManualModal(true);
     };
     window.addEventListener('arboon:manual-booking', handleManualBooking);
@@ -366,6 +381,23 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     const businessName = provider.business_name || 'مشروعنا';
     const message = 'مرحبا ' + name + '، نذكرك بموعدك في ' + businessName + ' يوم ' + b.booking_date + ' على الساعة ' + b.booking_time + '.';
     return buildWhatsAppBaseUrl(ph) + '?text=' + encodeURIComponent(message);
+  };
+
+  const getReviewUrl = (booking) => {
+    const reviewLink = bookingLink + '#arboon-reviews-section';
+    const message = `شكراً لزيارتك ${provider.business_name || 'لنا'}! يسعدنا تقييمك لخدمتنا: ${reviewLink}`;
+    return buildWhatsAppBaseUrl(formatMoroccanPhone(booking.client_phone)) + '?text=' + encodeURIComponent(message);
+  };
+
+  const handleBlockTime = async (slot) => {
+    const currentSlots = Array.isArray(provider.blocked_slots) ? provider.blocked_slots : [];
+    const nextSlots = [...currentSlots, { ...slot, id: `${slot.date}-${slot.start}-${Date.now()}` }];
+    const { error } = await supabase.from('providers').update({ blocked_slots: nextSlots }).eq('id', provider.id);
+    if (error) {
+      alert('تعذر حظر الفترة: ' + error.message);
+      return;
+    }
+    onRefresh();
   };
 
   const getTomorrowReminderUrl = (b) => {
@@ -1048,6 +1080,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       client_phone: manualPhone.trim(),
       booking_date: manualDate,
       booking_time: manualTime,
+      staff_id: manualStaffId || null,
+      staff_name: manualStaffName || null,
       status: 'confirmed',
       ai_note: 'حجز يدوي مباشر من لوحة صاحب المشروع'
     }]);
@@ -1059,6 +1093,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     setManualName('');
     setManualPhone('');
     setManualTime('');
+    setManualStaffId('');
+    setManualStaffName('');
     setShowManualModal(false);
     if (onRefresh) onRefresh();
   };
@@ -1110,7 +1146,13 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       logo_url: logoUrl.trim() || null,
       google_maps_url: googleMapsUrl.trim() || null,
       bio: bio.trim() || null,
-      portfolio_urls: portfolioUrls
+      portfolio_urls: portfolioUrls,
+      buffer_minutes: bufferMinutes,
+      intake_question: intakeQuestion.trim() || null,
+      intake_question_2: intakeQuestion2.trim() || null,
+      happy_hour_discount: Number(happyHourDiscount) || 0,
+      happy_hour_slots: happyHourSlots.split(',').map((slot) => slot.trim()).filter((slot) => /^\d{2}:\d{2}$/.test(slot)),
+      add_ons: addOns
     };
 
     const { data: updatedProvider, error } = await supabase
@@ -1222,7 +1264,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       ? { label: 'عميل منتظم', badgeBg: '#ecfdf5', badgeColor: '#065f46' }
       : { label: 'عميل جديد', badgeBg: '#f1f5f9', badgeColor: '#475569' };
     return (
-      <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+      <div className="card-modern dashboard-page" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
         <div style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', color: '#ffffff', padding: '18px 20px 22px' }}>
           <button
             type="button"
@@ -1340,14 +1382,14 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   }
   if (!sessionVerified) {
     return (
-      <div className="card-modern" role={sessionError ? 'alert' : 'status'} style={{ maxWidth: 470, margin: '12px auto', padding: 22, textAlign: 'center' }}>
+      <div className="card-modern dashboard-page" role={sessionError ? 'alert' : 'status'} style={{ maxWidth: 1152, margin: '12px auto', padding: 22, textAlign: 'center' }}>
         {sessionError || 'جارٍ التحقق من جلسة الدخول...'}
       </div>
     );
   }
 
   return (
-    <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+    <div className="card-modern dashboard-page" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
       {/* ترويسة لوحة التحكم بتدرج النيلي الملكي */}
       <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 65%, #6366f1 100%)', color: '#ffffff', padding: '22px 20px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ position: 'absolute', top: -35, left: -35, width: 130, height: 130, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
@@ -1493,7 +1535,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           </div>
         )}
         {/* شريط التبويبات الموحد */}
-        <div style={{ display: 'flex', gap: 4, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
+        <div className="dashboard-tabs" style={{ display: 'flex', gap: 4, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
           {[
             { id: 'bookings', label: `الحجوزات (${bookings.length})` },
             { id: 'services', label: `الخدمات (${services.length})` },
@@ -1653,9 +1695,12 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 onReceipt={openReceiptSecure}
                 onCheckIn={handleQuickCheckIn}
                 onReminder={getQuickReminderUrl}
+                onReview={getReviewUrl}
                 onSelectClient={setSelectedClientPhone}
                 onDateChange={setScheduleDate}
                 onStaffChange={setScheduleStaff}
+                onBlockTime={handleBlockTime}
+                provider={provider}
               />
               {/* زر إضافة حجز يدوي سريع */}
               <div style={{ marginBottom: 12 }}>
@@ -1697,6 +1742,22 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                       >
                         {services.map((s) => (
                           <option key={s.id} value={s.id}>{s.title} ({s.total_price} درهم)</option>
+                        ))}
+                      </select>
+                    )}
+                    {activeStaffList.some((member) => member.is_active !== false) && (
+                      <select
+                        value={manualStaffId}
+                        onChange={(event) => {
+                          const member = activeStaffList.find((item) => String(item.id) === event.target.value);
+                          setManualStaffId(event.target.value);
+                          setManualStaffName(member?.name || '');
+                        }}
+                        style={{ ...inputStyle, background: '#ffffff' }}
+                      >
+                        <option value="">أي أخصائي</option>
+                        {activeStaffList.filter((member) => member.is_active !== false).map((member) => (
+                          <option key={member.id} value={member.id}>{member.name}</option>
                         ))}
                       </select>
                     )}
@@ -2801,6 +2862,48 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     </div>
                   </div>
                 )}
+              </div>
+              <div style={sectionCard}>
+                <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>ميزات الحجز الذكي</strong>
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>وقت التحضير / التعقيم بعد الموعد</label>
+                <select style={{ ...inputStyle, background: '#ffffff' }} value={bufferMinutes} onChange={(event) => setBufferMinutes(Number(event.target.value))}>
+                  {[0, 5, 10, 15, 30].map((minutes) => <option key={minutes} value={minutes}>{minutes} دقيقة</option>)}
+                </select>
+
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>سؤال اختياري قبل الموعد (الأول)</label>
+                <input type="text" maxLength={140} placeholder="مثال: ما سبب الزيارة؟" style={{ ...inputStyle, background: '#ffffff' }} value={intakeQuestion} onChange={(event) => setIntakeQuestion(event.target.value)} />
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>سؤال اختياري إضافي</label>
+                <input type="text" maxLength={140} placeholder="مثال: هل لديك ملاحظات خاصة؟" style={{ ...inputStyle, background: '#ffffff' }} value={intakeQuestion2} onChange={(event) => setIntakeQuestion2(event.target.value)} />
+
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>خصم الساعات الهادئة</label>
+                <select style={{ ...inputStyle, background: '#ffffff' }} value={happyHourDiscount} onChange={(event) => setHappyHourDiscount(Number(event.target.value))}>
+                  {[0, 10, 15].map((discount) => <option key={discount} value={discount}>{discount ? `${discount}% خصم` : 'غير مفعّل'}</option>)}
+                </select>
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>ساعات الخصم (مثال: 10:00, 14:30)</label>
+                <input type="text" dir="ltr" placeholder="10:00, 14:30" style={{ ...inputStyle, background: '#ffffff', textAlign: 'left' }} value={happyHourSlots} onChange={(event) => setHappyHourSlots(event.target.value)} />
+
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>إضافات اختيارية للحجز</label>
+                {addOns.map((addOn, index) => (
+                  <div key={addOn.id || index} className="dashboard-addon-row">
+                    <span>{addOn.name} · {addOn.price} درهم</span>
+                    <button type="button" className="btn-modern-secondary" onClick={() => setAddOns((current) => current.filter((_, itemIndex) => itemIndex !== index))}>حذف</button>
+                  </div>
+                ))}
+                <div className="dashboard-addon-editor">
+                  <input type="text" placeholder="اسم الإضافة" style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }} value={newAddOnName} onChange={(event) => setNewAddOnName(event.target.value)} />
+                  <input type="number" min="0" placeholder="السعر" style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }} value={newAddOnPrice} onChange={(event) => setNewAddOnPrice(event.target.value)} />
+                  <select value={newAddOnService} onChange={(event) => setNewAddOnService(event.target.value)} style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}>
+                    <option value="">متاح لكل الخدمات</option>
+                    {services.map((service) => <option key={service.id} value={service.id}>مرتبط بـ: {service.title}</option>)}
+                  </select>
+                  <button type="button" className="btn-modern-secondary" onClick={() => {
+                    if (!newAddOnName.trim() || Number(newAddOnPrice) < 0 || newAddOnPrice === '') return;
+                    setAddOns((current) => [...current, { id: (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${current.length}`), name: newAddOnName.trim(), price: Number(newAddOnPrice), service_id: newAddOnService || null }]);
+                    setNewAddOnName('');
+                    setNewAddOnPrice('');
+                    setNewAddOnService('');
+                  }}>إضافة</button>
+                </div>
               </div>
               <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>بيانات الحساب والمدينة</strong>

@@ -862,8 +862,25 @@ nav[aria-label='التنقل السريع'] button[style*='background: #eef2ff']
 }
 
 .booking-page {
-  width: min(100%, 520px);
+  width: min(100%, 1152px);
   border-radius: 24px !important;
+}
+
+.dashboard-page {
+  width: min(100%, 1152px);
+}
+
+.booking-ticket {
+  width: min(100%, 720px);
+}
+
+.dashboard-tabs {
+  flex-wrap: wrap;
+}
+
+.dashboard-tabs > button {
+  flex: 1 1 120px !important;
+  min-height: 40px;
 }
 
 .booking-hero {
@@ -1807,10 +1824,176 @@ nav[aria-label='التنقل السريع'] button {
 .ticket-actions > button,
 .ticket-actions > a {
   flex: 0 1 auto;
+  min-height: 40px;
+  padding: 8px 18px !important;
+  border-radius: 999px !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ticket-reschedule-form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+
+.ticket-reschedule-form label {
+  display: grid;
+  flex: 1 1 150px;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ticket-reschedule-form input {
+  min-height: 38px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.ticket-feedback {
+  flex: 1 1 100%;
+  color: var(--text);
+  font-size: 12px;
+  text-align: center;
+}
+
+.booking-extra-card {
+  display: grid;
+  gap: 9px;
+  margin: 0 0 16px;
+  padding: 14px;
+  color: var(--text);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.booking-extra-card > strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.booking-extra-card > label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.booking-extra-card textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  resize: vertical;
+}
+
+.booking-addon-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.booking-addon-option span { flex: 1; }
+.booking-addon-option strong { color: var(--accent); }
+.booking-slot-chip { position: relative; }
+
+.booking-slot-discount {
+  display: block;
+  margin-top: 2px;
+  color: #047857;
+  font-family: 'Cairo', system-ui, sans-serif;
+  font-size: 9px;
+  line-height: 1.1;
+}
+
+.booking-discount-note {
+  color: #047857;
+  font-size: 10px;
+}
+
+.dashboard-addon-row,
+.dashboard-addon-editor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dashboard-addon-row {
+  justify-content: space-between;
+  padding: 6px 0;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.dashboard-addon-editor > input { min-width: 0; }
+
+.booking-verified-client {
+  color: #065f46;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+:root[data-theme='dark'] .booking-verified-client {
+  color: #d1fae5;
+  background: #102a24;
+  border-color: #166534;
+}
+
+:root[data-theme='dark'] .booking-verified-client strong,
+:root[data-theme='dark'] .booking-verified-client span {
+  color: #d1fae5 !important;
+}
+
+:root[data-theme='dark'] .booking-slot-discount,
+:root[data-theme='dark'] .booking-discount-note {
+  color: #6ee7b7;
 }
 
 .app-shell--with-bottom-nav {
   padding-bottom: max(8rem, calc(76px + env(safe-area-inset-bottom))) !important;
+}
+
+@media (min-width: 768px) {
+  .app-bottom-nav {
+    display: none !important;
+  }
+
+  .app-shell--with-bottom-nav {
+    padding-bottom: 16px !important;
+  }
+
+  .booking-page,
+  .dashboard-page {
+    width: min(calc(100% - 48px), 1152px);
+    margin-inline: auto !important;
+  }
+
+  .booking-ticket {
+    width: min(calc(100% - 48px), 720px);
+  }
+
+  .dashboard-page > div:nth-child(2) {
+    padding: 22px 28px !important;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 767px) {
+  .booking-page,
+  .dashboard-page {
+    width: min(calc(100% - 32px), 1152px);
+    margin-inline: auto !important;
+  }
 }
 
 :root[data-theme='dark'] .upload-dropzone {
@@ -1843,6 +2026,34 @@ nav[aria-label='التنقل السريع'] button {
 }
 
 @media (max-width: 640px) {
+  .booking-page,
+  .dashboard-page {
+    width: 100%;
+    max-width: 100% !important;
+    border-radius: 0 !important;
+  }
+
+  .dashboard-page > div:nth-child(2) {
+    padding: 14px !important;
+  }
+
+  .dashboard-addon-editor {
+    flex-wrap: wrap;
+  }
+
+  .dashboard-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .dashboard-tabs > button {
+    flex: 0 0 auto !important;
+  }
+
+  .dashboard-addon-editor > input {
+    flex: 1 1 40%;
+  }
+
   .upload-dropzone {
     min-height: 70px;
     padding: 12px;
