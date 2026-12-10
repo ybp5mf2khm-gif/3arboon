@@ -701,12 +701,15 @@ export default function ClientPage({ onBack }) {
         {selectedTicket && (
           <div
             onClick={() => setSelectedTicket(null)}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.72)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+            className="theme-modal"
+            role="presentation"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="card-modern"
-              style={{ width: '100%', maxWidth: 360, background: '#ffffff', borderRadius: 20, padding: 20, textAlign: 'center' }}
+              className="card-modern theme-modal__content client-ticket-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label="تذكرة الحجز"
             >
               <span style={{ display: 'inline-block', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', padding: '3px 12px', borderRadius: 999, fontSize: 11, fontWeight: 800, marginBottom: 8 }}>
                 تذكرة دخول صالحة لمرة واحدة

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { supabase } from './supabaseClient';
 
 export default function AdminPage() {
@@ -9,13 +9,6 @@ export default function AdminPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all'); // all | inactive | premium | expired
   const [updatingId, setUpdatingId] = useState(null);
-
-  useEffect(() => {
-    const link = document.createElement('link');
-    link.href = ['https:', '', 'https://googleapis.com', 'css2?family=Cairo:wght@400;600;700;800&display=swap'].join('/');
-    link.rel = 'stylesheet';
-    document.head.appendChild(link);
-  }, []);
 
   const callAdminRpc = async (action, targetId = null, payload = {}) => {
     const { data, error } = await supabase.rpc('admin_action_secure', {
@@ -187,7 +180,7 @@ export default function AdminPage() {
   if (!isAuthenticated) {
     return React.createElement(
       'div',
-      { style: styles.loginContainer, dir: 'rtl' },
+      { style: styles.loginContainer, className: 'admin-page admin-page--login', dir: 'rtl' },
       React.createElement(
         'div',
         { style: styles.loginBox },
@@ -221,7 +214,7 @@ export default function AdminPage() {
 
   return React.createElement(
     'div',
-    { style: styles.container, dir: 'rtl' },
+    { style: styles.container, className: 'admin-page', dir: 'rtl' },
     React.createElement(
       'div',
       { style: styles.mainCard },
@@ -273,7 +266,7 @@ export default function AdminPage() {
         ),
         React.createElement(
           'div',
-          { style: { display: 'flex', gap: '5px', marginBottom: '12px' } },
+          { style: { display: 'flex', gap: '5px', marginBottom: '12px' }, className: 'admin-filter-row' },
           [
             { key: 'all', label: 'الكل' },
             { key: 'inactive', label: 'موقوف' },
@@ -506,29 +499,29 @@ export default function AdminPage() {
 }
 
 const styles = {
-  loginContainer: { display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', backgroundColor: '#f1f5f9', padding: '16px', fontFamily: "'Cairo', sans-serif" },
-  loginBox: { backgroundColor: '#fff', borderRadius: '22px', overflow: 'hidden', boxShadow: '0 10px 25px rgba(0,0,0,0.07)', width: '100%', maxWidth: '380px', textAlign: 'center' },
-  loginHeader: { background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)', color: '#fff', padding: '24px 20px' },
+  loginContainer: { display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', backgroundColor: 'var(--page)', padding: '16px', fontFamily: "'Cairo', sans-serif" },
+  loginBox: { backgroundColor: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '24px', overflow: 'hidden', boxShadow: 'var(--shadow-card)', width: '100%', maxWidth: '380px', textAlign: 'center' },
+  loginHeader: { background: '#181b20', color: '#fff', padding: '24px 20px' },
   title: { margin: '0 0 6px', color: '#fff', fontSize: '20px', fontWeight: '800' },
   subtitle: { margin: 0, color: '#dbeafe', fontSize: '13px' },
-  input: { width: '100%', padding: '13px', marginBottom: '15px', borderRadius: '12px', border: '1px solid #cbd5e1', backgroundColor: '#fff', color: '#0f172a', fontSize: '18px', letterSpacing: '6px', textAlign: 'center', boxSizing: 'border-box', fontFamily: 'inherit' },
-  loginBtn: { width: '100%', padding: '13px', backgroundColor: '#2563eb', color: '#fff', border: 'none', borderRadius: '12px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', fontFamily: 'inherit' },
+  input: { width: '100%', padding: '13px', marginBottom: '15px', borderRadius: '14px', border: '1px solid var(--border)', backgroundColor: 'var(--surface-soft)', color: 'var(--text)', fontSize: '18px', letterSpacing: '6px', textAlign: 'center', boxSizing: 'border-box', fontFamily: 'inherit' },
+  loginBtn: { width: '100%', padding: '13px', backgroundColor: 'var(--primary)', color: 'var(--page)', border: '1px solid var(--primary)', borderRadius: '999px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', fontFamily: 'inherit' },
   container: { maxWidth: '520px', margin: '0 auto', padding: '12px', fontFamily: "'Cairo', sans-serif", minHeight: '100vh' },
-  mainCard: { backgroundColor: '#fff', borderRadius: '22px', overflow: 'hidden', boxShadow: '0 10px 25px rgba(0,0,0,0.06)' },
-  header: { background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)', color: '#fff', padding: '22px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
+  mainCard: { backgroundColor: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '24px', overflow: 'hidden', boxShadow: 'var(--shadow-card)' },
+  header: { background: '#181b20', color: '#fff', padding: '22px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
   headerBadge: { background: 'rgba(255,255,255,0.18)', padding: '2px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: '700' },
   headerTitle: { fontSize: '20px', margin: '6px 0 0', color: '#fff', fontWeight: '800' },
   refreshBtn: { padding: '8px 14px', backgroundColor: 'rgba(255,255,255,0.2)', color: '#fff', border: '1px solid rgba(255,255,255,0.35)', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: '700', fontFamily: 'inherit' },
   bodyPadding: { padding: '18px' },
   statsBar: { display: 'flex', gap: '6px', marginBottom: '12px' },
-  statCard: { flex: 1, backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', padding: '10px 4px', borderRadius: '14px', textAlign: 'center' },
-  searchInput: { width: '100%', padding: '12px 14px', borderRadius: '12px', border: '1px solid #cbd5e1', backgroundColor: '#fff', color: '#0f172a', marginBottom: '16px', fontSize: '14px', boxSizing: 'border-box', fontFamily: 'inherit' },
+  statCard: { flex: 1, backgroundColor: 'var(--surface-soft)', border: '1px solid var(--border)', padding: '10px 4px', borderRadius: '18px', textAlign: 'center' },
+  searchInput: { width: '100%', padding: '12px 14px', borderRadius: '14px', border: '1px solid var(--border)', backgroundColor: 'var(--surface-soft)', color: 'var(--text)', marginBottom: '16px', fontSize: '14px', boxSizing: 'border-box', fontFamily: 'inherit' },
   list: { display: 'flex', flexDirection: 'column', gap: '12px' },
-  card: { backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', padding: '15px', borderRadius: '16px' },
+  card: { backgroundColor: 'var(--surface-soft)', border: '1px solid var(--border)', padding: '15px', borderRadius: '22px' },
   cardHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' },
   salonName: { margin: 0, fontSize: '16px', color: '#0f172a', fontWeight: '800' },
   badge: { padding: '4px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: '700' },
-  planRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: '7px 10px', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '8px' },
+  planRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--surface)', color: 'var(--text)', padding: '7px 10px', borderRadius: '14px', border: '1px solid var(--border)', marginBottom: '8px' },
   infoText: { margin: '4px 0', fontSize: '13px', color: '#475569' },
   planActions: { display: 'flex', gap: '6px', marginTop: '10px' },
   planBtn: { flex: 1, padding: '9px 6px', color: '#fff', border: 'none', borderRadius: '9px', fontWeight: '800', fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit' },

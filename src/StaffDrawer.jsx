@@ -117,9 +117,11 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
         direction: 'rtl',
         fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif"
       }}
+      className="staff-drawer-overlay"
       onClick={onClose}
     >
       <div
+        className="staff-drawer-panel"
         style={{
           width: '100%',
           maxWidth: 420,
@@ -134,7 +136,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
       >
         <div
           style={{
-            background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)',
+            background: '#181b20',
             color: '#ffffff',
             padding: '18px 20px',
             display: 'flex',

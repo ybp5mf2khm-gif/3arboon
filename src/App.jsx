@@ -58,6 +58,8 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.setAttribute('content', theme === 'dark' ? '#0f1115' : '#ffffff');
     localStorage.setItem('arboon_theme', themePreference);
   }, [theme, themePreference]);
 
@@ -373,25 +375,16 @@ export default function App() {
       {toast && (
         <div
           onClick={() => setToast(null)}
-          style={{
-            position: 'fixed',
-            top: 16,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 10000,
-            width: 'calc(100% - 28px)',
-            maxWidth: 440,
-            padding: '12px 16px',
-            borderRadius: 14,
-            fontSize: 13,
-            fontWeight: 800,
-            textAlign: 'center',
-            cursor: 'pointer',
-            boxShadow: '0 12px 30px rgba(15, 23, 42, 0.22)',
-            background: toast.type === 'error' ? '#fef2f2' : toast.type === 'success' ? '#ecfdf5' : '#312e81',
-            color: toast.type === 'error' ? '#991b1b' : toast.type === 'success' ? '#065f46' : '#ffffff',
-            border: toast.type === 'error' ? '1px solid #fecaca' : toast.type === 'success' ? '1px solid #a7f3d0' : '1px solid #4f46e5'
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              setToast(null);
+            }
           }}
+          className={`app-toast app-toast--${toast.type}`}
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+          tabIndex={0}
         >
           {toast.message}
         </div>
