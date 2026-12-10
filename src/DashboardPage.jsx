@@ -2580,7 +2580,21 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, color: '#334155' }}>
                       {uploadingLogo ? 'جاري رفع الشعار...' : 'شعار المشروع'}
                     </label>
-                    <input type="file" accept="image/*" onChange={handleLogoUpload} disabled={uploadingLogo} style={{ fontSize: 12, width: '100%' }} />
+                    <label className="upload-dropzone" htmlFor="dashboard-logo-upload">
+                      <span className="upload-dropzone__icon" aria-hidden="true">{uploadingLogo ? '…' : '↑'}</span>
+                      <span className="upload-dropzone__copy">
+                        <strong>{uploadingLogo ? 'جاري رفع الشعار...' : 'اختيار شعار جديد'}</strong>
+                        <span>PNG أو JPG أو WEBP</span>
+                      </span>
+                      <input
+                        id="dashboard-logo-upload"
+                        className="upload-dropzone__input"
+                        type="file"
+                        accept="image/*"
+                        onChange={handleLogoUpload}
+                        disabled={uploadingLogo}
+                      />
+                    </label>
                   </div>
                 </div>
 
@@ -2638,13 +2652,21 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   </div>
 
                   {portfolioUrls.length < 4 && (
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handlePortfolioUpload}
-                      disabled={uploadingPortfolio}
-                      style={{ fontSize: 12, width: '100%', marginBottom: 8 }}
-                    />
+                    <label className="upload-dropzone" htmlFor="dashboard-portfolio-upload" style={{ marginBottom: 8 }}>
+                      <span className="upload-dropzone__icon" aria-hidden="true">{uploadingPortfolio ? '…' : '+'}</span>
+                      <span className="upload-dropzone__copy">
+                        <strong>{uploadingPortfolio ? 'جاري رفع الصورة...' : 'إضافة صورة إلى المعرض'}</strong>
+                        <span>يمكنك إضافة حتى 4 صور</span>
+                      </span>
+                      <input
+                        id="dashboard-portfolio-upload"
+                        className="upload-dropzone__input"
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePortfolioUpload}
+                        disabled={uploadingPortfolio}
+                      />
+                    </label>
                   )}
 
                   {uploadingPortfolio && (

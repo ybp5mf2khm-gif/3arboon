@@ -212,6 +212,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     }
   };
   const [file, setFile] = useState(null);
+  const [receiptPreview, setReceiptPreview] = useState('');
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [bookedInfo, setBookedInfo] = useState(null);
@@ -238,6 +239,17 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const portfolioList = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
   const selectedSrv = services.find((s) => String(s.id) === String(serviceId));
   const currentStep = (date && time) ? 3 : serviceId ? 2 : 1;
+
+  useEffect(() => {
+    if (!file) {
+      setReceiptPreview('');
+      return undefined;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    setReceiptPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [file]);
 
   const pageFont = {
     fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
@@ -1035,7 +1047,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             </div>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          <div className="ticket-actions">
             <button
               type="button"
               onClick={() => downloadTicketImage(bookedInfo)}
@@ -1717,14 +1729,24 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>
               إرفاق صورة وصل التحويل
             </label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => setFile(e.target.files ? e.target.files.item(0) : null)}
-              className="input-modern"
-              style={{ padding: 9, background: '#ffffff', marginBottom: 14 }}
-              required
-            />
+            <label className="upload-dropzone" htmlFor="booking-receipt-upload" style={{ marginBottom: 14 }}>
+              {receiptPreview ? (
+                <img className="upload-preview" src={receiptPreview} alt="معاينة صورة وصل التحويل" />
+              ) : (
+                <span className="upload-dropzone__icon" aria-hidden="true">↑</span>
+              )}
+              <span className="upload-dropzone__copy">
+                <strong>{file ? 'تم اختيار صورة الوصل' : 'اضغط لاختيار صورة وصل التحويل'}</strong>
+                <span>{file ? file.name : 'JPG أو PNG أو WEBP — حتى 3 ميجابايت'}</span>
+              </span>
+              <input
+                id="booking-receipt-upload"
+                className="upload-dropzone__input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/jpg"
+                onChange={(e) => setFile(e.target.files ? e.target.files.item(0) : null)}
+              />
+            </label>
 
             {msg && (
               <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', color: '#3730a3', padding: 10, borderRadius: 12, fontSize: 12, fontWeight: 700, marginBottom: 12, textAlign: 'center' }}>

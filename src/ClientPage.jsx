@@ -823,7 +823,7 @@ export default function ClientPage({ onBack }) {
                 };
 
                 return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+                  <div className="ticket-actions" style={{ marginBottom: 10 }}>
                           {extractProviderCoords(matchedOffer) && (
                       <div>
                         <button

@@ -319,10 +319,20 @@ export default function RegisterPage({ onCancel }) {
                 </div>
               )}
               <div style={{ flex: 1 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 5 }}>
-                  صورة شعار المشروع:
+                <label className="upload-dropzone" htmlFor="register-logo-upload">
+                  <span className="upload-dropzone__icon" aria-hidden="true">↑</span>
+                  <span className="upload-dropzone__copy">
+                    <strong>صورة شعار المشروع</strong>
+                    <span>{logoFile ? logoFile.name : 'اضغط لاختيار صورة مناسبة'}</span>
+                  </span>
+                  <input
+                    id="register-logo-upload"
+                    className="upload-dropzone__input"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSelectLogo}
+                  />
                 </label>
-                <input type="file" accept="image/*" onChange={handleSelectLogo} style={{ fontSize: 12, width: '100%' }} />
               </div>
             </div>
 

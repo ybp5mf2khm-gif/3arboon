@@ -1648,3 +1648,207 @@ nav[aria-label='التنقل السريع'] button[style*='background: #eef2ff']
     padding-inline: 12px !important;
   }
 }
+
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+#root {
+  overflow-x: clip;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+.btn-modern-primary,
+.btn-modern-accent,
+.btn-modern-secondary {
+  display: inline-flex;
+  width: fit-content !important;
+  min-height: 40px;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px !important;
+  border-radius: 999px !important;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+}
+
+button[style*='width: 100%'],
+button[style*='width:100%'] {
+  display: inline-flex !important;
+  width: auto !important;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  flex-grow: 0 !important;
+  padding-inline: 18px !important;
+}
+
+button[style*='flex: 1'],
+button[style*='flex:1'],
+.btn-modern-primary,
+.btn-modern-accent,
+.btn-modern-secondary {
+  flex: 0 1 auto !important;
+}
+
+.subscription-plan .btn-modern-primary,
+.subscription-plan .btn-modern-secondary {
+  width: auto !important;
+  align-self: flex-start;
+}
+
+nav[aria-label='التنقل السريع'] button {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  width: auto !important;
+  justify-self: stretch;
+  padding: 6px 4px !important;
+}
+
+.upload-dropzone {
+  display: flex;
+  min-width: 0;
+  min-height: 76px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 18px;
+  background: var(--surface-soft);
+  color: var(--text);
+  cursor: pointer;
+  text-align: start;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.upload-dropzone:hover,
+.upload-dropzone:focus-within {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.upload-dropzone__icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.upload-dropzone__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.upload-dropzone__copy strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.upload-dropzone__copy span {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.upload-dropzone__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.upload-preview {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  object-fit: cover;
+}
+
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ticket-actions > button,
+.ticket-actions > a {
+  flex: 0 1 auto;
+}
+
+.app-shell--with-bottom-nav {
+  padding-bottom: max(8rem, calc(76px + env(safe-area-inset-bottom))) !important;
+}
+
+:root[data-theme='dark'] .upload-dropzone {
+  border-color: var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+:root[data-theme='dark'] .upload-dropzone:hover,
+:root[data-theme='dark'] .upload-dropzone:focus-within {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+:root[data-theme='dark'] .upload-dropzone__icon {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+}
+
+:root[data-theme='dark'] [style*='color: rgb(6, 95, 70)'],
+:root[data-theme='dark'] [style*='color: rgb(4, 120, 87)'],
+:root[data-theme='dark'] [style*='color: rgb(5, 150, 105)'],
+:root[data-theme='dark'] [style*='color: rgb(22, 163, 74)'] {
+  color: #a7f3d0 !important;
+}
+
+:root[data-theme='dark'] [style*='color: rgb(146, 64, 14)'],
+:root[data-theme='dark'] [style*='color: rgb(153, 27, 27)'],
+:root[data-theme='dark'] [style*='color: rgb(185, 28, 28)'] {
+  color: #fecaca !important;
+}
+
+@media (max-width: 640px) {
+  .upload-dropzone {
+    min-height: 70px;
+    padding: 12px;
+  }
+
+  .ticket-actions {
+    gap: 8px;
+  }
+}

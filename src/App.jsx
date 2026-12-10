@@ -333,7 +333,7 @@ export default function App() {
     return { avg: (sum / provRevs.length).toFixed(1), count: provRevs.length };
   };
 
-  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr', paddingBottom: (!slug && userRole) ? 76 : 16 };
+  const appFont = { direction: lang === 'ar' ? 'rtl' : 'ltr', paddingBottom: (!slug && userRole) ? 128 : 16 };
 
   if (loading) {
     return (
@@ -371,7 +371,7 @@ export default function App() {
     );
   }
   return (
-    <div style={appFont}>
+    <div className={`app-shell${!slug && userRole ? ' app-shell--with-bottom-nav' : ''}`} style={appFont}>
       {toast && (
         <div
           onClick={() => setToast(null)}
