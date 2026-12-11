@@ -1,5 +1,146 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ArboonLogo from './ArboonLogo.jsx';
+
+const TESTIMONIALS = [
+  {
+    title: 'حجز سريع وبدون تعقيد',
+    text: 'وجدت الصالون المناسب وأكدت موعدي في دقائق. التجربة كانت سلسة من البداية إلى النهاية.',
+    name: 'سارة العلمي',
+    city: 'مراكش',
+    initials: 'س'
+  },
+  {
+    title: 'خيارات واضحة ومميزة',
+    text: 'أعجبتني تفاصيل الخدمات والمواعيد المتاحة. ساعدني ذلك على اختيار المكان المناسب بسهولة.',
+    name: 'يوسف بناني',
+    city: 'الدار البيضاء',
+    initials: 'ي'
+  },
+  {
+    title: 'خدمة موثوقة',
+    text: 'التقييمات والمعلومات الدقيقة وفرت علي الكثير من البحث، وحجز موعدي كان فوريًا.',
+    name: 'لمياء الإدريسي',
+    city: 'الرباط',
+    initials: 'ل'
+  },
+  {
+    title: 'تجربة ممتازة',
+    text: 'الواجهة بسيطة، والمواعيد واضحة، وأحببت إمكانية إدارة حجوزاتي من مكان واحد.',
+    name: 'أنس العلوي',
+    city: 'طنجة',
+    initials: 'أ'
+  }
+];
+
+const STATS = [
+  { value: 15400, label: 'موعد محجوز بنجاح', prefix: 'أكثر من +' },
+  { value: 8200, label: 'زبون نشط', prefix: 'أكثر من +' },
+  { value: 450, label: 'صالون ومركز معتمد', prefix: 'أكثر من +' },
+  { value: 4.9, label: 'من رضا العملاء', suffix: '/5', decimals: 1 }
+];
+
+function AnimatedCounter({ value, decimals = 0, prefix = '', suffix = '' }) {
+  const elementRef = useRef(null);
+  const [displayValue, setDisplayValue] = useState(0);
+
+  useEffect(() => {
+    const element = elementRef.current;
+    if (!element) return undefined;
+
+    let frameId = 0;
+    let started = false;
+
+    const animate = () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setDisplayValue(value);
+        return;
+      }
+
+      const startedAt = performance.now();
+      const duration = 850;
+      const update = (now) => {
+        const progress = Math.min((now - startedAt) / duration, 1);
+        const easedProgress = 1 - (1 - progress) ** 3;
+        setDisplayValue(value * easedProgress);
+        if (progress < 1) frameId = window.requestAnimationFrame(update);
+      };
+      frameId = window.requestAnimationFrame(update);
+    };
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || started) return;
+      started = true;
+      animate();
+      observer.disconnect();
+    }, { threshold: 0.35 });
+
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [value]);
+
+  const formattedValue = displayValue.toLocaleString('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  });
+
+  return (
+    <span ref={elementRef} className="landing-stat__value">
+      {prefix}{formattedValue}{suffix}
+    </span>
+  );
+}
+
+function Testimonials() {
+  return (
+    <section className="landing-section landing-testimonials" aria-labelledby="testimonials-title">
+      <div className="landing-section__heading">
+        <div>
+          <h2 id="testimonials-title">التعليقات</h2>
+          <p>آراء عملائنا بعد تجربة الحجز عبر عربون.</p>
+        </div>
+      </div>
+      <div className="landing-testimonials__grid">
+        {TESTIMONIALS.map((testimonial) => (
+          <article className="landing-testimonial" key={testimonial.name}>
+            <div className="landing-testimonial__stars" aria-label="5 من 5 نجوم">★★★★★</div>
+            <h3>{testimonial.title}</h3>
+            <p>{testimonial.text}</p>
+            <div className="landing-testimonial__customer">
+              <span className="landing-testimonial__avatar" aria-hidden="true">{testimonial.initials}</span>
+              <span>
+                <strong>{testimonial.name}</strong>
+                <small>{testimonial.city}</small>
+              </span>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function StatsSection() {
+  return (
+    <section className="landing-stats" aria-label="إحصائيات عربون">
+      <div className="landing-stats__grid">
+        {STATS.map((stat) => (
+          <article className="landing-stat" key={stat.label}>
+            <AnimatedCounter
+              value={stat.value}
+              decimals={stat.decimals}
+              prefix={stat.prefix}
+              suffix={stat.suffix}
+            />
+            <p>{stat.label}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function ProviderCarousel({ title, description, providers, badge, getRating }) {
   const [favorites, setFavorites] = useState(() => new Set());
@@ -87,6 +228,7 @@ export default function LandingPortal({
 }) {
   const openClientAccount = onSelectAccount || onSelectClient;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDesktopMenuOpen, setIsDesktopMenuOpen] = useState(false);
   const isRtl = lang === 'ar';
   const cityProviders = useMemo(
     () => providers.filter((provider) => selectedCity === 'all' || String(provider.city || '').trim() === selectedCity),
@@ -117,33 +259,50 @@ export default function LandingPortal({
         <ArboonLogo variant="default" />
         <div className="landing-header__controls">
           <div className="landing-header__desktop-controls">
-            <select
-              value={lang}
-              onChange={(event) => onLanguageChange && onLanguageChange(event.target.value)}
-              aria-label="Language"
-              className="landing-select notranslate"
-            >
-              <option value="ar">العربية</option>
-              <option value="fr">FR</option>
-              <option value="en">EN</option>
-            </select>
-            <button type="button" className="landing-control" onClick={onThemeToggle}>
-              {theme === 'dark' ? '☼' : '☾'}
-              <span className="landing-theme-label">{theme === 'dark' ? 'نهاري' : 'ليلي'}</span>
-            </button>
             <div className="landing-header__actions">
-              <button type="button" className="landing-action" onClick={onSelectBusiness || onSelectOwner}>
-                لأصحاب المشاريع
-              </button>
-              <button type="button" className="landing-action landing-action--primary" onClick={onSelectOwner}>
+              <button type="button" className="landing-action landing-action--login" onClick={onSelectOwner}>
                 تسجيل الدخول
               </button>
-              <button type="button" className="landing-action" onClick={openClientAccount}>
-                حسابي / حجوزاتي
+              <button type="button" className="landing-action landing-action--outline" onClick={onSelectBusiness || onSelectOwner}>
+                للأعمال
               </button>
+              <div className="landing-menu">
+                <button
+                  type="button"
+                  className="landing-action landing-menu__trigger"
+                  aria-expanded={isDesktopMenuOpen}
+                  aria-controls="landing-desktop-menu"
+                  onClick={() => setIsDesktopMenuOpen((open) => !open)}
+                >
+                  القائمة <span aria-hidden="true">⌄</span>
+                </button>
+                {isDesktopMenuOpen && (
+                  <div id="landing-desktop-menu" className="landing-menu__popover">
+                    <button type="button" onClick={() => { setIsDesktopMenuOpen(false); openClientAccount(); }}>
+                      حجوزاتي
+                    </button>
+                    <label>
+                      <span>اللغة</span>
+                      <select
+                        value={lang}
+                        onChange={(event) => onLanguageChange && onLanguageChange(event.target.value)}
+                        aria-label="Language"
+                        className="notranslate"
+                      >
+                        <option value="ar">العربية</option>
+                        <option value="fr">FR</option>
+                        <option value="en">EN</option>
+                      </select>
+                    </label>
+                    <button type="button" onClick={() => { setIsDesktopMenuOpen(false); onThemeToggle(); }}>
+                      {theme === 'dark' ? '☼ الوضع النهاري' : '☾ الوضع الليلي'}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-          <button type="button" className="landing-action landing-action--primary landing-mobile-login" onClick={onSelectOwner}>
+          <button type="button" className="landing-action landing-action--login landing-mobile-login" onClick={onSelectOwner}>
             تسجيل الدخول
           </button>
           <button
@@ -174,10 +333,10 @@ export default function LandingPortal({
             </div>
             <div className="landing-mobile-drawer__content">
               <button type="button" onClick={() => runMobileAction(onSelectBusiness || onSelectOwner)}>
-                لأصحاب المشاريع
+                للأعمال
               </button>
               <button type="button" onClick={() => runMobileAction(openClientAccount)}>
-                حسابي / حجوزاتي
+                حجوزاتي
               </button>
               <label>
                 <span>اللغة</span>
@@ -249,6 +408,20 @@ export default function LandingPortal({
           اكتشف الأماكن والخدمات التي تناسبك عند انضمامها إلى عربون.
         </section>
       )}
+      <Testimonials />
+      <StatsSection />
+      <footer className="landing-footer">
+        <div>
+          <ArboonLogo variant="default" />
+          <p>منصة حجز سهلة وموثوقة لكل تجربة تستحق وقتك.</p>
+        </div>
+        <nav aria-label="روابط التذييل">
+          <button type="button" onClick={openClientAccount}>حجوزاتي</button>
+          <button type="button" onClick={onSelectBusiness || onSelectOwner}>للأعمال</button>
+          <button type="button" onClick={onSelectOwner}>تسجيل الدخول</button>
+        </nav>
+        <small>© {new Date().getFullYear()} عربون. جميع الحقوق محفوظة.</small>
+      </footer>
       <nav className="portal-bottom-nav" aria-label="التنقل السريع">
         <button type="button" onClick={onSelectClient}>الرئيسية</button>
         <button type="button" onClick={openClientAccount}>حسابي / حجوزاتي</button>
