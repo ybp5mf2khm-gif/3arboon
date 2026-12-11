@@ -86,6 +86,7 @@ export default function LandingPortal({
   onSelectBusiness
 }) {
   const openClientAccount = onSelectAccount || onSelectClient;
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const isRtl = lang === 'ar';
   const cityProviders = useMemo(
     () => providers.filter((provider) => selectedCity === 'all' || String(provider.city || '').trim() === selectedCity),
@@ -105,38 +106,99 @@ export default function LandingPortal({
     else if (onSelectClient) onSelectClient();
   };
 
+  const runMobileAction = (action) => {
+    setIsMobileMenuOpen(false);
+    if (action) action();
+  };
+
   return (
     <main className="landing-page" dir={isRtl ? 'rtl' : 'ltr'} style={{ paddingBottom: 88 }}>
       <header className="landing-header">
         <ArboonLogo variant="default" />
         <div className="landing-header__controls">
-          <select
-            value={lang}
-            onChange={(event) => onLanguageChange && onLanguageChange(event.target.value)}
-            aria-label="Language"
-            className="landing-select notranslate"
-          >
-            <option value="ar">العربية</option>
-            <option value="fr">FR</option>
-            <option value="en">EN</option>
-          </select>
-          <button type="button" className="landing-control" onClick={onThemeToggle}>
-            {theme === 'dark' ? '☼' : '☾'}
-            <span className="landing-theme-label">{theme === 'dark' ? 'نهاري' : 'ليلي'}</span>
-          </button>
-          <div className="landing-header__actions">
-            <button type="button" className="landing-action" onClick={onSelectBusiness || onSelectOwner}>
-              لأصحاب المشاريع
+          <div className="landing-header__desktop-controls">
+            <select
+              value={lang}
+              onChange={(event) => onLanguageChange && onLanguageChange(event.target.value)}
+              aria-label="Language"
+              className="landing-select notranslate"
+            >
+              <option value="ar">العربية</option>
+              <option value="fr">FR</option>
+              <option value="en">EN</option>
+            </select>
+            <button type="button" className="landing-control" onClick={onThemeToggle}>
+              {theme === 'dark' ? '☼' : '☾'}
+              <span className="landing-theme-label">{theme === 'dark' ? 'نهاري' : 'ليلي'}</span>
             </button>
-            <button type="button" className="landing-action landing-action--primary" onClick={onSelectOwner}>
-              تسجيل الدخول
-            </button>
-            <button type="button" className="landing-action" onClick={openClientAccount}>
-              حسابي / حجوزاتي
-            </button>
+            <div className="landing-header__actions">
+              <button type="button" className="landing-action" onClick={onSelectBusiness || onSelectOwner}>
+                لأصحاب المشاريع
+              </button>
+              <button type="button" className="landing-action landing-action--primary" onClick={onSelectOwner}>
+                تسجيل الدخول
+              </button>
+              <button type="button" className="landing-action" onClick={openClientAccount}>
+                حسابي / حجوزاتي
+              </button>
+            </div>
           </div>
+          <button type="button" className="landing-action landing-action--primary landing-mobile-login" onClick={onSelectOwner}>
+            تسجيل الدخول
+          </button>
+          <button
+            type="button"
+            className="landing-mobile-menu"
+            aria-label="فتح القائمة"
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="landing-mobile-drawer"
+            onClick={() => setIsMobileMenuOpen(true)}
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
         </div>
       </header>
+
+      {isMobileMenuOpen && (
+        <div className="landing-mobile-overlay">
+          <button
+            type="button"
+            className="landing-mobile-overlay__backdrop"
+            aria-label="إغلاق القائمة"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+          <aside id="landing-mobile-drawer" className="landing-mobile-drawer" aria-label="قائمة الهاتف">
+            <div className="landing-mobile-drawer__header">
+              <strong>القائمة</strong>
+              <button type="button" aria-label="إغلاق القائمة" onClick={() => setIsMobileMenuOpen(false)}>×</button>
+            </div>
+            <div className="landing-mobile-drawer__content">
+              <button type="button" onClick={() => runMobileAction(onSelectBusiness || onSelectOwner)}>
+                لأصحاب المشاريع
+              </button>
+              <button type="button" onClick={() => runMobileAction(openClientAccount)}>
+                حسابي / حجوزاتي
+              </button>
+              <label>
+                <span>اللغة</span>
+                <select
+                  value={lang}
+                  onChange={(event) => onLanguageChange && onLanguageChange(event.target.value)}
+                  aria-label="Language"
+                  className="notranslate"
+                >
+                  <option value="ar">العربية</option>
+                  <option value="fr">FR</option>
+                  <option value="en">EN</option>
+                </select>
+              </label>
+              <button type="button" onClick={() => runMobileAction(onThemeToggle)}>
+                {theme === 'dark' ? '☼ الوضع النهاري' : '☾ الوضع الليلي'}
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
 
       <section className="landing-hero">
         <h1>موعدك المثالي أقرب مما تتخيل</h1>

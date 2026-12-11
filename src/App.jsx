@@ -1,10 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
 import * as Sentry from '@sentry/react';
 import { supabase, publicSupabase } from './supabaseClient';
 import './design-system.css';
-import InstallAppBanner from './InstallAppBanner';
 import ArboonLogo from './ArboonLogo.jsx';
-import ChatBotWidget from './ChatBotWidget.jsx';
 import BookingPage from './BookingPage.jsx';
 import DashboardPage from './DashboardPage.jsx';
 import RegisterPage from './RegisterPage.jsx';
@@ -13,6 +11,9 @@ import ClientPage from './ClientPage.jsx';
 import AdminPage from './AdminPage.js';
 import LandingPortal from './LandingPortal.jsx';
 import { getSavedLang, applyAutoTranslation, runPageAutoTranslate } from './i18n.js';
+
+const InstallAppBanner = lazy(() => import('./InstallAppBanner'));
+const ChatBotWidget = lazy(() => import('./ChatBotWidget.jsx'));
 
 const PUBLIC_PROVIDER_FIELDS = [
   'id', 'owner_name', 'business_name', 'city', 'slug', 'logo_url',
@@ -57,6 +58,7 @@ export default function App() {
   const [allServices, setAllServices] = useState([]);
   const [allReviews, setAllReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showDeferredWidgets, setShowDeferredWidgets] = useState(false);
 
   const [lang, setLang] = useState(getSavedLang);
   const [toast, setToast] = useState(null);
@@ -81,6 +83,11 @@ export default function App() {
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowDeferredWidgets(true), 3500);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -375,7 +382,11 @@ export default function App() {
     return (
       <>
         <AdminPage />
-        <ChatBotWidget allProviders={allProviders} allServices={allServices} />
+        {showDeferredWidgets && (
+          <Suspense fallback={null}>
+            <ChatBotWidget allProviders={allProviders} allServices={allServices} />
+          </Suspense>
+        )}
       </>
     );
   }
@@ -485,7 +496,11 @@ export default function App() {
         </div>
       )}
 
-      <InstallAppBanner />
+      {showDeferredWidgets && (
+        <Suspense fallback={null}>
+          <InstallAppBanner />
+        </Suspense>
+      )}
 
       {(slug || userRole !== null) && (
         <div style={{
@@ -1135,15 +1150,19 @@ export default function App() {
         </nav>
       )}
 
-            <ChatBotWidget
-        allProviders={allProviders}
-        allServices={allServices}
-        currentProvider={slug ? provider : null}
-        currentServices={slug ? services : []}
-        onBookingCreated={() => {
-          if (provider) loadProviderDetails(provider);
-        }}
-      />
+      {showDeferredWidgets && (
+        <Suspense fallback={null}>
+          <ChatBotWidget
+            allProviders={allProviders}
+            allServices={allServices}
+            currentProvider={slug ? provider : null}
+            currentServices={slug ? services : []}
+            onBookingCreated={() => {
+              if (provider) loadProviderDetails(provider);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
     </Sentry.ErrorBoundary>
   );
