@@ -10,6 +10,7 @@ import OwnerAuthPage from './OwnerAuthPage.jsx';
 import ClientPage from './ClientPage.jsx';
 import AdminPage from './AdminPage.js';
 import LandingPortal from './LandingPortal.jsx';
+import StaffPortalPage from './StaffPortalPage.jsx';
 import { getSavedLang, applyAutoTranslation, runPageAutoTranslate } from './i18n.js';
 
 const InstallAppBanner = lazy(() => import('./InstallAppBanner'));
@@ -38,6 +39,7 @@ const getInitialRoute = () => {
     return { pathname, view, role: 'owner' };
   }
   if (pathname === '/client') return { pathname, view: 'client', role: 'client' };
+  if (pathname === '/staff' || pathname.startsWith('/staff/')) return { pathname, view: 'staff', role: null };
   if (pathname === '/booking' || pathname.startsWith('/booking/')) return { pathname, view: 'booking', role: 'client' };
   return { pathname, view: 'booking', role: null };
 };
@@ -455,6 +457,9 @@ export default function App() {
       </div>
       </Sentry.ErrorBoundary>
     );
+  }
+  if (view === 'staff') {
+    return <StaffPortalPage />;
   }
   return (
     <Sentry.ErrorBoundary

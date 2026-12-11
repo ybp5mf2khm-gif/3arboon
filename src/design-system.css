@@ -3111,3 +3111,751 @@ nav[aria-label='التنقل السريع'] button {
     gap: 8px;
   }
 }
+
+.dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 20px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #ffffff;
+}
+
+.dashboard-header__eyebrow {
+  display: block;
+  margin-bottom: 5px;
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dashboard-header h3 {
+  margin: 0;
+  color: #111827;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.dashboard-header img,
+.dashboard-header__avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f3f4f6;
+  object-fit: cover;
+}
+
+.dashboard-header__avatar {
+  display: grid;
+  place-items: center;
+  color: #111827;
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.dashboard-stat-card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.dashboard-stat-card span,
+.dashboard-stat-card small {
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dashboard-stat-card strong {
+  color: #111827;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.dashboard-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 18px;
+  padding: 5px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f3f4f6;
+}
+
+.dashboard-tabs > button {
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #6b7280;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dashboard-tabs > button[aria-current='page'] {
+  background: #111827;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(17, 24, 39, 0.12);
+}
+
+.dashboard-team-panel {
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+.dashboard-team-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.dashboard-team-panel__header span {
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dashboard-team-panel__header h2 {
+  margin: 4px 0 3px;
+  color: #111827;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.dashboard-team-panel__header p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.dashboard-team-panel__empty {
+  margin-top: 14px;
+  padding: 22px 12px;
+  border: 1px dashed #d1d5db;
+  border-radius: 14px;
+  color: #6b7280;
+  text-align: center;
+  font-size: 12px;
+}
+
+.dashboard-team-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.dashboard-team-list article {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+}
+
+.dashboard-team-list__avatar {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 12px;
+  background: #f3f4f6;
+  color: #111827;
+  font-weight: 900;
+}
+
+.dashboard-team-list strong,
+.dashboard-team-list span {
+  display: block;
+}
+
+.dashboard-team-list strong {
+  color: #111827;
+  font-size: 13px;
+}
+
+.dashboard-team-list article > div:nth-child(2) span {
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.dashboard-team-list article > span {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.dashboard-team-list article > span.is-inactive {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.dashboard-settings-links {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 5px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f3f4f6;
+}
+
+.dashboard-settings-links button {
+  flex: 1;
+  min-height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dashboard-booking-card {
+  padding: 14px;
+  margin-bottom: 12px;
+  background: #ffffff;
+}
+
+.dashboard-booking-card__badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dashboard-booking-card__badge--confirmed {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.dashboard-booking-card__badge--pending {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.dashboard-booking-card__badge--rejected {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.dashboard-booking-card__details {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+  color: #4b5563;
+  font-size: 12px;
+}
+
+.dashboard-booking-card__details strong {
+  color: #374151;
+}
+
+.dashboard-booking-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #f3f4f6;
+}
+
+:root[data-theme='dark'] .dashboard-page {
+  background: #0f1115 !important;
+}
+
+:root[data-theme='dark'] .dashboard-header,
+:root[data-theme='dark'] .dashboard-stat-card,
+:root[data-theme='dark'] .dashboard-team-panel,
+:root[data-theme='dark'] .dashboard-booking-card {
+  border-color: #374151;
+  background: #181c22;
+}
+
+:root[data-theme='dark'] .dashboard-header h3,
+:root[data-theme='dark'] .dashboard-stat-card strong,
+:root[data-theme='dark'] .dashboard-team-panel__header h2,
+:root[data-theme='dark'] .dashboard-team-list strong {
+  color: #f9fafb;
+}
+
+:root[data-theme='dark'] .dashboard-tabs,
+:root[data-theme='dark'] .dashboard-settings-links {
+  border-color: #374151;
+  background: #111318;
+}
+
+:root[data-theme='dark'] .dashboard-tabs > button[aria-current='page'] {
+  background: #f9fafb;
+  color: #111827;
+}
+
+@media (max-width: 640px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .dashboard-stat-card {
+    padding: 10px 8px;
+  }
+
+  .dashboard-stat-card span,
+  .dashboard-stat-card small {
+    font-size: 9.5px;
+  }
+
+  .dashboard-stat-card strong {
+    font-size: 20px;
+  }
+
+  .dashboard-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-team-panel__header {
+    flex-direction: column;
+  }
+
+  .dashboard-team-panel__header button {
+    width: 100%;
+  }
+
+  .dashboard-booking-card__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-booking-card__actions > * {
+    width: 100% !important;
+    min-height: 44px !important;
+    box-sizing: border-box;
+  }
+
+  .dashboard-settings-links {
+    flex-wrap: wrap;
+  }
+
+  .dashboard-settings-links button {
+    flex: 1 1 30%;
+  }
+
+  .schedule__grid-wrap {
+    overflow-x: hidden;
+  }
+
+  .schedule__grid,
+  .schedule__staff-headings,
+  .schedule__slot {
+    grid-template-columns: 48px minmax(0, 1fr) !important;
+  }
+}
+
+.staff-portal-shell {
+  min-height: 100vh;
+  padding: 24px 16px 40px;
+  background: #f9fafb;
+  color: #111827;
+  direction: rtl;
+  font-family: 'Cairo', -apple-system, BlinkMacSystemFont, sans-serif;
+  box-sizing: border-box;
+}
+
+.staff-portal-card,
+.staff-schedule {
+  width: min(100%, 720px);
+  margin: 0 auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(17, 24, 39, 0.06);
+}
+
+.staff-portal-card {
+  padding: 28px;
+  box-sizing: border-box;
+}
+
+.staff-portal-login {
+  max-width: 430px;
+  margin-top: 10vh;
+  text-align: center;
+}
+
+.staff-portal-mark {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 16px;
+  place-items: center;
+  border-radius: 16px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.staff-portal-eyebrow {
+  margin: 0 0 5px;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.staff-portal-login h1,
+.staff-schedule__header h1 {
+  margin: 0;
+  color: #111827;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.staff-portal-login > p:not(.staff-portal-eyebrow) {
+  margin: 8px 0 22px;
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.staff-portal-login form {
+  display: grid;
+  gap: 10px;
+  text-align: right;
+}
+
+.staff-portal-login label {
+  color: #374151;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.staff-portal-login input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #111827;
+  font: inherit;
+  font-size: 18px;
+  text-align: center;
+  letter-spacing: 0.35em;
+  box-sizing: border-box;
+}
+
+.staff-portal-login button,
+.staff-schedule-card > a {
+  min-height: 44px;
+  border: 1px solid #111827;
+  border-radius: 999px;
+  background: #111827;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.staff-portal-login button {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.staff-portal-error {
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.staff-schedule {
+  overflow: hidden;
+}
+
+.staff-schedule__header {
+  padding: 24px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #f9fafb;
+}
+
+.staff-schedule__header p {
+  margin: 0 0 6px;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.staff-schedule__header span {
+  display: inline-block;
+  margin-top: 6px;
+  color: #4b5563;
+  font-size: 12px;
+}
+
+.staff-schedule__content {
+  padding: 18px;
+}
+
+.staff-schedule__filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f9fafb;
+}
+
+.staff-schedule__filter label {
+  color: #374151;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.staff-schedule__filter > div {
+  display: flex;
+  gap: 6px;
+}
+
+.staff-schedule__filter input,
+.staff-schedule__filter button {
+  min-height: 38px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.staff-schedule__filter input {
+  padding: 0 10px;
+}
+
+.staff-schedule__filter button {
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.staff-schedule__list {
+  display: grid;
+  gap: 10px;
+}
+
+.staff-schedule-card {
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.staff-schedule-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.staff-schedule-card__top > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.staff-schedule-card__top time {
+  font-size: 17px;
+  font-weight: 900;
+  direction: ltr;
+}
+
+.staff-schedule-card__top > div span {
+  color: #6b7280;
+  font-size: 11px;
+  direction: ltr;
+}
+
+.staff-schedule-card__status {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.staff-schedule-card__status--confirmed,
+.staff-schedule-card__status--done {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.staff-schedule-card__status--pending {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.staff-schedule-card h2 {
+  margin: 12px 0 2px;
+  color: #111827;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.staff-schedule-card__service {
+  margin: 0;
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.staff-schedule-card__notes {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #f9fafb;
+  color: #4b5563;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.staff-schedule-card__notes strong,
+.staff-schedule-card__notes span {
+  color: #374151;
+}
+
+.staff-schedule-card__notes p {
+  margin: 4px 0 0;
+}
+
+.staff-schedule-card > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  padding: 0 16px;
+  text-decoration: none;
+}
+
+.staff-schedule__empty {
+  padding: 28px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f9fafb;
+  color: #6b7280;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] .staff-portal-shell {
+  background: #0f1115;
+  color: #f9fafb;
+}
+
+:root[data-theme='dark'] .staff-portal-card,
+:root[data-theme='dark'] .staff-schedule,
+:root[data-theme='dark'] .staff-schedule-card {
+  border-color: #374151;
+  background: #181c22;
+}
+
+:root[data-theme='dark'] .staff-schedule__header,
+:root[data-theme='dark'] .staff-schedule__filter,
+:root[data-theme='dark'] .staff-schedule__empty,
+:root[data-theme='dark'] .staff-schedule-card__notes {
+  border-color: #374151;
+  background: #111318;
+}
+
+:root[data-theme='dark'] .staff-portal-login h1,
+:root[data-theme='dark'] .staff-schedule__header h1,
+:root[data-theme='dark'] .staff-schedule-card h2 {
+  color: #f9fafb;
+}
+
+:root[data-theme='dark'] .staff-portal-login input,
+:root[data-theme='dark'] .staff-schedule__filter input,
+:root[data-theme='dark'] .staff-schedule__filter button {
+  border-color: #4b5563;
+  background: #0f1115;
+  color: #f9fafb;
+}
+
+@media (max-width: 640px) {
+  .staff-portal-shell {
+    padding: 12px 10px 28px;
+  }
+
+  .staff-portal-login {
+    margin-top: 5vh;
+  }
+
+  .staff-portal-card,
+  .staff-schedule {
+    border-radius: 18px;
+  }
+
+  .staff-schedule__header,
+  .staff-schedule__content {
+    padding: 16px;
+  }
+
+  .staff-schedule__filter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .staff-schedule__filter > div,
+  .staff-schedule__filter input {
+    width: 100%;
+  }
+
+  .staff-schedule-card__top {
+    align-items: flex-start;
+  }
+
+  .staff-schedule-card > a {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}

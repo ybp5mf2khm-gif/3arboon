@@ -14,6 +14,9 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
   const [workStart, setWorkStart] = useState('09:00');
   const [workEnd, setWorkEnd] = useState('18:00');
   const [saving, setSaving] = useState(false);
+  const [editingPinId, setEditingPinId] = useState(null);
+  const [pinDraft, setPinDraft] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
 
   useEffect(() => {
     if (isOpen && projectId) {
@@ -38,32 +41,66 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
 
   const handleAddStaff = async (e) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || !/^\d{4,6}$/.test(pinCode)) {
+      alert('يرجى إدخال رمز مرور رقمياً من 4 إلى 6 خانات.');
+      return;
+    }
     setSaving(true);
 
-    const { error } = await supabase.from('staff').insert([
+    const { data: insertedStaff, error } = await supabase.from('staff').insert([
       {
         project_id: projectId,
         name: name.trim(),
         specialty: specialty.trim() || null,
-        pin_code: pinCode.trim() || null,
         work_start: workStart,
         work_end: workEnd,
         is_active: true
       }
-    ]);
+    ]).select('id').single();
 
     if (error) {
       alert('خطأ أثناء إضافة الأخصائي: ' + error.message);
     } else {
-     preCacheTranslations([name.trim(), specialty.trim()]);
-      setName('');
-      setSpecialty('');
-      setPinCode('');
-      setShowAddForm(false);
-      await fetchStaff();
+      const { error: pinError } = await supabase.rpc('set_staff_pin', {
+        p_staff_id: insertedStaff.id,
+        p_pin: pinCode
+      });
+      if (pinError) {
+        await supabase.from('staff').delete().eq('id', insertedStaff.id);
+        alert('تعذر حفظ رمز الأخصائي: ' + pinError.message);
+      } else {
+        preCacheTranslations([name.trim(), specialty.trim()]);
+        setName('');
+        setSpecialty('');
+        setPinCode('');
+        setShowAddForm(false);
+        await fetchStaff();
+      }
     }
     setSaving(false);
+  };
+
+  const handleSavePin = async (staffId) => {
+    if (!/^\d{4,6}$/.test(pinDraft)) {
+      alert('يرجى إدخال رمز مرور رقمياً من 4 إلى 6 خانات.');
+      return;
+    }
+
+    setSavingPin(true);
+    const { error } = await supabase.rpc('set_staff_pin', {
+      p_staff_id: staffId,
+      p_pin: pinDraft
+    });
+    setSavingPin(false);
+
+    if (error) {
+      alert('تعذر تحديث رمز الأخصائي: ' + error.message);
+      return;
+    }
+
+    setEditingPinId(null);
+    setPinDraft('');
+    await fetchStaff();
   };
 
   const toggleActiveStatus = async (staff) => {
@@ -84,7 +121,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
   };
 
   const copyDirectLink = (staffId) => {
-    const url = `${window.location.origin}/?p=${projectSlug}&staff=${staffId}`;
+    const url = `${window.location.origin}/staff?p=${projectSlug}&staff=${staffId}`;
     navigator.clipboard.writeText(url);
     setCopiedId(staffId);
     setTimeout(() => setCopiedId(null), 2000);
@@ -233,7 +270,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
                 type="text"
                 inputMode="numeric"
                 maxLength={6}
-                placeholder="الرمز السري لدخول الأخصائي (مثال: 1234) - اختياري"
+                placeholder="رمز الدخول الرقمي (4–6 خانات)"
                 value={pinCode}
                 onChange={(e) => setPinCode(e.target.value)}
                 style={inputStyle}
@@ -334,7 +371,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
                       )}
                       <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 6, fontFamily: 'monospace' }}>
                         الدوام: {member.work_start?.slice(0, 5)} - {member.work_end?.slice(0, 5)}
-                        {member.pin_code ? ` • PIN: ${member.pin_code}` : ''}
+                        {' • دخول محمي بالرمز'}
                       </div>
                     </div>
 
@@ -373,7 +410,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
                             fontFamily: 'inherit'
                           }}
                         >
-                          {copiedId === member.id ? 'تم النسخ ✓' : 'نسخ رابط الحجز'}
+                          {copiedId === member.id ? 'تم النسخ ✓' : 'نسخ بوابة الأخصائي'}
                         </button>
 
                         <button
@@ -396,6 +433,51 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
                       </div>
                     </div>
                   </div>
+                  {editingPinId === member.id ? (
+                    <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={pinDraft}
+                        onChange={(event) => setPinDraft(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="رمز جديد 4–6 خانات"
+                        style={{ ...inputStyle, margin: 0, flex: 1 }}
+                      />
+                      <button
+                        type="button"
+                        disabled={savingPin}
+                        onClick={() => handleSavePin(member.id)}
+                        className="btn-modern-accent"
+                        style={{ padding: '8px 12px', fontSize: 11 }}
+                      >
+                        {savingPin ? 'جاري الحفظ...' : 'حفظ'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingPinId(null);
+                          setPinDraft('');
+                        }}
+                        className="btn-modern-secondary"
+                        style={{ padding: '8px 12px', fontSize: 11 }}
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPinId(member.id);
+                        setPinDraft('');
+                      }}
+                      className="btn-modern-secondary"
+                      style={{ marginTop: 10, padding: '6px 10px', fontSize: 11 }}
+                    >
+                      تحديث رمز الدخول
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

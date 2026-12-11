@@ -5,7 +5,8 @@ test.setTimeout(60_000);
 const routes = [
   { path: '/', selector: 'main, [class*="landing"], #root' },
   { path: '/partner', selector: '#owner-auth-title' },
-  { path: '/client', selector: 'input[type="email"]' }
+  { path: '/client', selector: 'input[type="email"]' },
+  { path: '/staff', selector: '#staff-login-title' }
 ];
 
 const parseRgb = (value) => {

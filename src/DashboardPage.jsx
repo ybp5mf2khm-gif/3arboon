@@ -169,7 +169,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     if (!provider?.id) return;
     supabase
       .from('staff')
-      .select('*')
+      .select('id, project_id, name, specialty, avatar_url, photo_url, work_start, work_end, is_active, created_at')
       .eq('project_id', provider.id)
       .order('created_at', { ascending: true })
       .then(({ data }) => {
@@ -1199,24 +1199,24 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   };
 
   const sectionCard = {
-    background: '#f8faff',
-    border: '1px solid #e0e7ff',
+    background: '#f9fafb',
+    border: '1px solid #e5e7eb',
     borderRadius: 16,
     padding: 16,
     marginBottom: 14
   };
 
   const primaryBtn = {
-    background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
+    background: '#111827',
     color: '#ffffff',
     border: 'none',
-    borderRadius: 12,
+    borderRadius: 999,
     padding: '10px 14px',
     fontWeight: 800,
     fontSize: 13,
     cursor: 'pointer',
     fontFamily: 'inherit',
-    boxShadow: '0 4px 12px rgba(79, 70, 229, 0.28)',
+    boxShadow: '0 4px 12px rgba(17, 24, 39, 0.12)',
     transition: 'transform 0.16s ease, box-shadow 0.16s ease'
   };
 
@@ -1399,43 +1399,34 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     );
   }
 
+  const todayIso = getLocalIsoDate();
+  const nowStamp = Date.now();
+  const todayBookingsCount = bookings.filter((booking) => booking.booking_date === todayIso).length;
+  const upcomingBookingsCount = bookings.filter((booking) => {
+    if (booking.status !== 'confirmed' || !booking.booking_date || !booking.booking_time) return false;
+    const appointment = new Date(`${booking.booking_date}T${booking.booking_time}:00`);
+    return !Number.isNaN(appointment.getTime()) && appointment.getTime() > nowStamp;
+  }).length;
+  const dashboardStats = [
+    { label: 'حجوزات اليوم', value: todayBookingsCount, detail: todayIso },
+    { label: 'الحجوزات القادمة', value: upcomingBookingsCount, detail: 'مؤكدة وغير منتهية' },
+    { label: 'إجمالي الخدمات', value: services.length, detail: 'خدمات منشورة' }
+  ];
+
   return (
-    <div className="card-modern dashboard-page" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
-      {/* ترويسة لوحة التحكم بتدرج النيلي الملكي */}
-      <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 65%, #6366f1 100%)', color: '#ffffff', padding: '22px 20px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ position: 'absolute', top: -35, left: -35, width: 130, height: 130, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-            <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#e0e7ff' }}>
-              لوحة إدارة الأعمال
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsStaffDrawerOpen(true)}
-              style={{
-                background: 'rgba(16, 185, 129, 0.25)',
-                border: '1px solid rgba(167, 243, 208, 0.5)',
-                color: '#ecfdf5',
-                padding: '2px 10px',
-                borderRadius: 999,
-                fontSize: 10.5,
-                fontWeight: 800,
-                cursor: 'pointer',
-                fontFamily: 'inherit'
-              }}
-            >
-              فريق العمل ({activeStaffList.length})
-            </button>
-          </div>
-          <h3 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: '#ffffff' }}>
+    <div className="card-modern dashboard-page" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', background: '#f9fafb' }}>
+      <div className="dashboard-header">
+        <div>
+          <span className="dashboard-header__eyebrow">لوحة إدارة الأعمال</span>
+          <h3>
             {provider.business_name}
           </h3>
         </div>
 
         {logoUrl ? (
-          <img src={logoUrl} alt="Logo" style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2.5px solid rgba(255,255,255,0.85)', position: 'relative', zIndex: 1 }} />
+          <img src={logoUrl} alt="Logo" />
         ) : (
-          <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.3)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, fontWeight: 900, position: 'relative', zIndex: 1 }}>
+          <div className="dashboard-header__avatar">
             {String(provider.business_name || 'ع').charAt(0)}
           </div>
         )}
@@ -1443,6 +1434,16 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
       <div style={{ padding: 18 }}>
         <SubscriptionBanner provider={provider} onUpgradeClick={() => setTab('premium')} />
+
+        <section className="dashboard-stats" aria-label="ملخص لوحة التحكم">
+          {dashboardStats.map((stat) => (
+            <article key={stat.label} className="dashboard-stat-card">
+              <span>{stat.label}</span>
+              <strong>{stat.value}</strong>
+              <small>{stat.detail}</small>
+            </article>
+          ))}
+        </section>
 
         {/* تنبيهات المواعيد القادمة خلال ساعتين */}
         {upcomingReminders.length > 0 && (
@@ -1545,14 +1546,11 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             </section>
           </div>
         )}
-        {/* شريط التبويبات الموحد */}
-        <div className="dashboard-tabs" style={{ display: 'flex', gap: 4, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0' }}>
+        <div className="dashboard-tabs" aria-label=" أقسام لوحة التحكم">
           {[
-            { id: 'bookings', label: `الحجوزات (${bookings.length})` },
-            { id: 'services', label: `الخدمات (${services.length})` },
-            { id: 'stats', label: 'التقارير' },
-            { id: 'analytics', label: 'التحليلات' },
-            { id: 'premium', label: 'الاشتراك' },
+            { id: 'bookings', label: 'المواعيد والحجوزات' },
+            { id: 'services', label: 'الخدمات والأسعار' },
+            { id: 'staff', label: 'فريق العمل' },
             { id: 'settings', label: 'الإعدادات' }
           ].map((item) => {
             const isActive = tab === item.id;
@@ -1561,26 +1559,51 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                style={{
-                  flex: 1,
-                  padding: '9px 4px',
-                  borderRadius: 10,
-                  border: 'none',
-                  fontWeight: 800,
-                  fontSize: 11.5,
-                  background: isActive ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent',
-                  color: isActive ? '#ffffff' : '#64748b',
-                  boxShadow: isActive ? '0 4px 10px rgba(79,70,229,0.28)' : 'none',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                  transition: 'all 0.2s ease'
-                }}
+                aria-current={isActive ? 'page' : undefined}
               >
                 {item.label}
               </button>
             );
           })}
         </div>
+
+        {tab === 'staff' && (
+          <section className="dashboard-team-panel">
+            <div className="dashboard-team-panel__header">
+              <div>
+                <span>فريق العمل والأخصائيون</span>
+                <h2>إدارة الوصول وجدول الأخصائيين</h2>
+                <p>لكل أخصائي رمز دخول خاص به، ويمكنه عرض حجوزاته فقط.</p>
+              </div>
+              <button type="button" className="btn-modern-accent" onClick={() => setIsStaffDrawerOpen(true)}>
+                إدارة الفريق
+              </button>
+            </div>
+
+            {activeStaffList.length === 0 ? (
+              <div className="dashboard-team-panel__empty">
+                لم تتم إضافة أي أخصائيين بعد.
+              </div>
+            ) : (
+              <div className="dashboard-team-list">
+                {activeStaffList.map((member) => (
+                  <article key={member.id}>
+                    <div className="dashboard-team-list__avatar">
+                      {String(member.name || '?').charAt(0)}
+                    </div>
+                    <div>
+                      <strong>{member.name}</strong>
+                      <span>{member.specialty || 'أخصائي'}</span>
+                    </div>
+                    <span className={member.is_active === false ? 'is-inactive' : ''}>
+                      {member.is_active === false ? 'غير نشط' : 'نشط'}
+                    </span>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {tab === 'premium' && <PremiumTab provider={provider} bookings={bookings} services={services} />}
 
@@ -1990,8 +2013,17 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 </div>
               )}
 
-              {displayedBookings.map((b) => (
-                <div key={b.id} className="card-modern" style={{ padding: 14, marginBottom: 12 }}>
+              {displayedBookings.map((b) => {
+                const service = services.find((item) => String(item.id) === String(b.service_id));
+                const statusLabel = bookingFilter === 'archive' && b.status === 'confirmed'
+                  ? 'مكتمل'
+                  : b.status === 'confirmed'
+                    ? 'مؤكد'
+                    : b.status === 'rejected'
+                      ? 'ملغى'
+                      : 'قيد الانتظار';
+                return (
+                <div key={b.id} className="card-modern dashboard-booking-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <button
                       type="button"
@@ -2001,22 +2033,15 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                       {b.client_name}
                     </button>
 
-                    <span style={{
-                      padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
-                      background: b.status === 'confirmed' ? '#ecfdf5' : b.status === 'rejected' ? '#fef2f2' : '#fffbeb',
-                      color: b.status === 'confirmed' ? '#065f46' : b.status === 'rejected' ? '#991b1b' : '#92400e'
-                    }}>
-                      {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المعالجة'}
+                    <span className={`dashboard-booking-card__badge dashboard-booking-card__badge--${b.status}`}>
+                      {statusLabel}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: 13, color: '#334155', fontWeight: 600, marginTop: 6 }}>
-                    التاريخ: {b.booking_date} | الساعة: {b.booking_time}
-                    {b.staff_name && (
-                      <div style={{ fontSize: 12, color: '#4f46e5', fontWeight: 800, marginTop: 3 }}>
-                        الأخصائي: {b.staff_name}
-                      </div>
-                    )}
+                  <div className="dashboard-booking-card__details">
+                    <span><strong>الخدمة:</strong> {service?.title || 'خدمة عامة'}</span>
+                    <span><strong>الأخصائي:</strong> {b.staff_name || 'غير محدد'}</span>
+                    <span><strong>الموعد:</strong> {b.booking_date} · {b.booking_time}</span>
                   </div>
                   <div style={{ fontSize: 12, color: '#64748b', marginTop: 2, fontFamily: 'monospace' }}>
                     {b.client_phone}
@@ -2078,7 +2103,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     );
                   })()}
 
-                  <div style={{ display: 'flex', gap: 6, marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f5f9', flexWrap: 'wrap' }}>
+                  <div className="dashboard-booking-card__actions">
                     {b.status !== 'confirmed' && (
                       <button
                         type="button"
@@ -2136,7 +2161,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
               </>}
             </div>
           );
@@ -2653,6 +2679,11 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         )}
         {tab === 'settings' && (
           <>
+            <div className="dashboard-settings-links" aria-label="أقسام إضافية للإعدادات">
+              <button type="button" onClick={() => setTab('stats')}>التقارير</button>
+              <button type="button" onClick={() => setTab('analytics')}>التحليلات</button>
+              <button type="button" onClick={() => setTab('premium')}>الاشتراك</button>
+            </div>
             <HolidaysSection provider={provider} onRefresh={onRefresh} />
             <form onSubmit={handleSaveSettings}>
               <div style={sectionCard}>
