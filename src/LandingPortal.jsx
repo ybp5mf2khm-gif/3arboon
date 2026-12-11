@@ -219,7 +219,13 @@ export default function LandingPortal({
             <option value="all">كل المدن</option>
             {cities.map((city) => <option key={city} value={city}>{city}</option>)}
           </select>
-          <button type="submit" className="landing-search__submit" aria-label="بحث">⌕</button>
+          <button type="submit" className="landing-search__submit" aria-label="بحث">
+            <svg className="landing-search__icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m16 16 5 5" />
+            </svg>
+            <span className="landing-search__label">بحث</span>
+          </button>
         </form>
       </section>
 
