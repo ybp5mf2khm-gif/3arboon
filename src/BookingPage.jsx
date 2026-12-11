@@ -302,6 +302,14 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [summarizingReviews, setSummarizingReviews] = useState(false);
   const [reviewsSummary, setReviewsSummary] = useState('');
   const [previewPortfolioImg, setPreviewPortfolioImg] = useState('');
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [isFavorite, setIsFavorite] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('arboon_client_favorites') || '[]').includes(String(provider.id));
+    } catch {
+      return false;
+    }
+  });
 
   const portfolioList = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
   const selectedSrv = services.find((s) => String(s.id) === String(serviceId));
@@ -325,6 +333,63 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const isHappyHour = happyHourDiscount > 0 && happyHourSlots.includes(time);
   const selectedTotal = Number(selectedSrv?.total_price || selectedSrv?.price || 0) + selectedAddOnTotal;
   const currentStep = (date && time) ? 3 : serviceId ? 2 : 1;
+  const serviceCategories = ['all', ...new Set(services.map((service) => (
+    String(service.category || service.category_name || 'أخرى').trim() || 'أخرى'
+  )))];
+  const visibleServices = activeCategory === 'all'
+    ? services
+    : services.filter((service) => (
+      String(service.category || service.category_name || 'أخرى').trim() || 'أخرى'
+    ) === activeCategory);
+  const formatDuration = (minutes) => {
+    const total = Number(minutes) || 0;
+    if (!total) return 'غير محددة';
+    const hours = Math.floor(total / 60);
+    const remaining = total % 60;
+    return [hours ? `${hours} س` : '', remaining ? `${remaining} د` : ''].filter(Boolean).join(' و ');
+  };
+  const currentMinutes = new Date().getHours() * 60 + new Date().getMinutes();
+  const toMinutes = (value) => {
+    const [hours, minutes] = String(value || '00:00').split(':').map(Number);
+    return (hours || 0) * 60 + (minutes || 0);
+  };
+  const openingMinutes = toMinutes(workRangeStart);
+  const closingMinutes = toMinutes(workRangeEnd);
+  const isOpenNow = currentMinutes >= openingMinutes && currentMinutes <= closingMinutes;
+
+  const handleShareProvider = async () => {
+    const shareData = {
+      title: provider.business_name || 'محل عربون',
+      text: `احجز موعدك في ${provider.business_name || 'المحل'}`,
+      url: window.location.href
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        setMsg('تم نسخ رابط المحل.');
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') setMsg('تعذر مشاركة رابط المحل.');
+    }
+  };
+
+  const handleToggleFavorite = () => {
+    setIsFavorite((current) => {
+      const next = !current;
+      try {
+        const saved = JSON.parse(localStorage.getItem('arboon_client_favorites') || '[]');
+        const favorites = new Set(Array.isArray(saved) ? saved.map(String) : []);
+        if (next) favorites.add(String(provider.id));
+        else favorites.delete(String(provider.id));
+        localStorage.setItem('arboon_client_favorites', JSON.stringify([...favorites]));
+      } catch {
+        setMsg('تعذر حفظ المحل في المفضلة.');
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!file) {
@@ -1291,21 +1356,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     <div className="card-modern booking-page max-w-6xl mx-auto px-4 sm:px-6 pb-28" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
 
       <header className="booking-hero">
-        <div className="booking-cover-container max-w-5xl mx-auto">
-          <div className="booking-hero__cover h-48 sm:h-64 md:h-72 w-full rounded-3xl">
-            {portfolioList[0] && <img src={portfolioList[0]} alt="" />}
-          </div>
-        </div>
-        <div className="booking-hero__identity">
-          {provider.logo_url ? (
-            <img className="booking-hero__logo" src={provider.logo_url} alt={provider.business_name || ''} />
-          ) : (
-            <div className="booking-hero__logo booking-hero__logo--fallback" aria-hidden="true">
-              {String(provider.business_name || 'ع').charAt(0)}
-            </div>
-          )}
-          <div className="booking-hero__details">
-            <h2>{provider.business_name || 'صفحة الحجز'}</h2>
+        <div className="booking-hero__heading">
+          <div>
+            <span className="booking-hero__eyebrow">احجز موعدك بسهولة</span>
+            <h1>{provider.business_name || 'صفحة الحجز'}</h1>
             <div className="booking-hero__meta">
               <button
                 type="button"
@@ -1315,27 +1369,74 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               >
                 <span aria-hidden="true">★</span> {avgRating || 'جديد'}{avgRating ? ` (${reviews.length})` : ''}
               </button>
+              <span className={`booking-status${isOpenNow ? ' is-open' : ''}`}>
+                {isOpenNow ? 'مفتوح الآن' : 'مغلق الآن'}
+              </span>
               {provider.city && <span>{provider.city}</span>}
               {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer">العنوان والخريطة ↗</a>}
             </div>
-            {provider.bio && <p>{provider.bio}</p>}
+          </div>
+          <div className="booking-hero__actions">
+            <button
+              type="button"
+              className={`booking-icon-button${isFavorite ? ' is-active' : ''}`}
+              onClick={handleToggleFavorite}
+              aria-label={isFavorite ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
+              aria-pressed={isFavorite}
+            >
+              {isFavorite ? '♥' : '♡'}
+            </button>
+            <button type="button" className="booking-icon-button" onClick={handleShareProvider} aria-label="مشاركة المحل">
+              ↗
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAssistant(!showAssistant)}
+              className="btn-modern-secondary booking-hero__assistant"
+              aria-expanded={showAssistant}
+            >
+              {showAssistant ? 'إغلاق المساعد' : 'المساعد الذكي'}
+            </button>
+            {onSelectClient && (
+              <button type="button" className="btn-modern-secondary booking-account-link" onClick={onSelectClient}>
+                حسابي
+              </button>
+            )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAssistant(!showAssistant)}
-          className="btn-modern-secondary booking-hero__assistant"
-          aria-expanded={showAssistant}
-        >
-          {showAssistant ? 'إغلاق المساعد' : 'المساعد الذكي'}
-        </button>
-        {onSelectClient && (
-          <button type="button" className="btn-modern-secondary booking-account-link" onClick={onSelectClient}>
-            حسابي / حجوزاتي
-          </button>
-        )}
+        <div className="booking-gallery" aria-label="معرض صور المحل">
+          {[0, 1, 2].map((index) => {
+            const image = portfolioList[index];
+            return (
+              <button
+                type="button"
+                key={index}
+                className={`booking-gallery__item booking-gallery__item--${index + 1}`}
+                onClick={() => image && setPreviewPortfolioImg(image)}
+                aria-label={image ? `عرض الصورة ${index + 1}` : 'صورة غير متاحة'}
+              >
+                {image ? (
+                  <img src={image} alt={`${provider.business_name || 'المحل'} - صورة ${index + 1}`} />
+                ) : (
+                  <span>{provider.business_name || 'عربون'}</span>
+                )}
+              </button>
+            );
+          })}
+          {portfolioList.length > 0 && (
+            <button
+              type="button"
+              className="booking-gallery__all"
+              onClick={() => setPreviewPortfolioImg(portfolioList[0])}
+            >
+              عرض جميع الصور ({portfolioList.length})
+            </button>
+          )}
+        </div>
       </header>
       <div className="booking-content">
+        <div className="booking-layout">
+          <main className="booking-main">
         {showAssistant && (
           <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 16 }}>
             <div style={{ marginBottom: 12 }}>
@@ -1388,36 +1489,6 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           </div>
         )}
 
-        {portfolioList.length > 0 && (
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
-              صور من أعمالنا والمكان
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(4, portfolioList.length)}, 1fr)`, gap: 8 }}>
-              {portfolioList.map((imgUrl, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => setPreviewPortfolioImg(imgUrl)}
-                  style={{
-                    borderRadius: 12,
-                    overflow: 'hidden',
-                    border: '1.5px solid #e0e7ff',
-                    aspectRatio: '1 / 1',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 10px rgba(79,70,229,0.08)'
-                  }}
-                >
-                  <img
-                    src={imgUrl}
-                    alt={`صورة ${idx + 1}`}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
         {previewPortfolioImg && (
           <div
             onClick={() => setPreviewPortfolioImg('')}
@@ -1441,7 +1512,13 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             </div>
           </div>
         )}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, background: '#f8faff', padding: '10px 16px', borderRadius: 14, border: '1px solid #e0e7ff' }}>
+        <nav className="booking-section-nav" aria-label="أقسام صفحة المحل">
+          <a href="#booking-services">الخدمات</a>
+          <a href="#booking-team">الفريق</a>
+          <a href="#arboon-reviews-section">التعليقات</a>
+          <a href="#booking-about">نبذة</a>
+        </nav>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, background: 'var(--surface-soft)', padding: '10px 16px', borderRadius: 14, border: '1px solid var(--border)' }}>
           {[
             { num: 1, label: 'الخدمة' },
             { num: 2, label: 'الموعد' },
@@ -1514,17 +1591,34 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               </div>
             )}
           </div>
-          <div style={{ marginBottom: 18 }}>
-            <label style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
-              1. اختر الخدمة المطلوبة
-            </label>
+          <div id="booking-services" style={{ marginBottom: 18 }}>
+            <div className="booking-section-heading">
+              <div>
+                <span>الخدمات</span>
+                <h2>اختر الخدمة المناسبة</h2>
+              </div>
+              <small>{services.length} خدمة متاحة</small>
+            </div>
+            <div className="booking-category-pills" aria-label="تصنيفات الخدمات">
+              {serviceCategories.map((category) => (
+                <button
+                  type="button"
+                  key={category}
+                  className={activeCategory === category ? 'is-active' : ''}
+                  aria-pressed={activeCategory === category}
+                  onClick={() => setActiveCategory(category)}
+                >
+                  {category === 'all' ? 'الكل' : category}
+                </button>
+              ))}
+            </div>
             {services.length === 0 ? (
               <div style={{ padding: 14, background: '#f8fafc', borderRadius: 12, fontSize: 13, color: '#64748b', textAlign: 'center', border: '1px solid #e2e8f0' }}>
                 لا توجد خدمات متاحة حالياً.
               </div>
             ) : (
               <div className="booking-service-list" role="radiogroup" aria-label="الخدمات المتاحة">
-                {services.map((srv) => {
+                {visibleServices.map((srv) => {
                   const isSelected = String(srv.id) === String(serviceId);
                   return (
                     <div
@@ -1533,10 +1627,9 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                     >
                       <div className="booking-service-card__details">
                         <strong>{srv.title}</strong>
-                        <span>المدة: {srv.duration_minutes ? `${srv.duration_minutes} دقيقة` : srv.duration || 'غير محددة'}</span>
-                        <span>السعر: {srv.total_price || srv.price || 0} درهم</span>
+                        <span>{formatDuration(srv.duration_minutes || srv.duration)} · {srv.total_price || srv.price || 0} د.م.</span>
                       </div>
-                      <span className="booking-service-card__deposit">العربون {srv.deposit_amount} درهم</span>
+                      <span className="booking-service-card__deposit">{srv.deposit_amount ? `العربون ${srv.deposit_amount} د.م.` : 'الدفع عند الحجز'}</span>
                       <button
                         type="button"
                         className="booking-service-card__select"
@@ -1545,9 +1638,10 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                           event.stopPropagation();
                           setServiceId(srv.id);
                           setSelectedAddOns([]);
+                          document.getElementById('booking-date-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }}
                       >
-                        {isSelected ? '✓ تم الاختيار' : 'اختيار'}
+                        {isSelected ? '✓ تم الاختيار' : 'حجز'}
                       </button>
                     </div>
                   );
@@ -1579,7 +1673,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           )}
 
           {bookingStaffList.length > 0 && (
-            <div style={{ marginTop: 12, marginBottom: 16, background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12 }}>
+            <div id="booking-team" style={{ marginTop: 12, marginBottom: 16, background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 14, padding: 12 }}>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 6 }}>
                 اختر عضو فريق العمل (اختياري)
               </label>
@@ -1611,7 +1705,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             </div>
           )}
                   {/* الخطوة 2: التاريخ والوقت */}
-          <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
+          <div id="booking-date-section" style={{ background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 16, padding: 16, marginBottom: 18 }}>
             <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 10 }}>
               2. اختر التاريخ والساعة
             </strong>
@@ -2061,7 +2155,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               className="btn-modern-primary"
               disabled={loading || isSelectedDateClosed || !selectedSrv}
             >
-              {loading ? 'جاري الإرسال...' : 'تأكيد الحجز'}
+              {loading ? 'جاري الإرسال...' : 'حجز موعد الآن'}
             </button>
           </div>
         )}
@@ -2151,6 +2245,61 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
               {sendingRev ? 'جاري الإرسال...' : 'نشر التقييم'}
             </button>
           </form>
+        </div>
+          </main>
+          <aside className="booking-sidebar" aria-label="معلومات الحجز">
+            <div className="booking-sidebar__card">
+              <div className="booking-sidebar__identity">
+                {provider.logo_url ? (
+                  <img src={provider.logo_url} alt="" />
+                ) : (
+                  <span>{String(provider.business_name || 'ع').charAt(0)}</span>
+                )}
+                <div>
+                  <small>المحل المختار</small>
+                  <strong>{provider.business_name || 'صفحة الحجز'}</strong>
+                </div>
+              </div>
+              <div className="booking-sidebar__rating">
+                <span aria-hidden="true">★</span>
+                <strong>{avgRating || 'جديد'}</strong>
+                <span>{reviews.length} تقييم</span>
+                {provider.is_featured && <em>مميز</em>}
+              </div>
+              <button
+                type="button"
+                className="btn-modern-primary booking-sidebar__book"
+                onClick={() => document.getElementById('booking-services')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              >
+                حجز موعد الآن
+              </button>
+              <div className="booking-sidebar__hours">
+                <div>
+                  <span>ساعات العمل</span>
+                  <strong>{workRangeStart} — {workRangeEnd}</strong>
+                </div>
+                <div>
+                  <span>الحالة</span>
+                  <strong className={isOpenNow ? 'is-open' : ''}>{isOpenNow ? 'مفتوح الآن' : 'مغلق الآن'}</strong>
+                </div>
+              </div>
+              {(provider.city || mapsUrl) && (
+                <div className="booking-sidebar__address">
+                  <span>العنوان</span>
+                  <strong>{provider.city || 'الموقع متاح على الخريطة'}</strong>
+                  {mapsUrl && (
+                    <a href={mapsUrl} target="_blank" rel="noreferrer">الاتجاهات ↗</a>
+                  )}
+                </div>
+              )}
+              {provider.bio && (
+                <div id="booking-about" className="booking-sidebar__about">
+                  <span>نبذة</span>
+                  <p>{provider.bio}</p>
+                </div>
+              )}
+            </div>
+          </aside>
         </div>
       </div>
     </div>
