@@ -1,0 +1,358 @@
+.admin-page:not(.admin-page--login) {
+  width: min(100%, 1120px) !important;
+  max-width: 1120px !important;
+  padding: 24px 20px 48px !important;
+  color: var(--text);
+}
+
+.admin-page:not(.admin-page--login) > div {
+  border-color: var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.admin-page:not(.admin-page--login) > div > div:first-child {
+  min-height: 92px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface) !important;
+  color: var(--text) !important;
+}
+
+.admin-page .headerBadge {
+  display: inline-block;
+  padding: 0;
+  background: transparent !important;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.admin-page .headerTitle {
+  color: var(--text) !important;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.admin-page .refreshBtn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  background: var(--surface) !important;
+  color: var(--text) !important;
+}
+
+.admin-page .refreshBtn:hover {
+  background: var(--surface-soft) !important;
+}
+
+.admin-page:not(.admin-page--login) .bodyPadding {
+  padding: 22px 24px 28px !important;
+}
+
+.admin-page .statsBar {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.admin-page .statCard {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 14px 16px !important;
+  border-radius: 16px !important;
+  background: var(--surface) !important;
+  text-align: right;
+}
+
+.admin-page .admin-stat-value {
+  color: var(--text);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.admin-page .admin-stat-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-page .admin-controls {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.admin-page .admin-search {
+  min-height: 46px;
+  margin: 0 !important;
+  padding: 10px 14px !important;
+  border-radius: 14px !important;
+  background: var(--surface-soft) !important;
+  color: var(--text) !important;
+}
+
+.admin-page .admin-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-page .admin-filter-button {
+  flex: 0 1 auto !important;
+  min-height: 36px;
+  padding: 0 15px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 999px;
+  background: var(--surface) !important;
+  color: var(--muted) !important;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-page .admin-filter-button[aria-pressed='true'] {
+  border-color: var(--text) !important;
+  background: var(--text) !important;
+  color: var(--surface) !important;
+}
+
+.admin-page .admin-provider-list {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.admin-page .admin-provider-card {
+  min-width: 0;
+  padding: 18px !important;
+  border: 1px solid var(--border) !important;
+  border-right: 1px solid var(--border) !important;
+  border-radius: 20px !important;
+  background: var(--surface) !important;
+}
+
+.admin-page .admin-provider-card__header {
+  gap: 10px;
+  align-items: flex-start !important;
+  margin-bottom: 12px !important;
+}
+
+.admin-page .salonName {
+  min-width: 0;
+  color: var(--text) !important;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .admin-provider-card__header .badge {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-soft) !important;
+  color: var(--muted) !important;
+  font-size: 11px;
+}
+
+.admin-page .planRow {
+  min-width: 0;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-radius: 12px !important;
+  background: var(--surface-soft) !important;
+}
+
+.admin-page .planRow span {
+  color: var(--text) !important;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .infoText {
+  color: var(--muted) !important;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .planActions,
+.admin-page .admin-feature-actions,
+.admin-page .admin-card-actions {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px !important;
+  min-width: 0;
+}
+
+.admin-page .admin-plan-actions {
+  margin-top: 12px;
+}
+
+.admin-page .admin-feature-actions {
+  margin-top: 8px !important;
+}
+
+.admin-page .planBtn {
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 10px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 999px !important;
+  background: var(--surface-soft) !important;
+  color: var(--text) !important;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .admin-card-actions {
+  align-items: center;
+  margin-top: 12px !important;
+  padding-top: 12px !important;
+  border-color: var(--border) !important;
+}
+
+.admin-page .actionBtn,
+.admin-page .whatsappBtn,
+.admin-page .deleteBtn {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 999px !important;
+  background: var(--surface-soft) !important;
+  color: var(--text) !important;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .deleteBtn {
+  flex: 0 0 auto;
+  color: #b42318 !important;
+}
+
+.admin-page button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+:root[data-theme='dark'] .admin-page:not(.admin-page--login) > div > div:first-child {
+  background: var(--surface) !important;
+}
+
+@media (max-width: 640px) {
+  .admin-page:not(.admin-page--login) {
+    padding: 12px 10px 32px !important;
+  }
+
+  .admin-page:not(.admin-page--login) > div {
+    border-radius: 20px;
+  }
+
+  .admin-page:not(.admin-page--login) > div > div:first-child {
+    min-height: 78px;
+    padding: 15px 14px;
+  }
+
+  .admin-page .headerTitle {
+    font-size: 18px;
+  }
+
+  .admin-page .refreshBtn {
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  .admin-page:not(.admin-page--login) .bodyPadding {
+    padding: 14px 12px 20px !important;
+  }
+
+  .admin-page .statsBar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .admin-page .statCard {
+    padding: 11px 12px !important;
+  }
+
+  .admin-page .admin-stat-value {
+    font-size: 20px;
+  }
+
+  .admin-page .admin-controls {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .admin-page .admin-filter-row {
+    gap: 6px;
+  }
+
+  .admin-page .admin-filter-button {
+    flex: 1 1 auto !important;
+    padding-inline: 12px !important;
+  }
+
+  .admin-page .admin-provider-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .admin-page .admin-provider-card {
+    padding: 14px !important;
+    border-radius: 17px !important;
+  }
+
+  .admin-page .admin-provider-card__header {
+    align-items: flex-start !important;
+  }
+
+  .admin-page .salonName {
+    font-size: 15px;
+  }
+
+  .admin-page .planActions,
+  .admin-page .admin-feature-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-page .planActions > *,
+  .admin-page .admin-feature-actions > * {
+    width: 100%;
+  }
+
+  .admin-page .admin-card-actions > * {
+    flex: 1 1 30%;
+  }
+
+  .admin-page .admin-card-actions .deleteBtn {
+    flex: 0 0 42px;
+  }
+}
+
+@media (max-width: 360px) {
+  .admin-page:not(.admin-page--login) > div > div:first-child {
+    gap: 8px;
+    padding-inline: 11px;
+  }
+
+  .admin-page .headerTitle {
+    font-size: 16px;
+  }
+
+  .admin-page .refreshBtn {
+    padding-inline: 9px;
+  }
+
+  .admin-page .admin-filter-button {
+    padding-inline: 9px !important;
+    font-size: 11px;
+  }
+}

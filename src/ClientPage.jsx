@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 export default function ClientPage({ onBack }) {
   const [mode, setMode] = useState('login');
   const [activeTab, setActiveTab] = useState('offers');
+  const [bookingTab, setBookingTab] = useState('upcoming');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -422,17 +423,15 @@ export default function ClientPage({ onBack }) {
     const pastBookings = orderedBookings.filter((booking) => !upcomingBookings.includes(booking));
 
     return (
-      <div className="card-modern max-w-6xl mx-auto px-4 pt-6" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 16px 112px' }}>
-        <div className="rounded-3xl" style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '24px 20px 20px', borderRadius: 24 }}>
-          <div style={{ position: 'absolute', top: -35, left: -35, width: 130, height: 130, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
-
+      <div className="max-w-6xl mx-auto px-4 pt-6 bg-gray-50" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 16px 112px', background: '#f9fafb' }}>
+        <div style={{ position: 'relative', overflow: 'hidden', background: '#ffffff', color: '#111827', padding: '24px 20px 20px', border: '1px solid #e5e7eb', borderRadius: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 1 }}>
             <div>
-              <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', padding: '2px 10px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#e0e7ff', marginBottom: 4 }}>
+              <span style={{ display: 'inline-block', background: '#f3f4f6', padding: '3px 11px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#4b5563', marginBottom: 6 }}>
                 فضاء الزبائن
               </span>
-              <h3 style={{ margin: '0 0 2px', fontSize: 19.5, fontWeight: 900 }}>مرحباً، {client.full_name}</h3>
-              <small style={{ color: '#e0e7ff', fontSize: 12 }}>{client.email || 'حساب بريد إلكتروني'} · {client.phone || 'لا يوجد هاتف'}</small>
+              <h3 style={{ margin: '0 0 2px', fontSize: 19.5, fontWeight: 900, color: '#111827' }}>مرحباً، {client.full_name}</h3>
+              <small style={{ color: '#6b7280', fontSize: 12 }}>{client.email || 'حساب بريد إلكتروني'} · {client.phone || 'لا يوجد هاتف'}</small>
             </div>
             <button
               type="button"
@@ -447,20 +446,20 @@ export default function ClientPage({ onBack }) {
                 setMyBookings([]);
               }}
               className="btn-modern-secondary"
-              style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)', padding: '7px 14px', fontSize: 12 }}
+              style={{ background: '#ffffff', color: '#374151', border: '1px solid #d1d5db', borderRadius: 999, padding: '7px 14px', fontSize: 12 }}
             >
               تسجيل الخروج
             </button>
           </div>
 
           <div style={{ display: 'flex', gap: 10, marginTop: 16, position: 'relative', zIndex: 1 }}>
-            <div style={{ flex: 1, background: 'rgba(255,255,255,0.14)', backdropFilter: 'blur(6px)', border: '1px solid rgba(255,255,255,0.22)', borderRadius: 14, padding: '10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 18, fontWeight: 900 }}>{myBookings.length}</div>
-              <div style={{ fontSize: 11, color: '#e0e7ff' }}>إجمالي الحجوزات</div>
+            <div style={{ flex: 1, background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 16, padding: '10px', textAlign: 'center' }}>
+              <div style={{ fontSize: 18, fontWeight: 900, color: '#111827' }}>{myBookings.length}</div>
+              <div style={{ fontSize: 11, color: '#6b7280' }}>إجمالي الحجوزات</div>
             </div>
-            <div style={{ flex: 1, background: 'rgba(16,185,129,0.22)', backdropFilter: 'blur(6px)', border: '1px solid rgba(110,231,183,0.35)', borderRadius: 14, padding: '10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 18, fontWeight: 900, color: '#6ee7b7' }}>{confirmedCount}</div>
-              <div style={{ fontSize: 11, color: '#ecfdf5' }}>مواعيد مؤكدة</div>
+            <div style={{ flex: 1, background: '#f0fdf4', border: '1px solid #dcfce7', borderRadius: 16, padding: '10px', textAlign: 'center' }}>
+              <div style={{ fontSize: 18, fontWeight: 900, color: '#15803d' }}>{confirmedCount}</div>
+              <div style={{ fontSize: 11, color: '#166534' }}>مواعيد مؤكدة</div>
             </div>
           </div>
         </div>
@@ -473,7 +472,7 @@ export default function ClientPage({ onBack }) {
               style={{
                 flex: 1,
                 padding: '10px 8px',
-                borderRadius: 10,
+                borderRadius: 999,
                 border: 'none',
                 fontWeight: 800,
                 fontSize: 13,
@@ -493,7 +492,7 @@ export default function ClientPage({ onBack }) {
               style={{
                 flex: 1,
                 padding: '10px 8px',
-                borderRadius: 10,
+                borderRadius: 999,
                 border: 'none',
                 fontWeight: 800,
                 fontSize: 13,
@@ -514,7 +513,7 @@ export default function ClientPage({ onBack }) {
                 flex: 1,
                 minWidth: 110,
                 padding: '10px 8px',
-                borderRadius: 10,
+                borderRadius: 999,
                 border: 'none',
                 fontWeight: 800,
                 fontSize: 13,
@@ -647,56 +646,92 @@ export default function ClientPage({ onBack }) {
             </div>
           ) : (
             <div>
-              {myBookings.length === 0 ? (
-                <div style={{ textAlign: 'center', color: '#64748b', fontSize: 13.5, padding: 28, background: '#f8fafc', borderRadius: 14, border: '1px solid #e2e8f0' }}>
-                  لا توجد لديك حجوزات مسجلة بهذا الرقم بعد.
+              <div role="tablist" aria-label="تصنيف المواعيد" style={{ display: 'flex', gap: 8, padding: 5, marginBottom: 16, background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 999 }}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={bookingTab === 'upcoming'}
+                  onClick={() => setBookingTab('upcoming')}
+                  style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 999, padding: '10px 12px', background: bookingTab === 'upcoming' ? '#ffffff' : 'transparent', color: bookingTab === 'upcoming' ? '#111827' : '#6b7280', boxShadow: bookingTab === 'upcoming' ? '0 1px 3px rgba(17,24,39,.12)' : 'none', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}
+                >
+                  المواعيد القادمة ({upcomingBookings.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={bookingTab === 'past'}
+                  onClick={() => setBookingTab('past')}
+                  style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 999, padding: '10px 12px', background: bookingTab === 'past' ? '#ffffff' : 'transparent', color: bookingTab === 'past' ? '#111827' : '#6b7280', boxShadow: bookingTab === 'past' ? '0 1px 3px rgba(17,24,39,.12)' : 'none', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}
+                >
+                  المواعيد السابقة ({pastBookings.length})
+                </button>
+              </div>
+              {(bookingTab === 'upcoming' ? upcomingBookings : pastBookings).length === 0 ? (
+                <div style={{ textAlign: 'center', color: '#6b7280', fontSize: 13.5, padding: 32, background: '#ffffff', borderRadius: 18, border: '1px solid #e5e7eb' }}>
+                  {bookingTab === 'upcoming' ? 'لا توجد مواعيد قادمة حالياً.' : 'لا توجد مواعيد سابقة.'}
                 </div>
               ) : (
-                orderedBookings.map((b) => {
+                (bookingTab === 'upcoming' ? upcomingBookings : pastBookings).map((b) => {
                   const waUrl = getWhatsAppProviderUrl(b);
                   const provSlug = b.providers ? b.providers.slug : null;
                   const bookingTime = new Date(`${b.booking_date}T${b.booking_time || '00:00'}`).getTime();
                   const isPast = bookingTime < Date.now() || ['rejected', 'cancelled'].includes(b.status);
+                  const statusStyle = b.status === 'confirmed'
+                    ? { label: 'مؤكد', background: '#f0fdf4', border: '#bbf7d0', color: '#166534' }
+                    : b.status === 'rejected'
+                      ? { label: 'مرفوض', background: '#fef2f2', border: '#fecaca', color: '#991b1b' }
+                      : b.status === 'cancelled'
+                        ? { label: 'ملغي', background: '#f3f4f6', border: '#e5e7eb', color: '#4b5563' }
+                        : { label: 'قيد المراجعة', background: '#fffbeb', border: '#fde68a', color: '#92400e' };
+                  const dateValue = new Date(`${b.booking_date}T${b.booking_time || '00:00'}`);
+                  const formattedDate = Number.isNaN(dateValue.getTime())
+                    ? `${b.booking_date || ''} · ${b.booking_time || ''}`
+                    : dateValue.toLocaleString('ar-MA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+                  const canManageBooking = !isPast && !['rejected', 'cancelled'].includes(b.status);
 
                   return (
-                    <div key={b.id} className="card-modern" style={{ padding: 15, marginBottom: 12, borderRight: `4px solid ${isPast ? '#94a3b8' : '#10b981'}` }}>
-                      <div style={{ fontSize: 11, fontWeight: 800, color: isPast ? '#64748b' : '#047857', marginBottom: 6 }}>
-                        {isPast ? 'الحجوزات السابقة' : 'الحجوزات القادمة'}
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>
+                    <article key={b.id} className="card-modern" style={{ padding: 18, marginBottom: 12, background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 18, boxShadow: '0 1px 3px rgba(17,24,39,.04)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                        <strong style={{ fontSize: 16, fontWeight: 800, color: '#111827', minWidth: 0 }}>
                           {b.providers ? b.providers.business_name : 'مشروع'}
                         </strong>
                         <span style={{
-                          padding: '4px 10px',
-                          borderRadius: 8,
-                          fontSize: 11.5,
+                          flexShrink: 0,
+                          padding: '5px 11px',
+                          borderRadius: 999,
+                          fontSize: 11,
                           fontWeight: 800,
-                          background: b.status === 'confirmed' ? '#ecfdf5' : b.status === 'rejected' ? '#fef2f2' : '#fffbeb',
-                          border: b.status === 'confirmed' ? '1px solid #a7f3d0' : b.status === 'rejected' ? '1px solid #fecaca' : '1px solid #fde68a',
-                          color: b.status === 'confirmed' ? '#065f46' : b.status === 'rejected' ? '#991b1b' : '#92400e'
+                          background: statusStyle.background,
+                          border: `1px solid ${statusStyle.border}`,
+                          color: statusStyle.color
                         }}>
-                          {b.status === 'confirmed' ? 'مؤكد' : b.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                          {statusStyle.label}
                         </span>
                       </div>
 
-                      <div style={{ fontSize: 13, color: '#475569', marginTop: 8 }}>
-                        <strong>الخدمة:</strong> {b.services ? b.services.title : '-'} | <strong>العربون:</strong> <span style={{ color: '#059669', fontWeight: 700 }}>{b.services ? b.services.deposit_amount : '-'} درهم</span>
+                      <div style={{ fontSize: 13, color: '#4b5563', marginTop: 8 }}>
+                        {b.services?.title || 'الخدمة غير محددة'}
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, fontSize: 12.5 }}>
-                        <span style={{ color: '#4f46e5', fontWeight: 700 }}>
-                          {b.booking_date} • {b.booking_time}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 12.5, flexWrap: 'wrap' }}>
+                        <span style={{ color: '#374151', fontWeight: 700 }}>
+                          {formattedDate}
                         </span>
-                        <span style={{ fontSize: 11, color: '#64748b', background: '#f8fafc', padding: '2px 8px', borderRadius: 6, border: '1px solid #e2e8f0', fontFamily: 'monospace' }}>
+                        <span style={{ fontSize: 11, color: '#6b7280', background: '#f9fafb', padding: '4px 9px', borderRadius: 999, border: '1px solid #e5e7eb', fontFamily: 'monospace' }}>
                           #{String(b.id).slice(0, 6).toUpperCase()}
                         </span>
                       </div>
 
+                      {b.services?.deposit_amount != null && (
+                        <div style={{ marginTop: 8, color: '#6b7280', fontSize: 12 }}>
+                          العربون: <strong style={{ color: '#374151' }}>{b.services.deposit_amount} درهم</strong>
+                        </div>
+                      )}
+
                       {b.status === 'confirmed' && (
                         <div style={{ marginTop: 10 }}>
                           {b.checked_in_at ? (
-                            <div style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: 10, padding: '8px 10px', fontSize: 12, color: '#475569', fontWeight: 700, textAlign: 'center' }}>
+                            <div style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 12, padding: '9px 10px', fontSize: 12, color: '#4b5563', fontWeight: 700, textAlign: 'center' }}>
                               ✓ تم استخدام هذه التذكرة وتسجيل الحضور
                             </div>
                           ) : (
@@ -704,7 +739,7 @@ export default function ClientPage({ onBack }) {
                               type="button"
                               onClick={() => setSelectedTicket(b)}
                               className="btn-modern-primary"
-                              style={{ width: '100%', padding: '9px 12px', fontSize: 12.5 }}
+                              style={{ width: '100%', padding: '9px 12px', fontSize: 12.5, borderRadius: 999 }}
                             >
                               عرض التذكرة الرقمية ورمز QR
                             </button>
@@ -712,20 +747,20 @@ export default function ClientPage({ onBack }) {
                         </div>
                       )}
 
-                      <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 8, marginTop: 12 }}>
                         {waUrl && (
                           <a
                             href={waUrl}
                             target="_blank"
                             rel="noreferrer"
                             className="btn-modern-accent"
-                            style={{ flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 12 }}
+                            style={{ textAlign: 'center', textDecoration: 'none', padding: '9px 10px', fontSize: 12, borderRadius: 999 }}
                           >
                             مراسلة المحل
                           </a>
                         )}
 
-                        {b.status !== 'rejected' && (
+                        {canManageBooking && (
                           <button
                             type="button"
                             onClick={() => {
@@ -738,55 +773,55 @@ export default function ClientPage({ onBack }) {
                               }
                             }}
                             className="btn-modern-secondary"
-                            style={{ flex: 1, color: '#4f46e5', borderColor: '#c7d2fe', background: '#f8faff', padding: '8px 10px', fontSize: 12 }}
+                            style={{ color: '#374151', borderColor: '#d1d5db', background: '#ffffff', padding: '9px 10px', fontSize: 12, borderRadius: 999 }}
                           >
                             {rescheduleId === b.id ? 'إغلاق التعديل' : 'تعديل الموعد'}
                           </button>
                         )}
 
-                        {b.status !== 'rejected' && (
+                        {canManageBooking && (
                           <button
                             type="button"
                             disabled={updatingBooking}
                             onClick={() => handleCancelBooking(b)}
                             className="btn-modern-secondary"
-                            style={{ padding: '8px 10px', fontSize: 12, color: '#b91c1c', borderColor: '#fecaca', background: '#fef2f2' }}
+                            style={{ padding: '9px 10px', fontSize: 12, color: '#991b1b', borderColor: '#fecaca', background: '#fffafa', borderRadius: 999 }}
                           >
                             إلغاء
                           </button>
                         )}
 
-                        {isPast && provSlug && (
+                        {bookingTab === 'past' && provSlug && (
                           <button
                             type="button"
                             onClick={() => { window.location.href = '/?p=' + provSlug; }}
                             className="btn-modern-secondary"
-                            style={{ flex: 1, color: '#4f46e5', borderColor: '#c7d2fe', background: '#f8faff', padding: '8px 10px', fontSize: 12 }}
+                            style={{ color: '#374151', borderColor: '#d1d5db', background: '#ffffff', padding: '9px 10px', fontSize: 12, borderRadius: 999 }}
                           >
                             إعادة الحجز
                           </button>
                         )}
                       </div>
-                      {rescheduleId === b.id && (
-                        <div style={{ marginTop: 10, padding: 12, background: '#f8faff', border: '1px solid #c7d2fe', borderRadius: 12 }}>
-                          <div style={{ fontSize: 12, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
+                      {canManageBooking && rescheduleId === b.id && (
+                        <div style={{ marginTop: 10, padding: 12, background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 14 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: '#374151', marginBottom: 8 }}>
                             اختر التاريخ والساعة الجديدة:
                           </div>
-                          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, marginBottom: 8 }}>
                             <input
                               type="date"
                               min={new Date().toISOString().split('T').at(0)}
                               value={newBookingDate}
                               onChange={(e) => setNewBookingDate(e.target.value)}
                               className="input-modern"
-                              style={{ flex: 1, background: '#ffffff', padding: 8, fontSize: 12.5 }}
+                              style={{ minWidth: 0, background: '#ffffff', padding: 8, fontSize: 12.5, borderRadius: 12 }}
                             />
                             <input
                               type="time"
                               value={newBookingTime}
                               onChange={(e) => setNewBookingTime(e.target.value)}
                               className="input-modern"
-                              style={{ flex: 1, background: '#ffffff', padding: 8, fontSize: 12.5, direction: 'ltr' }}
+                              style={{ minWidth: 0, background: '#ffffff', padding: 8, fontSize: 12.5, direction: 'ltr', borderRadius: 12 }}
                             />
                           </div>
                           <button
@@ -794,13 +829,13 @@ export default function ClientPage({ onBack }) {
                             disabled={updatingBooking}
                             onClick={() => handleRescheduleBooking(b)}
                             className="btn-modern-primary"
-                            style={{ width: '100%', padding: 9, fontSize: 12.5 }}
+                            style={{ width: '100%', padding: 9, fontSize: 12.5, borderRadius: 999 }}
                           >
                             {updatingBooking ? 'جاري الحفظ...' : 'تأكيد الموعد الجديد'}
                           </button>
                         </div>
                       )}
-                    </div>
+                    </article>
                   );
                 })
               )}
@@ -933,12 +968,36 @@ export default function ClientPage({ onBack }) {
                   ].filter(Boolean).join('\r\n');
 
                   const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+                  const userAgent = navigator.userAgent || '';
+                  const isAndroid = /Android/i.test(userAgent);
+                  const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent)
+                    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+                  if (isAndroid) {
+                    const calHost = ['calendar', 'google', 'com'].join('.');
+                    const calUrl = new URL(`https://${calHost}/calendar/render`);
+                    calUrl.search = new URLSearchParams({
+                      action: 'TEMPLATE',
+                      text: `موعد في ${biz} (${srv})`,
+                      dates: `${startStr}/${endStr}`,
+                      details: `تذكرة رقم 3RB-${String(selectedTicket.id).slice(0, 8).toUpperCase()}${mapLink ? ` · الموقع: ${mapLink}` : ''}`,
+                      location: mapLink || biz
+                    }).toString();
+                    window.location.assign(calUrl.toString());
+                    return;
+                  }
+
+                  if (isAppleMobile) {
+                    window.location.assign(`data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`);
+                    return;
+                  }
+
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');
                   a.href = url;
                   a.download = `3arboon-${cleanDate}.ics`;
                   a.click();
-                  URL.revokeObjectURL(url);
+                  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
                 };
 
                 return (
@@ -950,7 +1009,7 @@ export default function ClientPage({ onBack }) {
                           disabled={calculatingEta}
                           onClick={() => handleCalculateEta(extractProviderCoords(matchedOffer))}
                           className="btn-modern-secondary"
-                          style={{ width: '100%', padding: '9px 12px', fontSize: 12.5, color: '#312e81', borderColor: '#c7d2fe', background: '#f8faff' }}
+                          style={{ width: '100%', padding: '9px 12px', fontSize: 12.5, color: '#312e81', borderColor: '#c7d2fe', background: '#f8faff', borderRadius: 999 }}
                         >
                           {calculatingEta ? 'جاري حساب المسافة من موقعك...' : 'حساب المسافة ووقت المغادرة من منزلي'}
                         </button>
@@ -983,7 +1042,7 @@ export default function ClientPage({ onBack }) {
                         target="_blank"
                         rel="noreferrer"
                         className="btn-modern-accent"
-                        style={{ display: 'block', textDecoration: 'none', padding: '10px 12px', fontSize: 13 }}
+                        style={{ display: 'block', textDecoration: 'none', padding: '10px 12px', fontSize: 13, borderRadius: 999 }}
                       >
                         فتح موقع المحل على الخريطة ↗
                       </a>
@@ -992,9 +1051,9 @@ export default function ClientPage({ onBack }) {
                       type="button"
                       onClick={handleDownloadTicketIcs}
                       className="btn-modern-primary"
-                      style={{ width: '100%', padding: '10px 12px', fontSize: 12.5 }}
+                      style={{ width: '100%', padding: '10px 12px', fontSize: 12.5, borderRadius: 999 }}
                     >
-                      إضافة للتقويم (تذكير قبل الموعد بساعتين)
+                      إضافة إلى التقويم (تذكير قبل الموعد بساعتين)
                     </button>
                   </div>
                 );
@@ -1004,7 +1063,7 @@ export default function ClientPage({ onBack }) {
                 type="button"
                 onClick={() => setSelectedTicket(null)}
                 className="btn-modern-secondary"
-                style={{ width: '100%', padding: 10, fontSize: 13 }}
+                style={{ width: '100%', padding: 10, fontSize: 13, borderRadius: 999 }}
               >
                 إغلاق التذكرة
               </button>

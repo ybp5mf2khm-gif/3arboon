@@ -172,14 +172,14 @@ export default function RegisterPage({ onCancel }) {
   const pageFont = {
     fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
     direction: 'rtl',
-    color: '#0f172a'
+    color: '#111827'
   };
 
   const sectionCard = {
-    background: '#f8faff',
-    border: '1px solid #e0e7ff',
-    borderRadius: 16,
-    padding: 16,
+    background: '#ffffff',
+    border: '1px solid #e5e7eb',
+    borderRadius: 18,
+    padding: 18,
     marginBottom: 16
   };
 
@@ -187,12 +187,13 @@ export default function RegisterPage({ onCancel }) {
     display: 'block',
     fontWeight: 700,
     fontSize: 12.5,
-    color: '#334155',
-    marginBottom: 5
+    color: '#374151',
+    marginBottom: 7
   };
 
   return (
-    <div className="card-modern" style={{ ...pageFont, maxWidth: 470, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
+    <div className="register-page-shell">
+      <div className="card-modern register-page" style={{ ...pageFont, maxWidth: 760, margin: '0 auto', overflow: 'hidden' }}>
       <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '26px 20px 22px', textAlign: 'center' }}>
         <div style={{ position: 'absolute', top: -40, left: -40, width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
         <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
@@ -206,7 +207,7 @@ export default function RegisterPage({ onCancel }) {
         <form onSubmit={handleRegister} autoComplete="off">
           {/* القسم 1: بيانات صاحب المشروع */}
           <div style={sectionCard}>
-            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#312e81', marginBottom: 12 }}>
+            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#111827', marginBottom: 14 }}>
               1. بيانات صاحب المشروع والمدينة
             </div>
 
@@ -306,15 +307,15 @@ export default function RegisterPage({ onCancel }) {
           </div>
           {/* القسم 2: اللوجو، الموقع، والمعلومات */}
           <div style={sectionCard}>
-            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#312e81', marginBottom: 12 }}>
+            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#111827', marginBottom: 14 }}>
               2. هوية المحل والموقع (اختياري)
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, background: '#ffffff', padding: 12, borderRadius: 14, border: '1px solid #cbd5e1' }}>
+            <div className="register-page__logo-row" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, background: '#ffffff', padding: 12, borderRadius: 14, border: '1px solid #cbd5e1' }}>
               {logoPreview ? (
-                <img src={logoPreview} alt="Logo" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', border: '2px solid #4f46e5', flexShrink: 0 }} />
+                <img src={logoPreview} alt="Logo" className="register-page__logo-preview" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', border: '2px solid #4f46e5', flexShrink: 0 }} />
               ) : (
-                <div style={{ width: 56, height: 56, borderRadius: 16, background: '#eef2ff', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>
+                <div className="register-page__logo-placeholder" style={{ width: 56, height: 56, borderRadius: 16, background: '#eef2ff', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>
                   شعار
                 </div>
               )}
@@ -370,7 +371,7 @@ export default function RegisterPage({ onCancel }) {
 
           {/* القسم 3: الحساب البنكي وكلمة المرور */}
           <div style={sectionCard}>
-            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#312e81', marginBottom: 12 }}>
+            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#111827', marginBottom: 14 }}>
               3. الحساب البنكي وأمان الحساب
             </div>
 
@@ -418,7 +419,7 @@ export default function RegisterPage({ onCancel }) {
 
           {/* القسم 4: الخدمة الأولى */}
           <div style={sectionCard}>
-            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#312e81', marginBottom: 12 }}>
+            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#111827', marginBottom: 14 }}>
               4. أضف خدمتك الأولى
             </div>
 
@@ -464,7 +465,7 @@ export default function RegisterPage({ onCancel }) {
           <button
             type="submit"
             disabled={loading}
-            className="btn-modern-accent"
+            className="btn-modern-primary"
             style={{ width: '100%', padding: 15, fontSize: 15 }}
           >
             {loading ? 'جاري الإنشاء...' : 'إنشاء صفحتي الآن'}
@@ -479,6 +480,7 @@ export default function RegisterPage({ onCancel }) {
             إلغاء والعودة
           </button>
         </form>
+      </div>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from './supabaseClient';
+import './AdminPage.css';
 
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -242,73 +243,70 @@ export default function AdminPage() {
           React.createElement(
             'div',
             { style: styles.statCard },
-            React.createElement('div', { style: { fontSize: '17px', fontWeight: '800', color: '#0f172a' } }, providers.length),
-            React.createElement('div', { style: { fontSize: '10px', color: '#64748b', fontWeight: '700' } }, 'الكل')
+            React.createElement('div', { className: 'admin-stat-value' }, providers.length),
+            React.createElement('div', { className: 'admin-stat-label' }, 'الكل')
           ),
           React.createElement(
             'div',
             { style: styles.statCard },
-            React.createElement('div', { style: { fontSize: '17px', fontWeight: '800', color: '#16a34a' } }, providers.filter(p => p.is_active).length),
-            React.createElement('div', { style: { fontSize: '10px', color: '#64748b', fontWeight: '700' } }, 'نشط')
+            React.createElement('div', { className: 'admin-stat-value' }, providers.filter(p => p.is_active).length),
+            React.createElement('div', { className: 'admin-stat-label' }, 'نشط')
           ),
           React.createElement(
             'div',
             { style: styles.statCard },
-            React.createElement('div', { style: { fontSize: '17px', fontWeight: '800', color: '#d97706' } }, premiumCount),
-            React.createElement('div', { style: { fontSize: '10px', color: '#64748b', fontWeight: '700' } }, 'Premium 👑')
+            React.createElement('div', { className: 'admin-stat-value' }, premiumCount),
+            React.createElement('div', { className: 'admin-stat-label' }, 'Premium')
           ),
           React.createElement(
             'div',
             { style: styles.statCard },
-            React.createElement('div', { style: { fontSize: '17px', fontWeight: '800', color: '#dc2626' } }, expiredCount),
-            React.createElement('div', { style: { fontSize: '10px', color: '#64748b', fontWeight: '700' } }, 'منتهي')
+            React.createElement('div', { className: 'admin-stat-value' }, expiredCount),
+            React.createElement('div', { className: 'admin-stat-label' }, 'منتهي')
           )
         ),
         React.createElement(
           'div',
-          { style: { display: 'flex', gap: '5px', marginBottom: '12px' }, className: 'admin-filter-row' },
-          [
-            { key: 'all', label: 'الكل' },
-            { key: 'inactive', label: 'موقوف' },
-            { key: 'premium', label: 'Premium 👑' },
-            { key: 'expired', label: 'منتهي ⏳' }
-          ].map(f =>
-            React.createElement(
-              'button',
-              {
-                key: f.key,
-                onClick: () => setFilterType(f.key),
-                style: {
-                  flex: 1,
-                  padding: '8px 4px',
-                  borderRadius: '10px',
-                  border: filterType === f.key ? '1px solid #2563eb' : '1px solid #cbd5e1',
-                  backgroundColor: filterType === f.key ? '#2563eb' : '#f8fafc',
-                  color: filterType === f.key ? '#fff' : '#475569',
-                  fontSize: '11px',
-                  fontWeight: '800',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit'
-                }
-              },
-              f.label
+          { className: 'admin-controls' },
+          React.createElement('input', {
+            type: 'search',
+            placeholder: 'ابحث بالاسم، المشروع، أو رقم الهاتف...',
+            value: searchTerm,
+            onChange: (e) => setSearchTerm(e.target.value),
+            style: styles.searchInput,
+            className: 'admin-search'
+          }),
+          React.createElement(
+            'div',
+            { className: 'admin-filter-row', role: 'group', 'aria-label': 'تصفية المحلات' },
+            [
+              { key: 'all', label: 'الكل' },
+              { key: 'inactive', label: 'موقوف' },
+              { key: 'premium', label: 'Premium' },
+              { key: 'expired', label: 'منتهي' },
+              { key: 'featured', label: 'مميز' }
+            ].map(f =>
+              React.createElement(
+                'button',
+                {
+                  key: f.key,
+                  type: 'button',
+                  onClick: () => setFilterType(f.key),
+                  className: 'admin-filter-button',
+                  'aria-pressed': filterType === f.key
+                },
+                f.label
+              )
             )
           )
         ),
-        React.createElement('input', {
-          type: 'text',
-          placeholder: '🔍 ابحث بالاسم، المشروع، أو رقم الهاتف...',
-          value: searchTerm,
-          onChange: (e) => setSearchTerm(e.target.value),
-          style: styles.searchInput
-        }),
         loading
           ? React.createElement('p', { style: { textAlign: 'center', marginTop: '20px', color: '#2563eb', fontWeight: '700' } }, 'جاري التحميل...')
           : filteredProviders.length === 0
           ? React.createElement('p', { style: { textAlign: 'center', marginTop: '20px', color: '#64748b', background: '#f8fafc', padding: '20px', borderRadius: '12px' } }, 'لا يوجد مشتركون مطابقون')
           : React.createElement(
               'div',
-              { style: styles.list },
+              { style: styles.list, className: 'admin-provider-list' },
               filteredProviders.map((provider) => {
                 const phoneStr = String(provider.phone || '').replace(/\D/g, '');
                 let waPhone = phoneStr;
@@ -345,6 +343,7 @@ export default function AdminPage() {
                   'div',
                   {
                     key: provider.id,
+                    className: 'admin-provider-card',
                     style: {
                       ...styles.card,
                       borderRight: plan === 'premium'
@@ -356,7 +355,7 @@ export default function AdminPage() {
                   },
                   React.createElement(
                     'div',
-                    { style: styles.cardHeader },
+                    { style: styles.cardHeader, className: 'admin-provider-card__header' },
                     React.createElement('h3', { style: styles.salonName }, projectTitle),
                     React.createElement(
                       'span',
@@ -404,7 +403,7 @@ export default function AdminPage() {
                   React.createElement('p', { style: styles.infoText }, '🔗 الرابط: /?p=' + (provider.slug || '')),
                   React.createElement(
                     'div',
-                    { style: styles.planActions },
+                    { style: styles.planActions, className: 'admin-plan-actions' },
                     React.createElement(
                       'button',
                       {
@@ -426,7 +425,7 @@ export default function AdminPage() {
                   ),
                                     React.createElement(
                     'div',
-                    { style: { display: 'flex', gap: '6px', marginTop: '6px' } },
+                    { style: { display: 'flex', gap: '6px', marginTop: '6px' }, className: 'admin-feature-actions' },
                     React.createElement(
                       'button',
                       {
@@ -458,12 +457,13 @@ export default function AdminPage() {
 
                   React.createElement(
                     'div',
-                    { style: styles.actions },
+                    { style: styles.actions, className: 'admin-card-actions' },
                     React.createElement(
                       'button',
                       {
                         disabled: updatingId === provider.id,
                         onClick: () => toggleAccountStatus(provider.id, provider.is_active),
+                        className: 'admin-status-toggle',
                         style: {
                           ...styles.actionBtn,
                           backgroundColor: provider.is_active ? '#64748b' : '#16a34a'
