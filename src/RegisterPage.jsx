@@ -176,8 +176,8 @@ export default function RegisterPage({ onCancel }) {
   };
 
   const sectionCard = {
-    background: '#ffffff',
-    border: '1px solid #e5e7eb',
+    background: 'var(--surface)',
+    border: '1px solid var(--border)',
     borderRadius: 18,
     padding: 18,
     marginBottom: 16
@@ -187,13 +187,13 @@ export default function RegisterPage({ onCancel }) {
     display: 'block',
     fontWeight: 700,
     fontSize: 12.5,
-    color: '#374151',
+    color: 'var(--text)',
     marginBottom: 7
   };
 
   return (
     <div className="register-page-shell">
-      <div className="card-modern register-page" style={{ ...pageFont, maxWidth: 760, margin: '0 auto', overflow: 'hidden' }}>
+      <div className="card-modern register-page bg-white dark:bg-zinc-900 dark:border-zinc-800" style={{ ...pageFont, maxWidth: 760, margin: '0 auto', overflow: 'hidden' }}>
       <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '26px 20px 22px', textAlign: 'center' }}>
         <div style={{ position: 'absolute', top: -40, left: -40, width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
         <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
@@ -207,7 +207,7 @@ export default function RegisterPage({ onCancel }) {
         <form onSubmit={handleRegister} autoComplete="off">
           {/* القسم 1: بيانات صاحب المشروع */}
           <div style={sectionCard}>
-            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#111827', marginBottom: 14 }}>
+            <div style={{ fontWeight: 800, fontSize: 14.5, color: 'var(--text)', marginBottom: 14 }}>
               1. بيانات صاحب المشروع والمدينة
             </div>
 

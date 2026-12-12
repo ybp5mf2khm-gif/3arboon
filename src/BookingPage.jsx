@@ -866,49 +866,24 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const { data: authData, error: authError } = await supabase.auth.getSession();
+    const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError) {
       return alert('تعذر التحقق من تسجيل الدخول: ' + authError.message);
     }
-    if (!authData.session?.user) {
+    if (!authData.user) {
       return alert('يلزم تسجيل الدخول أو إنشاء حساب بالبريد الإلكتروني قبل إتمام الحجز.');
     }
 
-    const activeAuthUser = authData.session.user;
+    const activeAuthUser = authData.user;
     const savedClientProfile = clientSession?.id === activeAuthUser.id ? clientSession : null;
-    const clientName = activeAuthUser.user_metadata?.full_name || savedClientProfile?.full_name || name.trim();
-    const storedPhone = activeAuthUser.user_metadata?.phone || '';
-    let clientPhone = storedPhone.replace(/\D/g, '').length >= 8
-      ? storedPhone
-      : savedClientProfile?.phone || phone.trim();
+    const clientName = name.trim() || savedClientProfile?.full_name || activeAuthUser.user_metadata?.full_name || '';
+    const clientPhone = (phone.trim() || savedClientProfile?.phone || activeAuthUser.user_metadata?.phone || '').replace(/\s+/g, '');
     if (clientName.trim().length < 2) {
-      return alert('يرجى إدخال الاسم الكامل في ملفك الشخصي لإتمام الحجز.');
+      return alert('يرجى إدخال الاسم الكامل لإتمام الحجز.');
     }
     if (clientPhone.replace(/\D/g, '').length < 8) {
-      setClientAuthMessage('أدخل رقم هاتف صالحاً للتواصل والواتساب أدناه؛ سيُحفظ في ملفك الشخصي قبل إتمام الحجز.');
+      setClientAuthMessage('أدخل رقم هاتف صالحاً للتواصل والواتساب أدناه قبل إتمام الحجز.');
       return;
-    }
-    if (storedPhone.replace(/\D/g, '').length < 8) {
-      clientPhone = clientPhone.trim().replace(/\s+/g, '');
-      const { data: updatedAuth, error: profileError } = await supabase.auth.updateUser({
-        data: {
-          ...(activeAuthUser.user_metadata || {}),
-          full_name: clientName.trim(),
-          phone: clientPhone
-        }
-      });
-      if (profileError) {
-        setClientAuthMessage('تعذر حفظ رقم الهاتف في ملفك الشخصي: ' + profileError.message);
-        return;
-      }
-      const updatedUser = updatedAuth.user || activeAuthUser;
-      setAuthUser(updatedUser);
-      setClientSession({
-        id: updatedUser.id,
-        email: updatedUser.email || '',
-        full_name: updatedUser.user_metadata?.full_name || clientName.trim(),
-        phone: updatedUser.user_metadata?.phone || clientPhone
-      });
     }
     if (!date) return alert('يرجى اختيار تاريخ الموعد.');
     if (isSelectedDateClosed) return alert('المحل مغلق في هذا التاريخ. يرجى اختيار يوم آخر.');
@@ -927,6 +902,23 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     setMsg('جاري ضغط ورفع وصل التحويل...');
 
     try {
+      const { error: customerError } = await supabase.from('customers').upsert({
+        id: activeAuthUser.id,
+        email: activeAuthUser.email || null,
+        full_name: clientName,
+        phone: clientPhone,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'id' });
+      if (customerError) throw new Error('تعذر حفظ ملف العميل: ' + customerError.message);
+
+      const savedProfile = {
+        id: activeAuthUser.id,
+        email: activeAuthUser.email || '',
+        full_name: clientName,
+        phone: clientPhone
+      };
+      setClientSession(savedProfile);
+
       const triggerConflictSuggestion = (conflictTime) => {
         const updatedBooked = [...new Set([...bookedTimes, conflictTime])];
         setBookedTimes(updatedBooked);
@@ -1426,13 +1418,13 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           </div>
         </div>
         <div className="booking-gallery" aria-label="معرض صور المحل">
-          {[0, 1, 2].map((index) => {
+          {(portfolioList.length === 1 ? [0] : [0, 1, 2]).map((index) => {
             const image = portfolioList[index];
             return (
               <button
                 type="button"
                 key={index}
-                className={`booking-gallery__item booking-gallery__item--${index + 1}`}
+                className={`booking-gallery__item booking-gallery__item--${index + 1}${portfolioList.length === 1 ? ' booking-gallery__item--single' : ''}`}
                 onClick={() => image && setPreviewPortfolioImg(image)}
                 aria-label={image ? `عرض الصورة ${index + 1}` : 'صورة غير متاحة'}
               >
@@ -1573,7 +1565,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
         <form id="arboon-booking-form" onSubmit={handleSubmit}>
              {/* الحجز الصوتي الذكي الأوتوماتيكي */}
-          <div style={{ background: 'linear-gradient(135deg, #eef2ff 0%, #f8faff 100%)', border: '1.5px solid #c7d2fe', borderRadius: 16, padding: 14, marginBottom: 16 }}>
+          <div className="booking-voice-panel" style={{ background: 'linear-gradient(135deg, #eef2ff 0%, #f8faff 100%)', border: '1.5px solid #c7d2fe', borderRadius: 16, padding: 14, marginBottom: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <div>
                 <strong style={{ display: 'block', fontSize: 13, color: '#312e81' }}>

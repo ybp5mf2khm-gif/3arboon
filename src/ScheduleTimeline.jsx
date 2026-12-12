@@ -44,29 +44,20 @@ export default function ScheduleTimeline({
   const [quickSlot, setQuickSlot] = useState(null);
   const [blockDuration, setBlockDuration] = useState(60);
   const [now, setNow] = useState(new Date());
-  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60000);
-    const mediaQuery = window.matchMedia('(max-width: 767px)');
-    const updateMobile = (event) => setIsMobile(event.matches);
-    if (mediaQuery.addEventListener) mediaQuery.addEventListener('change', updateMobile);
-    else mediaQuery.addListener(updateMobile);
-    return () => {
-      window.clearInterval(timer);
-      if (mediaQuery.removeEventListener) mediaQuery.removeEventListener('change', updateMobile);
-      else mediaQuery.removeListener(updateMobile);
-    };
+    return () => window.clearInterval(timer);
   }, []);
 
   const serviceMap = useMemo(
     () => Object.fromEntries(services.map((service) => [String(service.id), service])),
     [services]
   );
-  const staffColumns = staff;
-  const visibleStaff = selectedStaff === 'all'
-    ? (isMobile ? staffColumns.slice(0, 1) : staffColumns)
-    : staffColumns.filter((member) => member.name === selectedStaff);
+  const staffColumns = selectedStaff === 'all'
+    ? [{ id: 'all', name: 'الكل', is_active: true, is_virtual: true }]
+    : staff;
+  const visibleStaff = staffColumns.filter((member) => selectedStaff === 'all' || member.name === selectedStaff);
   const blockedSlots = Array.isArray(provider.blocked_slots) ? provider.blocked_slots : [];
 
   const weekDays = useMemo(() => {
@@ -97,8 +88,8 @@ export default function ScheduleTimeline({
   const openQuickSlot = (time, member) => setQuickSlot({
     date: selectedDate,
     time,
-    staffId: member.id === 'owner' ? null : member.id,
-    staffName: member.name
+    staffId: member.is_virtual || member.id === 'owner' ? null : member.id,
+    staffName: member.is_virtual ? '' : member.name
   });
   const createBooking = () => {
     window.dispatchEvent(new CustomEvent('arboon:manual-booking', {
@@ -162,15 +153,15 @@ export default function ScheduleTimeline({
           <span>فريق العمل / الأخصائيون</span>
           <button type="button" onClick={onAddStaff}>+ إضافة أخصائي</button>
         </div>
-        {staffColumns.length === 0 && <p className="schedule__empty">لا يوجد فريق عمل مسجل لهذا المشروع بعد.</p>}
+        {staff.length === 0 && <p className="schedule__empty">لا يوجد فريق عمل مسجل لهذا المشروع بعد.</p>}
         <div className="schedule__staff-list">
           <button type="button" className={`schedule__staff ${selectedStaff === 'all' ? 'is-active' : ''}`} onClick={() => { setSelectedStaff('all'); onStaffChange('all'); }} aria-pressed={selectedStaff === 'all'}>
             <span className="schedule__avatar">الكل</span><small>الكل</small>
           </button>
-          {staffColumns.map((member) => (
+          {staff.map((member) => (
             <button type="button" key={member.id} disabled={member.is_active === false} className={`schedule__staff ${selectedStaff === member.name ? 'is-active' : ''}`} onClick={() => { setSelectedStaff(member.name); onStaffChange(member.name); }} aria-pressed={selectedStaff === member.name} title={member.name}>
-              {member.avatar_url || member.photo_url
-                ? <img className="schedule__avatar" src={member.avatar_url || member.photo_url} alt="" />
+              {member.avatar_url
+                ? <img className="schedule__avatar" src={member.avatar_url} alt="" />
                 : <span className="schedule__avatar">{String(member.name || '?').charAt(0)}</span>}
               <small>{member.name}{member.is_active === false ? ' · غير نشط' : ''}</small>
             </button>
@@ -179,8 +170,8 @@ export default function ScheduleTimeline({
       </div>
 
       {view === 'timeline' ? (
-        staffColumns.length === 0 ? null : <div className="schedule__grid-wrap">
-          <div className={`schedule__grid ${selectedStaff === 'all' ? 'schedule__grid--all' : ''}`} dir="ltr" style={{ '--staff-count': visibleStaff.length }}>
+        <div className="schedule__grid-wrap">
+          <div className="schedule__grid" dir="ltr" style={{ '--staff-count': visibleStaff.length }}>
             <div className="schedule__staff-headings">
               <span aria-hidden="true" />
               {visibleStaff.map((member) => <strong key={member.id}>{member.name}</strong>)}
@@ -193,11 +184,11 @@ export default function ScheduleTimeline({
                 <div className="schedule__slot" key={time}>
                   <time className="schedule__hour">{time}</time>
                   {visibleStaff.map((member) => {
-                    const memberBookings = dayBookings.filter((booking) => Number(String(booking.booking_time || '').slice(0, 2)) === hour && (selectedStaff === 'all' ? booking.staff_name === member.name || (!booking.staff_name && member.id === staffColumns[0].id) : true));
-                    const memberBlocks = blockedSlots.filter((slot) => slot.date === selectedDate && Number(String(slot.start || '').slice(0, 2)) === hour && (!slot.staff_id || String(slot.staff_id) === String(member.id)));
+                    const memberBookings = dayBookings.filter((booking) => Number(String(booking.booking_time || '').slice(0, 2)) === hour && (selectedStaff === 'all' || booking.staff_name === member.name));
+                    const memberBlocks = blockedSlots.filter((slot) => slot.date === selectedDate && Number(String(slot.start || '').slice(0, 2)) === hour && (selectedStaff === 'all' || !slot.staff_id || String(slot.staff_id) === String(member.id)));
                     return (
                       <div className="schedule__events" key={member.id} role="group" aria-label={`${member.name} ${time}`}>
-                        {member.is_active !== false && <button type="button" className="schedule__empty-slot" aria-label={`خيارات الساعة ${time} للأخصائي ${member.name}`} onClick={() => openQuickSlot(time, member)}>+ حجز أو حظر الوقت</button>}
+                        {!member.is_virtual && member.is_active !== false && <button type="button" className="schedule__empty-slot" aria-label={`خيارات الساعة ${time} للأخصائي ${member.name}`} onClick={() => openQuickSlot(time, member)}>+ حجز أو حظر الوقت</button>}
                         {memberBlocks.map((slot, blockIndex) => (
                           <div key={`${slot.start}-${blockIndex}`} className="schedule__blocked" style={{ minHeight: `${Math.max(28, (toMinutes(slot.end) - toMinutes(slot.start)) * 1.47)}px` }}>
                             غير متاح · {slot.start}–{slot.end}

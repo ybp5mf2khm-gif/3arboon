@@ -1409,7 +1409,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   ];
 
   return (
-    <div className="card-modern dashboard-page" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', background: '#f9fafb' }}>
+    <div className="card-modern dashboard-page" style={{ ...pageFont, width: '100%', maxWidth: 'none', margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', background: '#f9fafb' }}>
       <div className="dashboard-header">
         <div>
           <span className="dashboard-header__eyebrow">لوحة إدارة الأعمال</span>

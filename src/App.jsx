@@ -1025,7 +1025,7 @@ export default function App() {
       )}
 
       {view !== 'register' && view !== 'client' && !(!slug && view === 'booking') && (
-        <div style={{ padding: '0 12px 12px' }}>
+        <div style={{ padding: view === 'booking' || isUnlocked ? '0 0 12px' : '0 12px 12px' }}>
           {view === 'booking' ? (
             <>
               {provider ? (

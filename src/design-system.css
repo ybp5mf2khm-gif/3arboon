@@ -1422,6 +1422,11 @@ nav[aria-label='التنقل السريع'] button[style*='background: #eef2ff']
   grid-row: 1 / span 2;
 }
 
+.booking-gallery__item--single {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+
 .booking-gallery__item img {
   width: 100%;
   height: 100%;
@@ -1765,6 +1770,10 @@ nav[aria-label='التنقل السريع'] button[style*='background: #eef2ff']
     flex: 0 0 84%;
     height: 100%;
     scroll-snap-align: start;
+  }
+
+  .booking-gallery__item--single {
+    flex-basis: 100%;
   }
 
   .booking-gallery__all {
@@ -2128,16 +2137,20 @@ nav[aria-label='التنقل السريع'] button[style*='background: #eef2ff']
 
 .booking-hero__assistant {
   min-height: 34px;
-  margin-top: 12px;
+  margin: 0;
   padding: 0 14px !important;
   font-size: 12px;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .booking-account-link {
   min-height: 34px;
-  margin: 8px 0 0 6px;
+  margin: 0;
   padding: 0 14px !important;
   font-size: 12px;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .booking-account-nav {
@@ -2699,6 +2712,27 @@ nav[aria-label='التنقل السريع'] button[style*='background: #eef2ff']
 
 :root[data-theme='dark'] .register-page > div:nth-child(2) {
   color: var(--text);
+}
+
+:root[data-theme='dark'] .register-page > div:nth-child(2) form > div[style*='background'] {
+  border-color: #374151 !important;
+  background: #181c22 !important;
+}
+
+:root[data-theme='dark'] .register-page > div:nth-child(2) form > div[style*='background'] > div:first-child {
+  color: #f9fafb !important;
+}
+
+:root[data-theme='dark'] .booking-voice-panel {
+  border-color: #374151 !important;
+  background: #181c22 !important;
+}
+
+:root[data-theme='dark'] .booking-voice-panel [style*='background: rgb(255, 255, 255)'],
+:root[data-theme='dark'] .booking-voice-panel [style*='background: #ffffff'] {
+  border-color: #374151 !important;
+  background: #111318 !important;
+  color: #f9fafb !important;
 }
 
 :root[data-theme='dark'] .dashboard-page {
@@ -3266,9 +3300,10 @@ nav[aria-label='التنقل السريع'] button {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 22px 20px;
+  padding: 7px 24px;
   border-bottom: 1px solid #e5e7eb;
   background: #ffffff;
+  min-height: 62px;
 }
 
 .dashboard-header__eyebrow {
