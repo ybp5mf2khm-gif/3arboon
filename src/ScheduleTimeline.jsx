@@ -63,9 +63,7 @@ export default function ScheduleTimeline({
     () => Object.fromEntries(services.map((service) => [String(service.id), service])),
     [services]
   );
-  const staffColumns = staff.length > 0
-    ? staff
-    : [{ id: 'owner', name: provider.owner_name || 'صاحب المشروع' }];
+  const staffColumns = staff;
   const visibleStaff = selectedStaff === 'all'
     ? (isMobile ? staffColumns.slice(0, 1) : staffColumns)
     : staffColumns.filter((member) => member.name === selectedStaff);
@@ -164,23 +162,24 @@ export default function ScheduleTimeline({
           <span>فريق العمل / الأخصائيون</span>
           <button type="button" onClick={onAddStaff}>+ إضافة أخصائي</button>
         </div>
+        {staffColumns.length === 0 && <p className="schedule__empty">لا يوجد فريق عمل مسجل لهذا المشروع بعد.</p>}
         <div className="schedule__staff-list">
           <button type="button" className={`schedule__staff ${selectedStaff === 'all' ? 'is-active' : ''}`} onClick={() => { setSelectedStaff('all'); onStaffChange('all'); }} aria-pressed={selectedStaff === 'all'}>
             <span className="schedule__avatar">الكل</span><small>الكل</small>
           </button>
           {staffColumns.map((member) => (
-            <button type="button" key={member.id} className={`schedule__staff ${selectedStaff === member.name ? 'is-active' : ''}`} onClick={() => { setSelectedStaff(member.name); onStaffChange(member.name); }} aria-pressed={selectedStaff === member.name} title={member.name}>
+            <button type="button" key={member.id} disabled={member.is_active === false} className={`schedule__staff ${selectedStaff === member.name ? 'is-active' : ''}`} onClick={() => { setSelectedStaff(member.name); onStaffChange(member.name); }} aria-pressed={selectedStaff === member.name} title={member.name}>
               {member.avatar_url || member.photo_url
                 ? <img className="schedule__avatar" src={member.avatar_url || member.photo_url} alt="" />
                 : <span className="schedule__avatar">{String(member.name || '?').charAt(0)}</span>}
-              <small>{member.name}</small>
+              <small>{member.name}{member.is_active === false ? ' · غير نشط' : ''}</small>
             </button>
           ))}
         </div>
       </div>
 
       {view === 'timeline' ? (
-        <div className="schedule__grid-wrap">
+        staffColumns.length === 0 ? null : <div className="schedule__grid-wrap">
           <div className={`schedule__grid ${selectedStaff === 'all' ? 'schedule__grid--all' : ''}`} dir="ltr" style={{ '--staff-count': visibleStaff.length }}>
             <div className="schedule__staff-headings">
               <span aria-hidden="true" />
@@ -198,7 +197,7 @@ export default function ScheduleTimeline({
                     const memberBlocks = blockedSlots.filter((slot) => slot.date === selectedDate && Number(String(slot.start || '').slice(0, 2)) === hour && (!slot.staff_id || String(slot.staff_id) === String(member.id)));
                     return (
                       <div className="schedule__events" key={member.id} role="group" aria-label={`${member.name} ${time}`}>
-                        <button type="button" className="schedule__empty-slot" aria-label={`خيارات الساعة ${time} للأخصائي ${member.name}`} onClick={() => openQuickSlot(time, member)}>+ حجز أو حظر الوقت</button>
+                        {member.is_active !== false && <button type="button" className="schedule__empty-slot" aria-label={`خيارات الساعة ${time} للأخصائي ${member.name}`} onClick={() => openQuickSlot(time, member)}>+ حجز أو حظر الوقت</button>}
                         {memberBlocks.map((slot, blockIndex) => (
                           <div key={`${slot.start}-${blockIndex}`} className="schedule__blocked" style={{ minHeight: `${Math.max(28, (toMinutes(slot.end) - toMinutes(slot.start)) * 1.47)}px` }}>
                             غير متاح · {slot.start}–{slot.end}

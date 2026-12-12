@@ -18,7 +18,7 @@ export default function OwnerAuthPage({ initialMode = 'login', onAuthenticated, 
     try {
       if (mode === 'forgot') {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-          redirectTo: `${window.location.origin}/?auth=update-password`
+          redirectTo: `${window.location.origin}/reset-password?role=owner`
         });
         if (error) throw error;
         setMessage('إذا كان البريد مسجلاً، فستصلك رسالة لإعادة تعيين كلمة المرور.');
@@ -29,7 +29,7 @@ export default function OwnerAuthPage({ initialMode = 'login', onAuthenticated, 
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
         setMessage('تم تحديث كلمة المرور بنجاح.');
-        window.history.replaceState({}, '', window.location.pathname);
+        window.history.replaceState({}, '', window.location.pathname + window.location.search);
         if (onPasswordUpdated) await onPasswordUpdated();
         return;
       }

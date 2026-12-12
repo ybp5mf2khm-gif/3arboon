@@ -266,6 +266,9 @@ export default function LandingPortal({
               <button type="button" className="landing-action landing-action--outline" onClick={onSelectBusiness || onSelectOwner}>
                 للأعمال
               </button>
+              <button type="button" className="landing-action landing-action--client" onClick={openClientAccount}>
+                حجوزاتي
+              </button>
               <div className="landing-menu">
                 <button
                   type="button"
@@ -278,9 +281,6 @@ export default function LandingPortal({
                 </button>
                 {isDesktopMenuOpen && (
                   <div id="landing-desktop-menu" className="landing-menu__popover">
-                    <button type="button" onClick={() => { setIsDesktopMenuOpen(false); openClientAccount(); }}>
-                      حجوزاتي
-                    </button>
                     <label>
                       <span>اللغة</span>
                       <select
@@ -302,8 +302,11 @@ export default function LandingPortal({
               </div>
             </div>
           </div>
-          <button type="button" className="landing-action landing-action--login landing-mobile-login" onClick={onSelectOwner}>
-            تسجيل الدخول
+          <button type="button" className="landing-action landing-action--outline landing-mobile-business" onClick={onSelectBusiness || onSelectOwner}>
+            للأعمال
+          </button>
+          <button type="button" className="landing-action landing-action--client landing-mobile-account" onClick={openClientAccount}>
+            حجوزاتي
           </button>
           <button
             type="button"
@@ -332,11 +335,8 @@ export default function LandingPortal({
               <button type="button" aria-label="إغلاق القائمة" onClick={() => setIsMobileMenuOpen(false)}>×</button>
             </div>
             <div className="landing-mobile-drawer__content">
-              <button type="button" onClick={() => runMobileAction(onSelectBusiness || onSelectOwner)}>
-                للأعمال
-              </button>
-              <button type="button" onClick={() => runMobileAction(openClientAccount)}>
-                حجوزاتي
+              <button type="button" onClick={() => runMobileAction(onSelectOwner)}>
+                تسجيل الدخول لأصحاب المشاريع
               </button>
               <label>
                 <span>اللغة</span>

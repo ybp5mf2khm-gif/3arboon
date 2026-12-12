@@ -22,7 +22,7 @@ const PUBLIC_PROVIDER_FIELDS = [
   'working_hours', 'weekly_off', 'closed_dates', 'portfolio_urls',
   'latitude', 'longitude', 'is_active', 'is_featured', 'featured_until',
   'buffer_minutes', 'intake_question', 'intake_question_2',
-  'happy_hour_discount', 'happy_hour_slots', 'blocked_slots', 'staff_members', 'add_ons',
+  'happy_hour_discount', 'happy_hour_slots', 'blocked_slots', 'add_ons',
   'plan_type', 'plan_expires_at'
 ].join(',');
 
@@ -39,6 +39,7 @@ const getInitialRoute = () => {
     return { pathname, view, role: 'owner' };
   }
   if (pathname === '/client') return { pathname, view: 'client', role: 'client' };
+  if (pathname === '/reset-password') return { pathname, view: 'update-password', role: null };
   if (pathname === '/staff' || pathname.startsWith('/staff/')) return { pathname, view: 'staff', role: null };
   if (pathname === '/booking' || pathname.startsWith('/booking/')) return { pathname, view: 'booking', role: 'client' };
   return { pathname, view: 'booking', role: null };
@@ -47,7 +48,9 @@ const getInitialRoute = () => {
 export default function App() {
   const initialRoute = getInitialRoute();
   const [view, setView] = useState(() => (
-    new URLSearchParams(window.location.search).get('auth') === 'update-password'
+    new URLSearchParams(window.location.search).get('auth') === 'update-password' ||
+    new URLSearchParams(window.location.search).get('client-reset-password') === '1' ||
+    window.location.pathname === '/reset-password'
       ? 'update-password'
       : initialRoute.view
   ));
@@ -275,7 +278,21 @@ export default function App() {
       if (error) showToast('تعذر استعادة جلسة الدخول: ' + error.message, 'error');
       applySession(data?.session || null);
     });
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => applySession(session));
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        if (window.location.pathname !== '/reset-password') {
+          const currentParams = new URLSearchParams(window.location.search);
+          const role = currentParams.get('role') ||
+            (window.location.pathname.startsWith('/partner') || currentParams.get('auth') === 'update-password'
+              ? 'owner'
+              : 'client');
+          window.history.replaceState({}, '', `/reset-password?role=${role}`);
+        }
+        setView('update-password');
+        setUserRole(null);
+      }
+      applySession(session);
+    });
     return () => {
       active = false;
       authListener.subscription.unsubscribe();
@@ -424,35 +441,23 @@ export default function App() {
           </div>
         }
       >
-      <div style={{ ...appFont, maxWidth: 490, margin: '14px auto', padding: '0 14px' }}>
-        <div className="card-modern" style={{ overflow: 'hidden', padding: 0 }}>
-          <div style={{ height: 185, background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)', padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <div style={{ width: 140, height: 22, borderRadius: 999, background: 'rgba(255,255,255,0.18)' }} />
-            <div style={{ width: 190, height: 30, borderRadius: 12, background: 'rgba(255,255,255,0.22)' }} />
-            <div style={{ width: '80%', height: 14, borderRadius: 8, background: 'rgba(255,255,255,0.15)' }} />
-          </div>
-
-          <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="skeleton-box" style={{ height: 46, borderRadius: 14, background: '#e2e8f0' }} />
-            <div style={{ display: 'flex', gap: 8 }}>
-              <div className="skeleton-box" style={{ flex: 1, height: 42, borderRadius: 13, background: '#e2e8f0' }} />
-              <div className="skeleton-box" style={{ flex: 1, height: 42, borderRadius: 13, background: '#e2e8f0' }} />
-            </div>
-
-            {[1, 2].map((sk) => (
-              <div key={sk} style={{ border: '1px solid #e2e8f0', borderRadius: 18, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div className="skeleton-box" style={{ width: 50, height: 50, borderRadius: 16, background: '#e2e8f0' }} />
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <div className="skeleton-box" style={{ width: '55%', height: 16, borderRadius: 8, background: '#e2e8f0' }} />
-                    <div className="skeleton-box" style={{ width: '35%', height: 12, borderRadius: 6, background: '#e2e8f0' }} />
-                  </div>
-                  <div className="skeleton-box" style={{ width: 76, height: 34, borderRadius: 11, background: '#e2e8f0' }} />
-                </div>
-                <div className="skeleton-box" style={{ width: '90%', height: 12, borderRadius: 6, background: '#e2e8f0' }} />
+      <div className="app-loading" style={appFont} role="status" aria-label="جاري تحميل المنصة">
+        <div className="app-loading__header">
+          <div className="app-skeleton app-skeleton--logo" />
+          <div className="app-skeleton app-skeleton--control" />
+        </div>
+        <div className="app-skeleton app-skeleton--search" />
+        <div className="app-loading__cards">
+          {[1, 2, 3].map((item) => (
+            <div className="app-loading__card" key={item}>
+              <div className="app-skeleton app-skeleton--image" />
+              <div className="app-loading__card-content">
+                <div className="app-skeleton app-skeleton--title" />
+                <div className="app-skeleton app-skeleton--description" />
+                <div className="app-skeleton app-skeleton--description app-skeleton--short" />
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       </div>
       </Sentry.ErrorBoundary>
@@ -1056,12 +1061,13 @@ export default function App() {
                   initialMode={view === 'forgot' ? 'forgot' : view === 'update-password' ? 'update-password' : 'login'}
                   onAuthenticated={loadOwnerSession}
                   onPasswordUpdated={async () => {
-                    const { data, error } = await supabase.auth.getSession();
-                    if (error) {
-                      showToast('تم تحديث كلمة المرور، لكن تعذر تحميل الجلسة: ' + error.message, 'error');
-                      return;
+                    const recoveryParams = new URLSearchParams(window.location.search);
+                    if (recoveryParams.get('role') === 'client' || recoveryParams.get('client-reset-password') === '1') {
+                      navigateTo('/client', 'client', 'client');
+                    } else {
+                      navigateTo('/partner/login', 'login', 'owner');
                     }
-                    await loadOwnerSession(data.session);
+                    showToast('تم تحديث كلمة المرور بنجاح.', 'success');
                   }}
                 />
               ) : (

@@ -12,6 +12,10 @@ export default function ClientPage({ onBack }) {
   const [password, setPassword] = useState('');
   const [client, setClient] = useState(null);
   const [authUser, setAuthUser] = useState(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
   const [myBookings, setMyBookings] = useState([]);
   const [offers, setOffers] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -140,6 +144,8 @@ export default function ClientPage({ onBack }) {
         phone: user.user_metadata?.phone || ''
       };
       setClient(profile);
+      setProfileName(profile.full_name);
+      setProfilePhone(profile.phone);
       if (profile.phone) loadClientData(profile.phone);
     };
 
@@ -192,6 +198,52 @@ export default function ClientPage({ onBack }) {
       .select('id, business_name, city, slug, bio, logo_url, google_maps_url, latitude, longitude, services(id, title, total_price, deposit_amount), reviews(rating)')
       .eq('is_active', true);
     setOffers(activeProvs || []);
+  };
+
+  const handleSaveProfile = async (event) => {
+    event.preventDefault();
+    const cleanName = profileName.trim();
+    const cleanPhone = profilePhone.trim().replace(/\s+/g, '');
+    if (cleanName.length < 2) {
+      setAuthMessage('يرجى إدخال الاسم الكامل.');
+      return;
+    }
+    if (cleanPhone.replace(/\D/g, '').length < 8) {
+      setAuthMessage('يرجى إدخال رقم هاتف صالح للتواصل والواتساب.');
+      return;
+    }
+
+    setSavingProfile(true);
+    setAuthMessage('');
+    try {
+      const { data, error } = await supabase.auth.updateUser({
+        data: {
+          ...(authUser?.user_metadata || {}),
+          full_name: cleanName,
+          phone: cleanPhone
+        }
+      });
+      if (error) throw error;
+
+      const updatedUser = data.user || authUser;
+      const updatedProfile = {
+        id: updatedUser.id,
+        email: updatedUser.email || '',
+        full_name: updatedUser.user_metadata?.full_name || cleanName,
+        phone: updatedUser.user_metadata?.phone || cleanPhone
+      };
+      setAuthUser(updatedUser);
+      setClient(updatedProfile);
+      setProfileName(updatedProfile.full_name);
+      setProfilePhone(updatedProfile.phone);
+      setEditingProfile(false);
+      await loadClientData(updatedProfile.phone);
+      setAuthMessage('تم حفظ بياناتك بنجاح.');
+    } catch (error) {
+      setAuthMessage('تعذر حفظ بياناتك: ' + error.message);
+    } finally {
+      setSavingProfile(false);
+    }
   };
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -258,7 +310,7 @@ export default function ClientPage({ onBack }) {
     setAuthMessage('');
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-        redirectTo: window.location.origin + '/?client-reset-password=1'
+        redirectTo: `${window.location.origin}/reset-password?role=client`
       });
       if (error) throw error;
       setAuthMessage('أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.');
@@ -423,7 +475,7 @@ export default function ClientPage({ onBack }) {
     const pastBookings = orderedBookings.filter((booking) => !upcomingBookings.includes(booking));
 
     return (
-      <div className="max-w-6xl mx-auto px-4 pt-6 bg-gray-50" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 16px 112px', background: '#f9fafb' }}>
+      <div className="client-page max-w-6xl mx-auto px-4 pt-6 bg-gray-50" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 16px 112px', background: '#f9fafb' }}>
         <div style={{ position: 'relative', overflow: 'hidden', background: '#ffffff', color: '#111827', padding: '24px 20px 20px', border: '1px solid #e5e7eb', borderRadius: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 1 }}>
             <div>
@@ -433,6 +485,19 @@ export default function ClientPage({ onBack }) {
               <h3 style={{ margin: '0 0 2px', fontSize: 19.5, fontWeight: 900, color: '#111827' }}>مرحباً، {client.full_name}</h3>
               <small style={{ color: '#6b7280', fontSize: 12 }}>{client.email || 'حساب بريد إلكتروني'} · {client.phone || 'لا يوجد هاتف'}</small>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setProfileName(client.full_name || '');
+                setProfilePhone(client.phone || '');
+                setEditingProfile((current) => !current);
+                setAuthMessage('');
+              }}
+              className="btn-modern-secondary"
+              style={{ background: '#ffffff', color: '#374151', border: '1px solid #d1d5db', borderRadius: 999, padding: '7px 14px', fontSize: 12 }}
+            >
+              {editingProfile ? 'إلغاء التعديل' : 'تعديل بياناتي'}
+            </button>
             <button
               type="button"
               onClick={async () => {
@@ -451,6 +516,38 @@ export default function ClientPage({ onBack }) {
               تسجيل الخروج
             </button>
           </div>
+
+          {editingProfile && (
+            <form onSubmit={handleSaveProfile} style={{ marginTop: 16, padding: 14, borderRadius: 16, background: '#f9fafb', border: '1px solid #e5e7eb' }}>
+              <label htmlFor="client-profile-name" style={{ display: 'block', marginBottom: 5, fontSize: 12, fontWeight: 700, color: '#334155' }}>الاسم الكامل</label>
+              <input
+                id="client-profile-name"
+                type="text"
+                autoComplete="name"
+                minLength={2}
+                required
+                className="input-modern"
+                style={{ background: '#ffffff', marginBottom: 10 }}
+                value={profileName}
+                onChange={(event) => setProfileName(event.target.value)}
+              />
+              <label htmlFor="client-profile-phone" style={{ display: 'block', marginBottom: 5, fontSize: 12, fontWeight: 700, color: '#334155' }}>رقم الهاتف والواتساب</label>
+              <input
+                id="client-profile-phone"
+                type="tel"
+                autoComplete="tel"
+                required
+                className="input-modern"
+                style={{ background: '#ffffff', marginBottom: 10 }}
+                value={profilePhone}
+                onChange={(event) => setProfilePhone(event.target.value)}
+              />
+              <button type="submit" disabled={savingProfile} className="btn-modern-primary" style={{ padding: '9px 16px', borderRadius: 999 }}>
+                {savingProfile ? 'جاري الحفظ...' : 'حفظ بياناتي'}
+              </button>
+            </form>
+          )}
+          {authMessage && <p role="status" style={{ margin: '10px 0 0', color: '#475569', fontSize: 12 }}>{authMessage}</p>}
 
           <div style={{ display: 'flex', gap: 10, marginTop: 16, position: 'relative', zIndex: 1 }}>
             <div style={{ flex: 1, background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 16, padding: '10px', textAlign: 'center' }}>
@@ -1074,7 +1171,7 @@ export default function ClientPage({ onBack }) {
     );
   }
   return (
-    <div className="card-modern max-w-6xl mx-auto px-4 pt-6" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 16px 112px' }}>
+    <div className="client-page card-modern max-w-6xl mx-auto px-4 pt-6" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 16px 112px' }}>
       <div className="rounded-3xl" style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '26px 20px 22px', textAlign: 'center', borderRadius: 24 }}>
         <div style={{ position: 'absolute', top: -40, right: -40, width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
         <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>

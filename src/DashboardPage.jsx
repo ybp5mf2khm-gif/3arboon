@@ -9,6 +9,7 @@ import StaffDrawer from './StaffDrawer';
 import { preCacheTranslations } from './i18n.js';
 import { generateQrDataUrl } from './qrGenerator';
 import ScheduleTimeline from './ScheduleTimeline.jsx';
+import { fetchProviderStaff } from './staffRepository.js';
 
 const ALL_HALF_HOURS = [];
 for (let h = 8; h <= 23; h++) {
@@ -105,16 +106,6 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [newAddOnName, setNewAddOnName] = useState('');
   const [newAddOnPrice, setNewAddOnPrice] = useState('');
   const [newAddOnService, setNewAddOnService] = useState('');
-  const [providerStaffMembers, setProviderStaffMembers] = useState(() => (
-    Array.isArray(provider.staff_members)
-      ? provider.staff_members.map((member, index) => (
-        typeof member === 'string'
-          ? { id: `member-${index}`, name: member, specialty: '' }
-          : { ...member, id: member.id || `member-${index}`, name: member.name || '', specialty: member.specialty || '' }
-      ))
-      : []
-  ));
-  const [newStaffMemberName, setNewStaffMemberName] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [bookingFilter, setBookingFilter] = useState('pending');
   const [scheduleView, setScheduleView] = useState('timeline');
@@ -164,17 +155,22 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const initialPortfolio = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
   const [isStaffDrawerOpen, setIsStaffDrawerOpen] = useState(false);
   const [activeStaffList, setActiveStaffList] = useState([]);
+  const [staffLoadError, setStaffLoadError] = useState('');
 
   useEffect(() => {
     if (!provider?.id) return;
-    supabase
-      .from('staff')
-      .select('id, project_id, name, specialty, avatar_url, photo_url, work_start, work_end, is_active, created_at')
-      .eq('project_id', provider.id)
-      .order('created_at', { ascending: true })
-      .then(({ data }) => {
-        if (data) setActiveStaffList(data);
+    let active = true;
+    fetchProviderStaff(provider.id)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) throw error;
+        setActiveStaffList(data || []);
+        setStaffLoadError('');
+      })
+      .catch((error) => {
+        if (active) setStaffLoadError('تعذر تحميل فريق العمل: ' + error.message);
       });
+    return () => { active = false; };
   }, [provider?.id]);
 
   const [portfolioUrls, setPortfolioUrls] = useState(initialPortfolio);
@@ -1163,7 +1159,6 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
       happy_hour_discount: Number(happyHourDiscount) || 0,
       happy_hour_slots: happyHourSlots.split(',').map((slot) => slot.trim()).filter((slot) => /^\d{2}:\d{2}$/.test(slot)),
       add_ons: addOns,
-      staff_members: providerStaffMembers
     };
 
     const { data: updatedProvider, error } = await supabase
@@ -1580,6 +1575,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
               </button>
             </div>
 
+            {staffLoadError && <p role="alert" className="dashboard-team-panel__empty">{staffLoadError}</p>}
             {activeStaffList.length === 0 ? (
               <div className="dashboard-team-panel__empty">
                 لم تتم إضافة أي أخصائيين بعد.
@@ -1720,7 +1716,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
               <ScheduleTimeline
                 bookings={bookings}
                 services={services}
-                staff={activeStaffList.filter((member) => member.is_active !== false)}
+                staff={activeStaffList}
                 view={scheduleView}
                 onViewChange={setScheduleView}
                 onAddStaff={() => setIsStaffDrawerOpen(true)}
@@ -2975,59 +2971,6 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   }}>إضافة</button>
                 </div>
 
-                <label style={{ display: 'block', marginTop: 16, fontSize: 12, fontWeight: 700, color: '#334155' }}>
-                  أعضاء فريق العمل الظاهرون للعملاء
-                </label>
-                <p style={{ margin: '4px 0 8px', fontSize: 11, color: '#64748b' }}>
-                  أدخل اسم العضو وتخصصه؛ ستُحفظ القائمة في إعدادات المشروع.
-                </p>
-                {providerStaffMembers.map((member, index) => (
-                  <div key={member.id || index} className="dashboard-addon-editor">
-                    <input
-                      type="text"
-                      aria-label={`اسم عضو الفريق ${index + 1}`}
-                      placeholder="اسم الموظف"
-                      value={member.name}
-                      onChange={(event) => setProviderStaffMembers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))}
-                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
-                    />
-                    <input
-                      type="text"
-                      aria-label={`تخصص عضو الفريق ${index + 1}`}
-                      placeholder="التخصص (اختياري)"
-                      value={member.specialty}
-                      onChange={(event) => setProviderStaffMembers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, specialty: event.target.value } : item))}
-                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
-                    />
-                    <button type="button" className="btn-modern-secondary" onClick={() => setProviderStaffMembers((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
-                      حذف العضو
-                    </button>
-                  </div>
-                ))}
-                <div className="dashboard-addon-editor">
-                  <input
-                    type="text"
-                    placeholder="اسم عضو جديد"
-                    value={newStaffMemberName}
-                    onChange={(event) => setNewStaffMemberName(event.target.value)}
-                    style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
-                  />
-                  <button
-                    type="button"
-                    className="btn-modern-secondary"
-                    onClick={() => {
-                      const memberName = newStaffMemberName.trim();
-                      if (!memberName) return;
-                      setProviderStaffMembers((current) => [
-                        ...current,
-                        { id: globalThis.crypto?.randomUUID?.() || `member-${Date.now()}`, name: memberName, specialty: '' }
-                      ]);
-                      setNewStaffMemberName('');
-                    }}
-                  >
-                    إضافة عضو
-                  </button>
-                </div>
               </div>
               <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>بيانات الحساب والمدينة</strong>
@@ -3091,7 +3034,10 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         onClose={() => setIsStaffDrawerOpen(false)}
         projectId={provider.id}
         projectSlug={provider.slug}
-        onStaffUpdated={(updated) => setActiveStaffList(updated)}
+        onStaffUpdated={(updated) => {
+          setActiveStaffList(updated);
+          setStaffLoadError('');
+        }}
       />
     </div>
   );

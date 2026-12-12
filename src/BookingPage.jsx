@@ -264,7 +264,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     setClientAuthMessage('');
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-        redirectTo: window.location.origin + '/?client-reset-password=1'
+        redirectTo: `${window.location.origin}/reset-password?role=client`
       });
       if (error) throw error;
       setClientAuthMessage('أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.');
@@ -313,16 +313,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
 
   const portfolioList = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
   const selectedSrv = services.find((s) => String(s.id) === String(serviceId));
-  const providerTeam = useMemo(() => (
-    Array.isArray(provider.staff_members)
-      ? provider.staff_members.map((member, index) => (
-        typeof member === 'string'
-          ? { id: `provider-staff-${index}`, name: member, specialty: '', provider_staff_member: true }
-          : { ...member, id: member?.id || `provider-staff-${index}`, name: member?.name || '', specialty: member?.specialty || '', provider_staff_member: true }
-      )).filter((member) => member.name)
-      : []
-  ), [provider.staff_members]);
-  const bookingStaffList = staffList.length > 0 ? staffList : providerTeam;
+  const bookingStaffList = staffList;
   const providerAddOns = Array.isArray(provider.add_ons) ? provider.add_ons : [];
   const applicableAddOns = providerAddOns.filter((addOn) => !addOn.service_id || String(addOn.service_id) === String(serviceId));
   const happyHourSlots = Array.isArray(provider.happy_hour_slots) ? provider.happy_hour_slots : [];
@@ -884,10 +875,40 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     }
 
     const activeAuthUser = authData.session.user;
-    const clientName = clientSession?.full_name || activeAuthUser.user_metadata?.full_name || name.trim();
-    const clientPhone = clientSession?.phone || activeAuthUser.phone || phone.trim();
-    if (clientName.length < 2 || clientPhone.replace(/\D/g, '').length < 8) {
-      return alert('يرجى إدخال الاسم ورقم هاتف صحيح لإتمام الحجز.');
+    const savedClientProfile = clientSession?.id === activeAuthUser.id ? clientSession : null;
+    const clientName = activeAuthUser.user_metadata?.full_name || savedClientProfile?.full_name || name.trim();
+    const storedPhone = activeAuthUser.user_metadata?.phone || '';
+    let clientPhone = storedPhone.replace(/\D/g, '').length >= 8
+      ? storedPhone
+      : savedClientProfile?.phone || phone.trim();
+    if (clientName.trim().length < 2) {
+      return alert('يرجى إدخال الاسم الكامل في ملفك الشخصي لإتمام الحجز.');
+    }
+    if (clientPhone.replace(/\D/g, '').length < 8) {
+      setClientAuthMessage('أدخل رقم هاتف صالحاً للتواصل والواتساب أدناه؛ سيُحفظ في ملفك الشخصي قبل إتمام الحجز.');
+      return;
+    }
+    if (storedPhone.replace(/\D/g, '').length < 8) {
+      clientPhone = clientPhone.trim().replace(/\s+/g, '');
+      const { data: updatedAuth, error: profileError } = await supabase.auth.updateUser({
+        data: {
+          ...(activeAuthUser.user_metadata || {}),
+          full_name: clientName.trim(),
+          phone: clientPhone
+        }
+      });
+      if (profileError) {
+        setClientAuthMessage('تعذر حفظ رقم الهاتف في ملفك الشخصي: ' + profileError.message);
+        return;
+      }
+      const updatedUser = updatedAuth.user || activeAuthUser;
+      setAuthUser(updatedUser);
+      setClientSession({
+        id: updatedUser.id,
+        email: updatedUser.email || '',
+        full_name: updatedUser.user_metadata?.full_name || clientName.trim(),
+        phone: updatedUser.user_metadata?.phone || clientPhone
+      });
     }
     if (!date) return alert('يرجى اختيار تاريخ الموعد.');
     if (isSelectedDateClosed) return alert('المحل مغلق في هذا التاريخ. يرجى اختيار يوم آخر.');
@@ -1353,7 +1374,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     );
   }
   return (
-    <div className="card-modern booking-page max-w-6xl mx-auto px-4 sm:px-6 pb-28" style={{ ...pageFont, maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
+    <div className="card-modern booking-page max-w-6xl mx-auto px-4 sm:px-6 pb-28" style={{ ...pageFont, width: '100%', maxWidth: 'none', margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
 
       <header className="booking-hero">
         <div className="booking-hero__heading">
@@ -2042,6 +2063,21 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
                   تغيير الحساب
                 </button>
               </div>
+            )}
+            {authUser && String(authUser.user_metadata?.phone || '').replace(/\D/g, '').length < 8 && (
+              <label style={{ display: 'block', margin: '0 0 12px', fontSize: 12, fontWeight: 700, color: '#334155' }}>
+                رقم الهاتف والواتساب *
+                <input
+                  type="tel"
+                  autoComplete="tel"
+                  required
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  className="input-modern"
+                  style={{ marginTop: 5, background: '#ffffff' }}
+                  placeholder="06XXXXXXXX"
+                />
+              </label>
             )}
             {paymentList.length > 0 && (
               <div style={{ marginTop: 6, marginBottom: 14 }}>

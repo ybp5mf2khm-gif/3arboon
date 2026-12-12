@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import { preCacheTranslations } from './i18n.js';
+import { fetchProviderStaff } from './staffRepository.js';
 
 export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, onStaffUpdated }) {
   const [staffList, setStaffList] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
 
@@ -26,17 +28,17 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
 
   const fetchStaff = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('staff')
-      .select('*')
-      .eq('project_id', projectId)
-      .order('created_at', { ascending: true });
-
-    if (!error && data) {
-      setStaffList(data);
-      if (onStaffUpdated) onStaffUpdated(data);
+    try {
+      const { data, error } = await fetchProviderStaff(projectId);
+      if (error) throw error;
+      setStaffList(data || []);
+      setLoadError('');
+      if (onStaffUpdated) onStaffUpdated(data || []);
+    } catch (error) {
+      setLoadError('تعذر تحميل فريق العمل: ' + error.message);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const handleAddStaff = async (e) => {
@@ -66,7 +68,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
         p_pin: pinCode
       });
       if (pinError) {
-        await supabase.from('staff').delete().eq('id', insertedStaff.id);
+        await supabase.from('staff').delete().eq('id', insertedStaff.id).eq('project_id', projectId);
         alert('تعذر حفظ رمز الأخصائي: ' + pinError.message);
       } else {
         preCacheTranslations([name.trim(), specialty.trim()]);
@@ -105,18 +107,25 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
 
   const toggleActiveStatus = async (staff) => {
     const updatedStatus = !staff.is_active;
-    const updatedList = staffList.map((item) =>
-      item.id === staff.id ? { ...item, is_active: updatedStatus } : item
-    );
-    setStaffList(updatedList);
-
-    await supabase.from('staff').update({ is_active: updatedStatus }).eq('id', staff.id);
-    if (onStaffUpdated) onStaffUpdated(updatedList);
+    const { error } = await supabase
+      .from('staff')
+      .update({ is_active: updatedStatus })
+      .eq('id', staff.id)
+      .eq('project_id', projectId);
+    if (error) {
+      alert('تعذر تحديث حالة الأخصائي: ' + error.message);
+      return;
+    }
+    await fetchStaff();
   };
 
   const handleDeleteStaff = async (id) => {
     if (!window.confirm('هل أنت متأكد من حذف هذا الأخصائي؟ ستبقى حجوزاته السابقة محفوظة.')) return;
-    await supabase.from('staff').delete().eq('id', id);
+    const { error } = await supabase.from('staff').delete().eq('id', id).eq('project_id', projectId);
+    if (error) {
+      alert('تعذر حذف الأخصائي: ' + error.message);
+      return;
+    }
     await fetchStaff();
   };
 
@@ -207,6 +216,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: 18 }}>
+          {loadError && <p role="alert" style={{ color: '#b91c1c', fontSize: 12 }}>{loadError}</p>}
           {!showAddForm ? (
             <button
               type="button"
