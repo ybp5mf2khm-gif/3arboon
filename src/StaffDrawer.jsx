@@ -51,7 +51,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
 
     const { data: insertedStaff, error } = await supabase.from('staff').insert([
       {
-        project_id: projectId,
+        provider_id: projectId,
         name: name.trim(),
         specialty: specialty.trim() || null,
         work_start: workStart,
@@ -68,7 +68,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
         p_pin: pinCode
       });
       if (pinError) {
-        await supabase.from('staff').delete().eq('id', insertedStaff.id).eq('project_id', projectId);
+        await supabase.from('staff').delete().eq('id', insertedStaff.id).eq('provider_id', projectId);
         alert('تعذر حفظ رمز الأخصائي: ' + pinError.message);
       } else {
         preCacheTranslations([name.trim(), specialty.trim()]);
@@ -111,7 +111,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
       .from('staff')
       .update({ is_active: updatedStatus })
       .eq('id', staff.id)
-      .eq('project_id', projectId);
+      .eq('provider_id', projectId);
     if (error) {
       alert('تعذر تحديث حالة الأخصائي: ' + error.message);
       return;
@@ -121,7 +121,7 @@ export default function StaffDrawer({ isOpen, onClose, projectId, projectSlug, o
 
   const handleDeleteStaff = async (id) => {
     if (!window.confirm('هل أنت متأكد من حذف هذا الأخصائي؟ ستبقى حجوزاته السابقة محفوظة.')) return;
-    const { error } = await supabase.from('staff').delete().eq('id', id).eq('project_id', projectId);
+    const { error } = await supabase.from('staff').delete().eq('id', id).eq('provider_id', projectId);
     if (error) {
       alert('تعذر حذف الأخصائي: ' + error.message);
       return;
