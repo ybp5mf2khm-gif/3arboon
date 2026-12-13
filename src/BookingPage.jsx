@@ -406,7 +406,7 @@ if (parsed.client_phone) {
     supabase
       .from('staff')
       .select('*')
-      .eq('project_id', provider.id)
+     .eq('provider_id', provider.id)
       .eq('is_active', true)
       .order('created_at', { ascending: true })
       .then(({ data }) => {
