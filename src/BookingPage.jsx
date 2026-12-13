@@ -121,12 +121,14 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
             const [hh, mm] = parsed.time.split(':');
             handleDropdownTimeChange(hh, mm);
           }
-          if (parsed.client_name && typeof setClientName === 'function') {
-            setClientName(parsed.client_name);
-          }
-          if (parsed.client_phone && typeof setClientPhone === 'function') {
-            setClientPhone(parsed.client_phone);
-          }
+         // استبدل setClientName و setClientPhone بـ setName و setPhone:
+if (parsed.client_name) {
+  setName(parsed.client_name);
+}
+if (parsed.client_phone) {
+  setPhone(parsed.client_phone);
+}
+
 
           setVoiceSummary(parsed.summary || 'تم تعبئة بيانات الحجز من طلبك الصوتي بنجاح.');
         } catch (err) {
@@ -992,7 +994,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
           client_phone: clientPhone,
           booking_date: date,
           booking_time: time,
-          staff_id: finalStaffObj && !finalStaffObj.provider_staff_member ? finalStaffObj.id : null,
+          staff_id: finalStaffObj ? finalStaffObj.id : null,
           staff_name: finalStaffObj ? finalStaffObj.name : null,
           receipt_url: receiptPublicUrl,
           reschedule_token: rescheduleToken,
