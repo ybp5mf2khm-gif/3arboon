@@ -1,3 +1,5 @@
+- Always follow the exact table and column names defined in schema.sql. Never create new tables or rename columns unless explicitly requested.
+
 # Project Permanent Rules / قواعد المشروع الدائمة
 
 ## Arabic / العربية
