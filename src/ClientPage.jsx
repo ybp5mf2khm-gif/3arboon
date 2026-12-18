@@ -550,9 +550,9 @@ export default function ClientPage({ onBack }) {
           {authMessage && <p role="status" style={{ margin: '10px 0 0', color: '#475569', fontSize: 12 }}>{authMessage}</p>}
 
           <div style={{ display: 'flex', gap: 10, marginTop: 16, position: 'relative', zIndex: 1 }}>
-            <div style={{ flex: 1, background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 16, padding: '10px', textAlign: 'center' }}>
-              <div style={{ fontSize: 18, fontWeight: 900, color: '#111827' }}>{myBookings.length}</div>
-              <div style={{ fontSize: 11, color: '#6b7280' }}>إجمالي الحجوزات</div>
+            <div style={{ flex: 1, background: 'rgba(148, 163, 184, 0.15)', border: '1px solid rgba(148, 163, 184, 0.28)', borderRadius: 16, padding: '10px', textAlign: 'center' }}>
+              <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text)' }}>{myBookings.length}</div>
+              <div style={{ fontSize: 11, color: 'var(--muted)' }}>إجمالي الحجوزات</div>
             </div>
             <div style={{ flex: 1, background: '#f0fdf4', border: '1px solid #dcfce7', borderRadius: 16, padding: '10px', textAlign: 'center' }}>
               <div style={{ fontSize: 18, fontWeight: 900, color: '#15803d' }}>{confirmedCount}</div>
@@ -691,11 +691,11 @@ export default function ClientPage({ onBack }) {
                         onClick={() => { window.location.href = '/?p=' + prov.slug; }}
                         style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit' }}
                       >
-                        <div style={{ height: 190, background: 'linear-gradient(135deg, #ede9fe, #fce7f3)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
+                        <div style={{ width: '100%', height: 160, background: 'linear-gradient(135deg, #ede9fe, #fce7f3)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                           {prov.logo_url ? (
-                            <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: 160, objectFit: 'cover', flexShrink: 0 }} />
                           ) : (
-                            <span style={{ fontSize: 54, fontWeight: 900, color: '#6d28d9' }}>{firstLetter}</span>
+                            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: 18, background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>{firstLetter}</span>
                           )}
                         </div>
                         <div style={{ padding: 16 }}>
@@ -729,7 +729,15 @@ export default function ClientPage({ onBack }) {
                   {favoriteOffers.map((prov) => (
                     <article key={prov.id} className="card-modern" style={{ overflow: 'hidden' }}>
                       <button type="button" onClick={() => { window.location.href = '/?p=' + prov.slug; }} style={{ width: '100%', border: 0, background: 'transparent', padding: 0, textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
-                        <img src={prov.logo_url || ''} alt={prov.business_name} style={{ width: '100%', height: 180, objectFit: 'cover', background: '#ede9fe' }} />
+                        {prov.logo_url ? (
+                          <img src={prov.logo_url} alt={prov.business_name} style={{ display: 'block', width: '100%', height: 160, objectFit: 'cover', flexShrink: 0, background: '#ede9fe' }} />
+                        ) : (
+                          <div style={{ width: '100%', height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #ede9fe, #fce7f3)' }}>
+                            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: 18, background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>
+                              {String(prov.business_name || 'ع').trim().charAt(0)}
+                            </span>
+                          </div>
+                        )}
                         <div style={{ padding: 16 }}>
                           <strong>{prov.business_name}</strong>
                           <div style={{ color: '#64748b', fontSize: 12, marginTop: 5 }}>{prov.city || 'المغرب'} · {(prov.services || []).slice(0, 2).map((service) => service.title).join('، ')}</div>
@@ -743,13 +751,13 @@ export default function ClientPage({ onBack }) {
             </div>
           ) : (
             <div>
-              <div role="tablist" aria-label="تصنيف المواعيد" style={{ display: 'flex', gap: 8, padding: 5, marginBottom: 16, background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 999 }}>
+              <div role="tablist" aria-label="تصنيف المواعيد" style={{ display: 'flex', gap: 8, padding: 5, marginBottom: 16, background: 'rgba(148, 163, 184, 0.15)', border: '1px solid rgba(148, 163, 184, 0.28)', borderRadius: 999 }}>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={bookingTab === 'upcoming'}
                   onClick={() => setBookingTab('upcoming')}
-                  style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 999, padding: '10px 12px', background: bookingTab === 'upcoming' ? '#ffffff' : 'transparent', color: bookingTab === 'upcoming' ? '#111827' : '#6b7280', boxShadow: bookingTab === 'upcoming' ? '0 1px 3px rgba(17,24,39,.12)' : 'none', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}
+                  style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 999, padding: '10px 12px', background: bookingTab === 'upcoming' ? 'rgba(99, 102, 241, 0.12)' : 'transparent', color: bookingTab === 'upcoming' ? 'var(--text)' : 'var(--muted)', boxShadow: bookingTab === 'upcoming' ? '0 1px 3px rgba(17,24,39,.12)' : 'none', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}
                 >
                   المواعيد القادمة ({upcomingBookings.length})
                 </button>
@@ -758,7 +766,7 @@ export default function ClientPage({ onBack }) {
                   role="tab"
                   aria-selected={bookingTab === 'past'}
                   onClick={() => setBookingTab('past')}
-                  style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 999, padding: '10px 12px', background: bookingTab === 'past' ? '#ffffff' : 'transparent', color: bookingTab === 'past' ? '#111827' : '#6b7280', boxShadow: bookingTab === 'past' ? '0 1px 3px rgba(17,24,39,.12)' : 'none', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}
+                  style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 999, padding: '10px 12px', background: bookingTab === 'past' ? 'rgba(99, 102, 241, 0.12)' : 'transparent', color: bookingTab === 'past' ? 'var(--text)' : 'var(--muted)', boxShadow: bookingTab === 'past' ? '0 1px 3px rgba(17,24,39,.12)' : 'none', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}
                 >
                   المواعيد السابقة ({pastBookings.length})
                 </button>
@@ -900,8 +908,8 @@ export default function ClientPage({ onBack }) {
                         )}
                       </div>
                       {canManageBooking && rescheduleId === b.id && (
-                        <div style={{ marginTop: 10, padding: 12, background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 14 }}>
-                          <div style={{ fontSize: 12, fontWeight: 800, color: '#374151', marginBottom: 8 }}>
+                        <div style={{ marginTop: 10, padding: 12, background: 'rgba(148, 163, 184, 0.15)', border: '1px solid rgba(148, 163, 184, 0.28)', borderRadius: 14 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
                             اختر التاريخ والساعة الجديدة:
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, marginBottom: 8 }}>
@@ -911,14 +919,14 @@ export default function ClientPage({ onBack }) {
                               value={newBookingDate}
                               onChange={(e) => setNewBookingDate(e.target.value)}
                               className="input-modern"
-                              style={{ minWidth: 0, background: '#ffffff', padding: 8, fontSize: 12.5, borderRadius: 12 }}
+                              style={{ minWidth: 0, background: 'rgba(99, 102, 241, 0.12)', color: 'var(--text)', padding: 8, fontSize: 12.5, borderRadius: 12 }}
                             />
                             <input
                               type="time"
                               value={newBookingTime}
                               onChange={(e) => setNewBookingTime(e.target.value)}
                               className="input-modern"
-                              style={{ minWidth: 0, background: '#ffffff', padding: 8, fontSize: 12.5, direction: 'ltr', borderRadius: 12 }}
+                              style={{ minWidth: 0, background: 'rgba(99, 102, 241, 0.12)', color: 'var(--text)', padding: 8, fontSize: 12.5, direction: 'ltr', borderRadius: 12 }}
                             />
                           </div>
                           <button

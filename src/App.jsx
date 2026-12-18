@@ -514,9 +514,10 @@ export default function App() {
 
       {(slug || userRole !== null) && (
         <div style={{
-          maxWidth: 470,
+          width: '100%',
+          maxWidth: '100%',
           margin: '12px auto 0',
-          padding: '10px 16px',
+          padding: '10px clamp(16px, 4vw, 32px)',
           background: '#ffffff',
           borderTopLeftRadius: 20,
           borderTopRightRadius: 20,
