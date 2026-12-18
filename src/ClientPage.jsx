@@ -664,7 +664,7 @@ export default function ClientPage({ onBack }) {
               ) : (
                 <div
                   className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
-                  style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20 }}
+                  style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gridAutoRows: '1fr', gap: 20 }}
                 >
                 {offers.map((prov) => {
                   const mapsUrl = getMapsLink(prov);
@@ -676,7 +676,7 @@ export default function ClientPage({ onBack }) {
                   const favorite = favorites.has(String(prov.id));
 
                   return (
-                    <article key={prov.id} className="card-modern card-modern-hover" style={{ position: 'relative', overflow: 'hidden', minWidth: 0 }}>
+                    <article key={prov.id} className="card-modern card-modern-hover" style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', minWidth: 0 }}>
                       <button
                         type="button"
                         aria-label={favorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
@@ -689,16 +689,16 @@ export default function ClientPage({ onBack }) {
                       <button
                         type="button"
                         onClick={() => { window.location.href = '/?p=' + prov.slug; }}
-                        style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit' }}
+                        style={{ display: 'flex', flex: 1, flexDirection: 'column', width: '100%', padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit' }}
                       >
-                        <div style={{ width: '100%', height: 160, background: 'linear-gradient(135deg, #ede9fe, #fce7f3)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                        <div style={{ width: '100%', height: '160px', flexShrink: 0, background: 'linear-gradient(135deg, #ede9fe, #fce7f3)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                           {prov.logo_url ? (
-                            <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: 160, objectFit: 'cover', flexShrink: 0 }} />
+                            <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
                           ) : (
-                            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: 18, background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>{firstLetter}</span>
+                            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: '50%', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>{firstLetter}</span>
                           )}
                         </div>
-                        <div style={{ padding: 16 }}>
+                        <div style={{ flex: 1, padding: 16 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                             <strong style={{ fontSize: 16, fontWeight: 900 }}>{prov.business_name}</strong>
                             <span style={{ color: '#d97706', fontWeight: 800, whiteSpace: 'nowrap' }}>★ {ratingAverage}</span>
@@ -725,25 +725,31 @@ export default function ClientPage({ onBack }) {
                   لم تضف أي محل إلى مفضلتك بعد.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20 }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gridAutoRows: '1fr', gap: 20 }}>
                   {favoriteOffers.map((prov) => (
-                    <article key={prov.id} className="card-modern" style={{ overflow: 'hidden' }}>
-                      <button type="button" onClick={() => { window.location.href = '/?p=' + prov.slug; }} style={{ width: '100%', border: 0, background: 'transparent', padding: 0, textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
-                        {prov.logo_url ? (
-                          <img src={prov.logo_url} alt={prov.business_name} style={{ display: 'block', width: '100%', height: 160, objectFit: 'cover', flexShrink: 0, background: '#ede9fe' }} />
-                        ) : (
-                          <div style={{ width: '100%', height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #ede9fe, #fce7f3)' }}>
-                            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: 18, background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>
+                    <article key={prov.id} className="card-modern" style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+                      <button type="button" onClick={() => { window.location.href = '/?p=' + prov.slug; }} style={{ display: 'flex', flex: 1, flexDirection: 'column', width: '100%', border: 0, background: 'transparent', padding: 0, textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
+                        <div style={{ width: '100%', height: '160px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: 'linear-gradient(135deg, #ede9fe, #fce7f3)' }}>
+                          {prov.logo_url ? (
+                            <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: '50%', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>
                               {String(prov.business_name || 'ع').trim().charAt(0)}
                             </span>
-                          </div>
-                        )}
-                        <div style={{ padding: 16 }}>
+                          )}
+                        </div>
+                        <div style={{ flex: 1, padding: 16 }}>
                           <strong>{prov.business_name}</strong>
-                          <div style={{ color: '#64748b', fontSize: 12, marginTop: 5 }}>{prov.city || 'المغرب'} · {(prov.services || []).slice(0, 2).map((service) => service.title).join('، ')}</div>
+                          <div style={{ color: '#64748b', fontSize: 12, marginTop: 5 }}>{prov.city || 'المغرب'}</div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>
+                            {(prov.services || []).slice(0, 3).map((service) => (
+                              <span key={service.id} style={{ padding: '5px 8px', borderRadius: 999, background: '#f5f3ff', color: '#5b21b6', fontSize: 11.5, fontWeight: 700 }}>{service.title}</span>
+                            ))}
+                            {(prov.services || []).length === 0 && <span style={{ color: '#64748b', fontSize: 12 }}>خدمات متنوعة</span>}
+                          </div>
                         </div>
                       </button>
-                      <button type="button" onClick={() => toggleFavorite(prov.id)} style={{ margin: '0 16px 16px', border: 'none', background: '#fff1f2', color: '#be123c', borderRadius: 10, padding: '8px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>إزالة من المفضلة</button>
+                      <button type="button" onClick={() => toggleFavorite(prov.id)} style={{ alignSelf: 'flex-start', margin: '0 16px 16px', border: 'none', background: '#fff1f2', color: '#be123c', borderRadius: 10, padding: '8px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>إزالة من المفضلة</button>
                     </article>
                   ))}
                 </div>

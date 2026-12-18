@@ -1194,8 +1194,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   };
 
   const sectionCard = {
-    background: '#f9fafb',
-    border: '1px solid #e5e7eb',
+    background: 'var(--surface-soft)',
+    border: '1px solid var(--border)',
     borderRadius: 16,
     padding: 16,
     marginBottom: 14
@@ -1620,7 +1620,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 </button>
               </div>
               {statsAdvice ? (
-                <div style={{ background: '#ffffff', padding: 12, borderRadius: 10, fontSize: 13, color: '#1e293b', lineHeight: 1.7, whiteSpace: 'pre-line', border: '1px solid #c7d2fe' }}>
+                <div style={{ background: 'var(--surface)', padding: 12, borderRadius: 10, fontSize: 13, color: '#1e293b', lineHeight: 1.7, whiteSpace: 'pre-line', border: '1px solid var(--border)' }}>
                   {statsAdvice}
                 </div>
               ) : (
@@ -2602,8 +2602,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                     padding: '10px 12px',
                     fontSize: 12.5,
                     color: '#4f46e5',
-                    borderColor: '#c7d2fe',
-                    background: '#ffffff',
+                    borderColor: 'var(--border)',
+                    background: 'var(--surface)',
                     boxSizing: 'border-box',
                     cursor: scanningMenuImg ? 'wait' : 'pointer'
                   }}
@@ -2622,7 +2622,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
               {suggestedServices.length > 0 && (
                 <div style={{ marginTop: 12 }}>
                   {suggestedServices.map((srv, idx) => (
-                    <div key={idx} style={{ background: '#ffffff', border: '1px solid #c7d2fe', borderRadius: 10, padding: 10, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <div key={idx} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 10, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                       <div style={{ fontSize: 12 }}>
                         <strong style={{ display: 'block', color: '#0f172a', fontSize: 13 }}>{srv.title}</strong>
                         <span style={{ color: '#64748b' }}>
@@ -2687,7 +2687,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   هوية المشروع والموقع الجغرافي
                 </strong>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, background: '#ffffff', padding: 10, borderRadius: 12, border: '1px solid #cbd5e1' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, background: 'var(--surface)', padding: 10, borderRadius: 12, border: '1px solid var(--border)' }}>
                   {logoUrl ? (
                     <img src={logoUrl} alt="Logo" style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', border: '2px solid #4f46e5' }} />
                   ) : (
@@ -2815,7 +2815,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
               <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>الحسابات البنكية وطرق الدفع</strong>
                 {paymentMethods.map((pm, idx) => (
-                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '9px 12px', borderRadius: 10, border: '1px solid #cbd5e1', marginBottom: 8 }}>
+                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface)', padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border)', marginBottom: 8 }}>
                     <div style={{ fontSize: 13 }}>
                       <strong>{pm.bank}</strong>: <span style={{ direction: 'ltr', display: 'inline-block', fontFamily: 'monospace' }}>{pm.account}</span>
                     </div>
@@ -2881,7 +2881,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 </label>
 
                 {hasBreak && (
-                  <div style={{ display: 'flex', gap: 10, marginTop: 10, background: '#ffffff', padding: 10, borderRadius: 12, border: '1px solid #c7d2fe' }}>
+                  <div style={{ display: 'flex', gap: 10, marginTop: 10, background: 'var(--surface)', padding: 10, borderRadius: 12, border: '1px solid var(--border)' }}>
                     <div style={{ flex: 1 }}>
                       <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b', display: 'block', marginBottom: 3 }}>بداية الاستراحة</label>
                       <select style={{ ...inputStyle, margin: 0, direction: 'ltr', textAlign: 'center' }} value={breakStart} onChange={(e) => setBreakStart(e.target.value)}>
