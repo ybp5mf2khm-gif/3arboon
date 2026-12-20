@@ -38,6 +38,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [sessionVerified, setSessionVerified] = useState(false);
   const [sessionError, setSessionError] = useState('');
   const [tab, setTab] = useState('bookings');
+  const [activeSection, setActiveSection] = useState('bookings');
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const [deposit, setDeposit] = useState('');
@@ -677,6 +678,11 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     setTimeout(() => setCopied(false), 2500);
   };
 
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) alert('تعذر تسجيل الخروج: ' + error.message);
+  };
+
   const handleShareWhatsApp = async () => {
     const textMsg = 'يمكنك حجز موعدك في ' + provider.business_name + ' مباشرة عبر الرابط التالي:\n' + bookingLink;
     if (navigator.share) {
@@ -1202,24 +1208,24 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   };
 
   const primaryBtn = {
-    background: '#111827',
+    background: '#4f46e5',
     color: '#ffffff',
-    border: 'none',
+    border: '1px solid #4f46e5',
     borderRadius: 999,
     padding: '10px 14px',
     fontWeight: 800,
     fontSize: 13,
     cursor: 'pointer',
     fontFamily: 'inherit',
-    boxShadow: '0 4px 12px rgba(17, 24, 39, 0.12)',
+    boxShadow: 'none',
     transition: 'transform 0.16s ease, box-shadow 0.16s ease'
   };
 
   const secondaryBtn = {
-    background: '#ffffff',
-    color: '#1e293b',
-    border: '1.5px solid #e2e8f0',
-    borderRadius: 12,
+    background: 'rgba(148, 163, 184, 0.14)',
+    color: 'var(--text)',
+    border: '1px solid rgba(148, 163, 184, 0.24)',
+    borderRadius: 999,
     padding: '8px 12px',
     fontWeight: 700,
     fontSize: 12,
@@ -1407,162 +1413,369 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     { label: 'الحجوزات القادمة', value: upcomingBookingsCount, detail: 'مؤكدة وغير منتهية' },
     { label: 'إجمالي الخدمات', value: services.length, detail: 'خدمات منشورة' }
   ];
+  const pendingBookingsCount = bookings.filter((booking) => booking.status === 'pending').length;
+  const navigationItems = [
+    { id: 'bookings', label: 'الحجوزات', icon: '◷' },
+    { id: 'services', label: 'الخدمات', icon: '◇' },
+    { id: 'staff', label: 'الفريق', icon: '♙' },
+    { id: 'reports', label: 'التقارير', icon: '▤' },
+    { id: 'settings', label: 'الإعدادات', icon: '⚙' }
+  ];
 
   return (
-    <div className="card-modern dashboard-page" style={{ ...pageFont, width: '100%', maxWidth: 'none', margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', background: '#f9fafb' }}>
-      <div className="dashboard-header">
-        <div>
-          <span className="dashboard-header__eyebrow">لوحة إدارة الأعمال</span>
-          <h3>
-            {provider.business_name}
-          </h3>
+    <div className="card-modern dashboard-page dashboard-shell" style={{ ...pageFont, display: 'flex', width: '100%', maxWidth: 'none', minHeight: '100vh', margin: 0, overflow: 'visible', borderRadius: 0, border: 'none', background: '#f8fafc' }}>
+      <style>{`
+        .dashboard-shell .dashboard-sidebar {
+          position: sticky;
+          top: 0;
+          align-self: flex-start;
+          display: flex;
+          flex: 0 0 84px;
+          flex-direction: column;
+          align-items: center;
+          width: 84px;
+          height: 100vh;
+          box-sizing: border-box;
+          padding: 18px 8px;
+          border-inline-end: 1px solid rgba(255,255,255,0.08);
+          background: #0f172a;
+          color: #e2e8f0;
+          z-index: 20;
+        }
+        .dashboard-shell .dashboard-sidebar__brand {
+          display: grid;
+          place-items: center;
+          width: 42px;
+          height: 42px;
+          margin-bottom: 26px;
+          border-radius: 14px;
+          background: #4f46e5;
+          color: #fff;
+          font-size: 19px;
+          font-weight: 900;
+        }
+        .dashboard-shell .dashboard-rail-nav {
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          align-items: center;
+          gap: 10px;
+          width: 100%;
+        }
+        .dashboard-shell .dashboard-rail-item,
+        .dashboard-shell .dashboard-rail-action {
+          position: relative;
+          display: flex !important;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          width: 100%;
+          min-height: 58px;
+          padding: 6px 2px !important;
+          border: 0;
+          border-radius: 13px !important;
+          background: transparent;
+          color: #94a3b8;
+          font: inherit;
+          font-size: 10px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .dashboard-shell .dashboard-rail-item[aria-current="page"] {
+          background: rgba(99,102,241,0.2);
+          color: #fff;
+        }
+        .dashboard-shell .dashboard-rail-item__icon,
+        .dashboard-shell .dashboard-rail-action__icon {
+          font-size: 20px;
+          line-height: 1;
+        }
+        .dashboard-shell .dashboard-rail-item__badge {
+          position: absolute;
+          top: 2px;
+          inset-inline-start: 8px;
+          min-width: 16px;
+          padding: 1px 4px;
+          border-radius: 999px;
+          background: #4f46e5;
+          color: #fff;
+          font-size: 9px;
+          line-height: 1.4;
+        }
+        .dashboard-shell .dashboard-rail-actions {
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+          width: 100%;
+          padding-top: 12px;
+          border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .dashboard-shell .dashboard-main {
+          flex: 1;
+          min-width: 0;
+        }
+        .dashboard-shell .dashboard-workspace {
+          width: 100%;
+          max-width: 1150px;
+          margin: 0 auto;
+          padding: 24px;
+          padding-bottom: 84px;
+          box-sizing: border-box;
+        }
+        .dashboard-shell .dashboard-mobile-nav {
+          display: none;
+        }
+        .dashboard-shell .btn-modern-primary,
+        .dashboard-shell .btn-modern-accent {
+          border-color: #4f46e5 !important;
+          background: #4f46e5 !important;
+          color: #fff !important;
+        }
+        .dashboard-shell .btn-modern-secondary {
+          border-color: rgba(148,163,184,0.24) !important;
+          background: rgba(148,163,184,0.14) !important;
+          color: #334155 !important;
+        }
+        :root[data-theme="dark"] .dashboard-shell .btn-modern-secondary {
+          color: #e2e8f0 !important;
+        }
+        @media (max-width: 767px) {
+          .dashboard-shell .dashboard-sidebar {
+            display: none;
+          }
+          .dashboard-shell .dashboard-mobile-nav {
+            position: fixed;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 50;
+            display: flex;
+            justify-content: space-around;
+            gap: 2px;
+            padding: 7px 6px calc(7px + env(safe-area-inset-bottom));
+            border-top: 1px solid rgba(255,255,255,0.1);
+            background: #0f172a;
+          }
+          .dashboard-shell .dashboard-mobile-nav .dashboard-rail-item {
+            flex: 1 1 0 !important;
+            min-width: 0;
+            min-height: 54px;
+            color: #94a3b8;
+            font-size: 10px;
+          }
+          .dashboard-shell .dashboard-mobile-nav .dashboard-rail-item[aria-current="page"] {
+            background: rgba(99,102,241,0.2);
+            color: #fff;
+          }
+          .dashboard-shell .dashboard-mobile-nav .dashboard-rail-item__icon {
+            font-size: 19px;
+          }
+          .dashboard-shell .dashboard-workspace {
+            padding: 18px 14px 84px;
+          }
+        }
+      `}</style>
+      <aside className="dashboard-sidebar" aria-label="التنقل الرئيسي">
+        <div className="dashboard-sidebar__brand" aria-hidden="true">
+          {String(provider.business_name || 'ع').charAt(0)}
         </div>
-
-        {logoUrl ? (
-          <img src={logoUrl} alt="Logo" />
-        ) : (
-          <div className="dashboard-header__avatar">
-            {String(provider.business_name || 'ع').charAt(0)}
-          </div>
-        )}
-      </div>
-
-      <div style={{ padding: 18 }}>
-        <SubscriptionBanner provider={provider} onUpgradeClick={() => setTab('premium')} />
-
-        <section className="dashboard-stats" aria-label="ملخص لوحة التحكم">
-          {dashboardStats.map((stat) => (
-            <article key={stat.label} className="dashboard-stat-card">
-              <span>{stat.label}</span>
-              <strong>{stat.value}</strong>
-              <small>{stat.detail}</small>
-            </article>
+        <nav className="dashboard-rail-nav">
+          {navigationItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="dashboard-rail-item"
+              onClick={() => {
+                setActiveSection(item.id);
+                setTab(item.id);
+              }}
+              aria-current={activeSection === item.id ? 'page' : undefined}
+              aria-label={item.label}
+              title={item.label}
+            >
+              <span className="dashboard-rail-item__icon" aria-hidden="true">{item.icon}</span>
+              <span>{item.label}</span>
+              {item.id === 'bookings' && pendingBookingsCount > 0 && (
+                <span className="dashboard-rail-item__badge">{pendingBookingsCount}</span>
+              )}
+            </button>
           ))}
-        </section>
-
-        {/* تنبيهات المواعيد القادمة خلال ساعتين */}
-        {upcomingReminders.length > 0 && (
-          <div className="timeline-reminders" style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 18, padding: 14, marginBottom: 14 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#92400e', marginBottom: 8 }}>
-              مواعيد قريبة (خلال ساعتين)
-            </div>
-            {upcomingReminders.map((rem) => (
-              <div key={rem.id} className="timeline-card" style={{ background: '#ffffff', border: '1px solid #fef3c7', borderRadius: 14, padding: 12, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <div style={{ fontSize: 13 }}>
-                  <strong style={{ color: '#0f172a' }}>{rem.client_name}</strong>
-                  <div style={{ color: '#64748b', fontSize: 12 }}>{rem.booking_date} · الساعة {rem.booking_time}</div>
-                </div>
-                <button
-                  type="button"
-                  disabled={updatingId === rem.id}
-                  onClick={() => handleSendReminder(rem, false)}
-                  className="timeline-reminder-button"
-                  aria-label={'إرسال تذكير واتساب إلى ' + rem.client_name}
-                  title="تذكير عبر واتساب"
-                >
-                  {updatingId === rem.id ? '…' : '↗'}
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* تذكير ذكي لمواعيد الغد المؤكدة (مع رابط الموقع) */}
-        {tomorrowBookings.length > 0 && (
-          <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
-                تذكير مواعيد الغد ({tomorrowBookings.length})
-              </span>
-              <span style={{ fontSize: 11, color: '#4f46e5', fontWeight: 700, fontFamily: 'monospace' }}>
-                {tomorrowIso}
-              </span>
-            </div>
-            {tomorrowBookings.map((tm) => (
-              <div key={tm.id} className="timeline-card" style={{ background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <div style={{ fontSize: 13 }}>
-                  <strong style={{ color: '#0f172a' }}>{tm.client_name}</strong>
-                  <div style={{ color: '#64748b', fontSize: 12 }}>الساعة: {tm.booking_time}</div>
-                </div>
-                <a
-                  href={getTomorrowReminderUrl(tm)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="timeline-reminder-button"
-                  aria-label={'إرسال تذكير واتساب إلى ' + tm.client_name}
-                  title="تذكير عبر واتساب"
-                >
-                  ↗
-                </a>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="dashboard-booking-link">
-          <span className="dashboard-booking-link__label">رابط الحجز</span>
-          <span className="dashboard-booking-link__url" title={bookingLink}>{bookingLink}</span>
-          <button type="button" onClick={handleCopyLink} aria-label="نسخ رابط الحجز" title={copied ? 'تم النسخ' : 'نسخ الرابط'}>
-            {copied ? '✓' : '⧉'}
+        </nav>
+        <div className="dashboard-rail-actions">
+          <button type="button" className="dashboard-rail-action" onClick={handleCopyLink} aria-label="نسخ رابط المتجر" title="نسخ رابط المتجر">
+            <span className="dashboard-rail-action__icon" aria-hidden="true">⧉</span>
+            <span>نسخ الرابط</span>
           </button>
-          <button type="button" onClick={() => setShowShareModal(true)} aria-label="مشاركة رابط الحجز" title="مشاركة">
-            ↗
-          </button>
-          <button
-            type="button"
-            disabled={generatingPoster}
-            onClick={handleDownloadQrPoster}
-            aria-label="إنشاء QR لرابط الحجز"
-            title={generatingPoster ? 'جاري تجهيز QR' : 'QR'}
-          >
-            {generatingPoster ? '…' : '▦'}
+          <button type="button" className="dashboard-rail-action" onClick={handleLogout} aria-label="خروج" title="خروج">
+            <span className="dashboard-rail-action__icon" aria-hidden="true">↪</span>
+            <span>خروج</span>
           </button>
         </div>
+      </aside>
 
-        {showShareModal && (
-          <div className="dashboard-share-modal" role="presentation" onClick={() => setShowShareModal(false)}>
-            <section className="dashboard-share-modal__panel" role="dialog" aria-modal="true" aria-label="مشاركة رابط الحجز" onClick={(event) => event.stopPropagation()}>
-              <button type="button" className="dashboard-share-modal__close" onClick={() => setShowShareModal(false)} aria-label="إغلاق">×</button>
-              <h3>مشاركة رابط الحجز</h3>
-              <p>{bookingLink}</p>
-              <div className="dashboard-share-modal__actions">
-                <button type="button" onClick={handleShareWhatsApp}>مشاركة الرابط</button>
-                <button type="button" disabled={generatingAd} onClick={handleGenerateAdAI}>
-                  {generatingAd ? 'جاري إنشاء النص...' : 'إنشاء نص ترويجي'}
-                </button>
-              </div>
-              {generatedAd && (
-                <div className="dashboard-share-modal__ad">
-                  <p>{generatedAd}</p>
-                  <button type="button" onClick={handleCopyAd}>{copiedAd ? 'تم النسخ' : 'نسخ النص'}</button>
-                  <a href={buildWhatsAppBaseUrl('') + '?text=' + encodeURIComponent(generatedAd)} target="_blank" rel="noreferrer">إرسال عبر واتساب</a>
+      <div className="dashboard-main">
+        <div className="dashboard-header">
+          <div>
+            <span className="dashboard-header__eyebrow">لوحة إدارة الأعمال</span>
+            <h3>{provider.business_name}</h3>
+          </div>
+
+          {logoUrl ? (
+            <img src={logoUrl} alt="Logo" />
+          ) : (
+            <div className="dashboard-header__avatar">
+              {String(provider.business_name || 'ع').charAt(0)}
+            </div>
+          )}
+        </div>
+
+        <nav className="dashboard-mobile-nav" aria-label="التنقل الرئيسي">
+          {navigationItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="dashboard-rail-item"
+              onClick={() => {
+                setActiveSection(item.id);
+                setTab(item.id);
+              }}
+              aria-current={activeSection === item.id ? 'page' : undefined}
+              aria-label={item.label}
+            >
+              <span className="dashboard-rail-item__icon" aria-hidden="true">{item.icon}</span>
+              <span>{item.label}</span>
+              {item.id === 'bookings' && pendingBookingsCount > 0 && (
+                <span className="dashboard-rail-item__badge">{pendingBookingsCount}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <main className="dashboard-workspace">
+          {activeSection === 'bookings' && (
+            <>
+              <SubscriptionBanner
+                provider={provider}
+                onUpgradeClick={() => {
+                  setActiveSection('settings');
+                  setTab('premium');
+                }}
+              />
+              <section className="dashboard-stats" aria-label="ملخص لوحة التحكم">
+                {dashboardStats.map((stat) => (
+                  <article key={stat.label} className="dashboard-stat-card">
+                    <span>{stat.label}</span>
+                    <strong>{stat.value}</strong>
+                    <small>{stat.detail}</small>
+                  </article>
+                ))}
+              </section>
+
+              {upcomingReminders.length > 0 && (
+                <div className="timeline-reminders" style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 18, padding: 14, marginBottom: 14 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#92400e', marginBottom: 8 }}>
+                    مواعيد قريبة (خلال ساعتين)
+                  </div>
+                  {upcomingReminders.map((rem) => (
+                    <div key={rem.id} className="timeline-card" style={{ background: '#ffffff', border: '1px solid #fef3c7', borderRadius: 14, padding: 12, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div style={{ fontSize: 13 }}>
+                        <strong style={{ color: '#0f172a' }}>{rem.client_name}</strong>
+                        <div style={{ color: '#64748b', fontSize: 12 }}>{rem.booking_date} · الساعة {rem.booking_time}</div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={updatingId === rem.id}
+                        onClick={() => handleSendReminder(rem, false)}
+                        className="timeline-reminder-button"
+                        aria-label={'إرسال تذكير واتساب إلى ' + rem.client_name}
+                        title="تذكير عبر واتساب"
+                      >
+                        {updatingId === rem.id ? '…' : '↗'}
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
-            </section>
-          </div>
-        )}
-        <div className="dashboard-tabs" aria-label=" أقسام لوحة التحكم">
-          {[
-            { id: 'bookings', label: 'المواعيد والحجوزات' },
-            { id: 'services', label: 'الخدمات والأسعار' },
-            { id: 'staff', label: 'فريق العمل' },
-            { id: 'settings', label: 'الإعدادات' }
-          ].map((item) => {
-            const isActive = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
 
-        {tab === 'staff' && (
+              {tomorrowBookings.length > 0 && (
+                <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
+                      تذكير مواعيد الغد ({tomorrowBookings.length})
+                    </span>
+                    <span style={{ fontSize: 11, color: '#4f46e5', fontWeight: 700, fontFamily: 'monospace' }}>
+                      {tomorrowIso}
+                    </span>
+                  </div>
+                  {tomorrowBookings.map((tm) => (
+                    <div key={tm.id} className="timeline-card" style={{ background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 12, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div style={{ fontSize: 13 }}>
+                        <strong style={{ color: '#0f172a' }}>{tm.client_name}</strong>
+                        <div style={{ color: '#64748b', fontSize: 12 }}>الساعة: {tm.booking_time}</div>
+                      </div>
+                      <a
+                        href={getTomorrowReminderUrl(tm)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="timeline-reminder-button"
+                        aria-label={'إرسال تذكير واتساب إلى ' + tm.client_name}
+                        title="تذكير عبر واتساب"
+                      >
+                        ↗
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="dashboard-booking-link">
+                <span className="dashboard-booking-link__label">رابط الحجز</span>
+                <span className="dashboard-booking-link__url" title={bookingLink}>{bookingLink}</span>
+                <button type="button" onClick={handleCopyLink} aria-label="نسخ رابط الحجز" title={copied ? 'تم النسخ' : 'نسخ الرابط'}>
+                  {copied ? '✓' : '⧉'}
+                </button>
+                <button type="button" onClick={() => setShowShareModal(true)} aria-label="مشاركة رابط الحجز" title="مشاركة">
+                  ↗
+                </button>
+                <button
+                  type="button"
+                  disabled={generatingPoster}
+                  onClick={handleDownloadQrPoster}
+                  aria-label="إنشاء QR لرابط الحجز"
+                  title={generatingPoster ? 'جاري تجهيز QR' : 'QR'}
+                >
+                  {generatingPoster ? '…' : '▦'}
+                </button>
+              </div>
+
+              {showShareModal && (
+                <div className="dashboard-share-modal" role="presentation" onClick={() => setShowShareModal(false)}>
+                  <section className="dashboard-share-modal__panel" role="dialog" aria-modal="true" aria-label="مشاركة رابط الحجز" onClick={(event) => event.stopPropagation()}>
+                    <button type="button" className="dashboard-share-modal__close" onClick={() => setShowShareModal(false)} aria-label="إغلاق">×</button>
+                    <h3>مشاركة رابط الحجز</h3>
+                    <p>{bookingLink}</p>
+                    <div className="dashboard-share-modal__actions">
+                      <button type="button" onClick={handleShareWhatsApp}>مشاركة الرابط</button>
+                      <button type="button" disabled={generatingAd} onClick={handleGenerateAdAI}>
+                        {generatingAd ? 'جاري إنشاء النص...' : 'إنشاء نص ترويجي'}
+                      </button>
+                    </div>
+                    {generatedAd && (
+                      <div className="dashboard-share-modal__ad">
+                        <p>{generatedAd}</p>
+                        <button type="button" onClick={handleCopyAd}>{copiedAd ? 'تم النسخ' : 'نسخ النص'}</button>
+                        <a href={buildWhatsAppBaseUrl('') + '?text=' + encodeURIComponent(generatedAd)} target="_blank" rel="noreferrer">إرسال عبر واتساب</a>
+                      </div>
+                    )}
+                  </section>
+                </div>
+              )}
+            </>
+          )}
+
+        {activeSection === 'staff' && (
+          <>
           <section className="dashboard-team-panel">
             <div className="dashboard-team-panel__header">
               <div>
@@ -1599,11 +1812,61 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
               </div>
             )}
           </section>
+          <form onSubmit={handleSaveSettings} style={sectionCard}>
+            <strong style={{ display: 'block', marginBottom: 6, fontSize: 13.5, color: '#312e81' }}>
+              أوقات العمل اليومية
+            </strong>
+            <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 12px' }}>
+              حدد ساعة بداية ونهاية العمل، وفترة الاستراحة إن وجدت:
+            </p>
+            <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
+              <label style={{ flex: 1, fontSize: 11.5, fontWeight: 700, color: '#334155' }}>
+                من الساعة
+                <select style={{ ...inputStyle, background: '#ffffff', direction: 'ltr', textAlign: 'center' }} value={workStart} onChange={(event) => setWorkStart(event.target.value)}>
+                  {ALL_HALF_HOURS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}
+                </select>
+              </label>
+              <label style={{ flex: 1, fontSize: 11.5, fontWeight: 700, color: '#334155' }}>
+                إلى الساعة
+                <select style={{ ...inputStyle, background: '#ffffff', direction: 'ltr', textAlign: 'center' }} value={workEnd} onChange={(event) => setWorkEnd(event.target.value)}>
+                  {ALL_HALF_HOURS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}
+                </select>
+              </label>
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700, color: '#4f46e5', cursor: 'pointer' }}>
+              <input type="checkbox" checked={hasBreak} onChange={(event) => setHasBreak(event.target.checked)} />
+              إضافة فترة استراحة
+            </label>
+            {hasBreak && (
+              <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
+                <label style={{ flex: 1, fontSize: 11, fontWeight: 700, color: '#64748b' }}>
+                  بداية الاستراحة
+                  <select style={{ ...inputStyle, background: '#ffffff', direction: 'ltr', textAlign: 'center' }} value={breakStart} onChange={(event) => setBreakStart(event.target.value)}>
+                    {ALL_HALF_HOURS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}
+                  </select>
+                </label>
+                <label style={{ flex: 1, fontSize: 11, fontWeight: 700, color: '#64748b' }}>
+                  نهاية الاستراحة
+                  <select style={{ ...inputStyle, background: '#ffffff', direction: 'ltr', textAlign: 'center' }} value={breakEnd} onChange={(event) => setBreakEnd(event.target.value)}>
+                    {ALL_HALF_HOURS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}
+                  </select>
+                </label>
+              </div>
+            )}
+            <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>وقت التحضير بعد الموعد</label>
+            <select style={{ ...inputStyle, background: '#ffffff' }} value={bufferMinutes} onChange={(event) => setBufferMinutes(Number(event.target.value))}>
+              {[0, 5, 10, 15, 30].map((minutes) => <option key={minutes} value={minutes}>{minutes} دقيقة</option>)}
+            </select>
+            <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ padding: '8px 14px', fontSize: 11.5 }}>
+              {savingSettings ? 'جاري الحفظ...' : 'حفظ أوقات العمل'}
+            </button>
+          </form>
+          </>
         )}
 
-        {tab === 'premium' && <PremiumTab provider={provider} bookings={bookings} services={services} />}
+        {activeSection === 'settings' && tab === 'premium' && <PremiumTab provider={provider} bookings={bookings} services={services} />}
 
-        {tab === 'stats' && (
+        {activeSection === 'reports' && (
           <div>
             <StatsTab bookings={bookings} services={services} provider={provider} />
 
@@ -1658,7 +1921,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             )}
           </div>
         )}
-        {tab === 'bookings' && (() => {
+        {activeSection === 'bookings' && (() => {
           const now = new Date();
           const pad2 = (n) => String(n).padStart(2, '0');
           const currentStamp = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
@@ -2163,7 +2426,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             </div>
           );
         })()}
-        {tab === 'analytics' && (() => {
+        {activeSection === 'reports' && (() => {
           const rangeDays = analyticsRange === '7d' ? 7 : analyticsRange === '30d' ? 30 : null;
           const cutoffIso = (() => {
             if (!rangeDays) return null;
@@ -2564,7 +2827,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           );
         })()}
 
-        {tab === 'services' && (
+        {activeSection === 'services' && (
           <div>
             <div style={sectionCard}>
               <strong style={{ display: 'block', marginBottom: 4, fontSize: 13, color: '#312e81' }}>
@@ -2671,13 +2934,80 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 </button>
               </div>
             ))}
+            <form onSubmit={handleSaveSettings}>
+              <div style={sectionCard}>
+                <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>
+                  خصومات الساعات الهادئة
+                </strong>
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>نسبة الخصم</label>
+                <select style={{ ...inputStyle, background: '#ffffff' }} value={happyHourDiscount} onChange={(event) => setHappyHourDiscount(Number(event.target.value))}>
+                  {[0, 5, 10, 15, 20, 25, 30, 50].map((discount) => <option key={discount} value={discount}>{discount ? `${discount}% خصم` : 'غير مفعّل'}</option>)}
+                </select>
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>الساعات (مثال: 10:00, 14:30)</label>
+                <input type="text" dir="ltr" placeholder="10:00, 14:30" style={{ ...inputStyle, background: '#ffffff', textAlign: 'left' }} value={happyHourSlots} onChange={(event) => setHappyHourSlots(event.target.value)} />
+              </div>
+              <div style={sectionCard}>
+                <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>
+                  الإضافات الاختيارية
+                </strong>
+                {addOns.map((addOn, index) => (
+                  <div key={addOn.id || index} className="dashboard-addon-editor">
+                    <input
+                      type="text"
+                      aria-label={`اسم الإضافة ${index + 1}`}
+                      value={addOn.name || ''}
+                      onChange={(event) => setAddOns((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))}
+                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      aria-label={`سعر الإضافة ${index + 1}`}
+                      value={addOn.price ?? 0}
+                      onChange={(event) => setAddOns((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: Number(event.target.value) || 0 } : item))}
+                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
+                    />
+                    <select
+                      aria-label={`الخدمة المرتبطة بالإضافة ${index + 1}`}
+                      value={addOn.service_id || ''}
+                      onChange={(event) => setAddOns((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, service_id: event.target.value || null } : item))}
+                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
+                    >
+                      <option value="">متاح لكل الخدمات</option>
+                      {services.map((service) => <option key={service.id} value={service.id}>{service.title}</option>)}
+                    </select>
+                    <button type="button" className="btn-modern-secondary" onClick={() => setAddOns((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
+                      حذف الإضافة
+                    </button>
+                  </div>
+                ))}
+                <div className="dashboard-addon-editor">
+                  <input type="text" placeholder="اسم الإضافة" style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }} value={newAddOnName} onChange={(event) => setNewAddOnName(event.target.value)} />
+                  <input type="number" min="0" placeholder="السعر" style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }} value={newAddOnPrice} onChange={(event) => setNewAddOnPrice(event.target.value)} />
+                  <select value={newAddOnService} onChange={(event) => setNewAddOnService(event.target.value)} style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}>
+                    <option value="">متاح لكل الخدمات</option>
+                    {services.map((service) => <option key={service.id} value={service.id}>مرتبط بـ: {service.title}</option>)}
+                  </select>
+                  <button type="button" className="btn-modern-secondary" onClick={() => {
+                    if (!newAddOnName.trim() || Number(newAddOnPrice) < 0 || newAddOnPrice === '') return;
+                    setAddOns((current) => [...current, { id: (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${current.length}`), name: newAddOnName.trim(), price: Number(newAddOnPrice), service_id: newAddOnService || null }]);
+                    setNewAddOnName('');
+                    setNewAddOnPrice('');
+                    setNewAddOnService('');
+                  }}>
+                    إضافة
+                  </button>
+                </div>
+              </div>
+              <button type="submit" disabled={savingSettings} className="btn-modern-accent" style={{ padding: '8px 14px', fontSize: 11.5 }}>
+                {savingSettings ? 'جاري الحفظ...' : 'حفظ الخدمات والإضافات'}
+              </button>
+            </form>
           </div>
         )}
-        {tab === 'settings' && (
+        {activeSection === 'settings' && tab !== 'premium' && (
           <>
             <div className="dashboard-settings-links" aria-label="أقسام إضافية للإعدادات">
-              <button type="button" onClick={() => setTab('stats')}>التقارير</button>
-              <button type="button" onClick={() => setTab('analytics')}>التحليلات</button>
               <button type="button" onClick={() => setTab('premium')}>الاشتراك</button>
             </div>
             <HolidaysSection provider={provider} onRefresh={onRefresh} />
@@ -2843,133 +3173,16 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
               </div>
 
               <div style={sectionCard}>
-                <strong style={{ display: 'block', marginBottom: 6, fontSize: 13.5, color: '#312e81' }}>
-                  أوقات العمل اليومية
-                </strong>
-                <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 12px' }}>
-                  حدد ساعة بداية ونهاية العمل ليختار العميل الوقت المناسب داخل هذا النطاق:
-                </p>
-
-                <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
-                  <div style={{ flex: 1 }}>
-                    <label style={{ fontSize: 11.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>من الساعة (الافتتاح)</label>
-                    <select style={{ ...inputStyle, margin: 0, background: '#ffffff', direction: 'ltr', textAlign: 'center', fontWeight: 700 }} value={workStart} onChange={(e) => setWorkStart(e.target.value)}>
-                      {ALL_HALF_HOURS.map((hr) => (
-                        <option key={hr} value={hr}>{hr}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ flex: 1 }}>
-                    <label style={{ fontSize: 11.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>إلى الساعة (الإغلاق)</label>
-                    <select style={{ ...inputStyle, margin: 0, background: '#ffffff', direction: 'ltr', textAlign: 'center', fontWeight: 700 }} value={workEnd} onChange={(e) => setWorkEnd(e.target.value)}>
-                      {ALL_HALF_HOURS.map((hr) => (
-                        <option key={hr} value={hr}>{hr}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700, color: '#4f46e5', cursor: 'pointer', marginTop: 8 }}>
-                  <input
-                    type="checkbox"
-                    checked={hasBreak}
-                    onChange={(e) => setHasBreak(e.target.checked)}
-                    style={{ width: 16, height: 16, accentColor: '#4f46e5' }}
-                  />
-                  <span>إضافة فترة استراحة (مثلاً استراحة الغذاء)</span>
-                </label>
-
-                {hasBreak && (
-                  <div style={{ display: 'flex', gap: 10, marginTop: 10, background: 'var(--surface)', padding: 10, borderRadius: 12, border: '1px solid var(--border)' }}>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b', display: 'block', marginBottom: 3 }}>بداية الاستراحة</label>
-                      <select style={{ ...inputStyle, margin: 0, direction: 'ltr', textAlign: 'center' }} value={breakStart} onChange={(e) => setBreakStart(e.target.value)}>
-                        {ALL_HALF_HOURS.map((hr) => (
-                          <option key={hr} value={hr}>{hr}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b', display: 'block', marginBottom: 3 }}>نهاية الاستراحة</label>
-                      <select style={{ ...inputStyle, margin: 0, direction: 'ltr', textAlign: 'center' }} value={breakEnd} onChange={(e) => setBreakEnd(e.target.value)}>
-                        {ALL_HALF_HOURS.map((hr) => (
-                          <option key={hr} value={hr}>{hr}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div style={sectionCard}>
                 <strong style={{ display: 'block', marginBottom: 6, fontSize: 15, color: '#312e81' }}>
-                  الميزات الذكية لتسيير المواعيد
+                  أسئلة الحجز
                 </strong>
                 <p style={{ margin: '0 0 12px', fontSize: 11.5, color: '#64748b', lineHeight: 1.6 }}>
-                  اضبط الفواصل والأسئلة والخصومات والإضافات وفريق العمل، ثم احفظ التغييرات لتظهر مباشرة في صفحة الحجز.
+                  أضف أسئلة اختيارية تظهر للعملاء قبل تأكيد موعدهم.
                 </p>
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>وقت التحضير / التعقيم بعد الموعد</label>
-                <select style={{ ...inputStyle, background: '#ffffff' }} value={bufferMinutes} onChange={(event) => setBufferMinutes(Number(event.target.value))}>
-                  {[0, 5, 10, 15, 30].map((minutes) => <option key={minutes} value={minutes}>{minutes} دقيقة</option>)}
-                </select>
-
                 <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>سؤال اختياري قبل الموعد (الأول)</label>
                 <input type="text" maxLength={140} placeholder="مثال: ما سبب الزيارة؟" style={{ ...inputStyle, background: '#ffffff' }} value={intakeQuestion} onChange={(event) => setIntakeQuestion(event.target.value)} />
                 <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>سؤال اختياري إضافي</label>
                 <input type="text" maxLength={140} placeholder="مثال: هل لديك ملاحظات خاصة؟" style={{ ...inputStyle, background: '#ffffff' }} value={intakeQuestion2} onChange={(event) => setIntakeQuestion2(event.target.value)} />
-
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>خصم الساعات الهادئة</label>
-                <select style={{ ...inputStyle, background: '#ffffff' }} value={happyHourDiscount} onChange={(event) => setHappyHourDiscount(Number(event.target.value))}>
-                  {[0, 5, 10, 15, 20, 25, 30, 50].map((discount) => <option key={discount} value={discount}>{discount ? `${discount}% خصم` : 'غير مفعّل'}</option>)}
-                </select>
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>ساعات الخصم (مثال: 10:00, 14:30)</label>
-                <input type="text" dir="ltr" placeholder="10:00, 14:30" style={{ ...inputStyle, background: '#ffffff', textAlign: 'left' }} value={happyHourSlots} onChange={(event) => setHappyHourSlots(event.target.value)} />
-
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>إضافات اختيارية للحجز</label>
-                {addOns.map((addOn, index) => (
-                  <div key={addOn.id || index} className="dashboard-addon-editor">
-                    <input
-                      type="text"
-                      aria-label={`اسم الإضافة ${index + 1}`}
-                      value={addOn.name || ''}
-                      onChange={(event) => setAddOns((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))}
-                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      aria-label={`سعر الإضافة ${index + 1}`}
-                      value={addOn.price ?? 0}
-                      onChange={(event) => setAddOns((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: Number(event.target.value) || 0 } : item))}
-                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
-                    />
-                    <select
-                      aria-label={`الخدمة المرتبطة بالإضافة ${index + 1}`}
-                      value={addOn.service_id || ''}
-                      onChange={(event) => setAddOns((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, service_id: event.target.value || null } : item))}
-                      style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}
-                    >
-                      <option value="">متاح لكل الخدمات</option>
-                      {services.map((service) => <option key={service.id} value={service.id}>{service.title}</option>)}
-                    </select>
-                    <button type="button" className="btn-modern-secondary" onClick={() => setAddOns((current) => current.filter((_, itemIndex) => itemIndex !== index))}>حذف الإضافة</button>
-                  </div>
-                ))}
-                <div className="dashboard-addon-editor">
-                  <input type="text" placeholder="اسم الإضافة" style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }} value={newAddOnName} onChange={(event) => setNewAddOnName(event.target.value)} />
-                  <input type="number" min="0" placeholder="السعر" style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }} value={newAddOnPrice} onChange={(event) => setNewAddOnPrice(event.target.value)} />
-                  <select value={newAddOnService} onChange={(event) => setNewAddOnService(event.target.value)} style={{ ...inputStyle, margin: '6px 0', background: '#ffffff' }}>
-                    <option value="">متاح لكل الخدمات</option>
-                    {services.map((service) => <option key={service.id} value={service.id}>مرتبط بـ: {service.title}</option>)}
-                  </select>
-                  <button type="button" className="btn-modern-secondary" onClick={() => {
-                    if (!newAddOnName.trim() || Number(newAddOnPrice) < 0 || newAddOnPrice === '') return;
-                    setAddOns((current) => [...current, { id: (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${current.length}`), name: newAddOnName.trim(), price: Number(newAddOnPrice), service_id: newAddOnService || null }]);
-                    setNewAddOnName('');
-                    setNewAddOnPrice('');
-                    setNewAddOnService('');
-                  }}>إضافة</button>
-                </div>
 
               </div>
               <div style={sectionCard}>
@@ -3027,6 +3240,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             </form>
           </>
         )}
+        </main>
       </div>
 
       <StaffDrawer
