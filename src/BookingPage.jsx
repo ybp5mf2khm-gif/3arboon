@@ -23,6 +23,9 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     ? provider.payment_methods
     : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
   const [serviceId, setServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
+  const [currentStep, setCurrentStep] = useState('service');
+  const [showAddOnsModal, setShowAddOnsModal] = useState(false);
+  const [hasShownAddOnsModal, setHasShownAddOnsModal] = useState(false);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [selectedHour, setSelectedHour] = useState('');
@@ -325,7 +328,6 @@ if (parsed.client_phone) {
     .reduce((sum, addOn) => sum + (Number(addOn.price) || 0), 0);
   const isHappyHour = happyHourDiscount > 0 && happyHourSlots.includes(time);
   const selectedTotal = Number(selectedSrv?.total_price || selectedSrv?.price || 0) + selectedAddOnTotal;
-  const currentStep = (date && time) ? 3 : serviceId ? 2 : 1;
   const serviceCategories = ['all', ...new Set(services.map((service) => (
     String(service.category || service.category_name || 'أخرى').trim() || 'أخرى'
   )))];
@@ -773,6 +775,45 @@ if (parsed.client_phone) {
   };
 
   const isSelectedDateClosed = isDateClosed(date);
+  const handleWizardContinue = () => {
+    if (currentStep === 'service') {
+      if (!selectedSrv) {
+        setMsg('يرجى اختيار خدمة للمتابعة.');
+        return;
+      }
+      setMsg('');
+      setCurrentStep(bookingStaffList.length > 0 ? 'staff' : 'datetime');
+      return;
+    }
+
+    if (currentStep === 'staff') {
+      setMsg('');
+      setCurrentStep('datetime');
+      return;
+    }
+
+    if (currentStep !== 'datetime') return;
+    if (!date) {
+      setMsg('يرجى اختيار تاريخ الموعد.');
+      return;
+    }
+    if (isSelectedDateClosed) {
+      setMsg('المحل مغلق في هذا التاريخ. يرجى اختيار يوم آخر.');
+      return;
+    }
+    if (!time || checkingSlots) {
+      setMsg(checkingSlots ? 'يرجى الانتظار حتى يتم فحص المواعيد.' : 'يرجى اختيار ساعة متاحة.');
+      return;
+    }
+
+    setMsg('');
+    if (applicableAddOns.length > 0 && !hasShownAddOnsModal) {
+      setHasShownAddOnsModal(true);
+      setShowAddOnsModal(true);
+      return;
+    }
+    setCurrentStep('confirm');
+  };
 
   const compressReceiptImage = (rawFile) =>
     new Promise((resolve) => {
@@ -1367,971 +1408,262 @@ if (parsed.client_phone) {
       </div>
     );
   }
+  const wizardSteps = [
+    { id: 'service', label: 'الخدمات' },
+    { id: 'staff', label: 'الأخصائي' },
+    { id: 'datetime', label: 'التاريخ والوقت' },
+    { id: 'confirm', label: 'التأكيد' }
+  ];
+  const activeStepIndex = wizardSteps.findIndex((step) => step.id === currentStep);
+  const displayedTotal = Math.round(selectedTotal * (isHappyHour ? (100 - happyHourDiscount) / 100 : 1));
+  const continueDisabled = currentStep === 'service'
+    ? !selectedSrv
+    : currentStep === 'datetime'
+      ? !date || !time || checkingSlots || isSelectedDateClosed
+      : false;
+  const continueLabel = currentStep === 'confirm' ? 'تأكيد الحجز وإرسال الوصل' : 'متابعة ←';
+  const backStep = () => {
+    const previousStep = wizardSteps[Math.max(0, activeStepIndex - 1)];
+    if (previousStep) {
+      setMsg('');
+      setCurrentStep(previousStep.id);
+    }
+  };
+  const renderContinueButton = (className = 'booking-wizard__continue') => (
+    <button
+      type={currentStep === 'confirm' ? 'submit' : 'button'}
+      form={currentStep === 'confirm' ? 'arboon-booking-form' : undefined}
+      className={className}
+      onClick={currentStep === 'confirm' ? undefined : handleWizardContinue}
+      disabled={currentStep === 'confirm' ? loading || isProviderPlanExpired : continueDisabled}
+    >
+      {currentStep === 'confirm' ? (loading ? 'جاري إرسال الحجز...' : continueLabel) : continueLabel}
+    </button>
+  );
+
   return (
-    <div className="card-modern booking-page max-w-6xl mx-auto px-4 sm:px-6 pb-28" style={{ ...pageFont, width: '100%', maxWidth: 1120, margin: '12px auto', padding: 24, boxSizing: 'border-box', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
-
-      <header className="booking-hero">
-        <div className="booking-hero__heading">
-          <div>
-            <span className="booking-hero__eyebrow">احجز موعدك بسهولة</span>
-            <h1>{provider.business_name || 'صفحة الحجز'}</h1>
-            <div className="booking-hero__meta">
-              <button
-                type="button"
-                className="booking-hero__rating"
-                onClick={() => document.getElementById('arboon-reviews-section')?.scrollIntoView({ behavior: 'smooth' })}
-                aria-label={avgRating ? `التقييم ${avgRating} من 5، ${reviews.length} تقييمات` : 'لا توجد تقييمات بعد'}
-              >
-                <span aria-hidden="true">★</span> {avgRating || 'جديد'}{avgRating ? ` (${reviews.length})` : ''}
-              </button>
-              <span className={`booking-status${isOpenNow ? ' is-open' : ''}`}>
-                {isOpenNow ? 'مفتوح الآن' : 'مغلق الآن'}
-              </span>
-              {provider.city && <span>{provider.city}</span>}
-              {mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer">العنوان والخريطة ↗</a>}
-            </div>
-          </div>
-          <div className="booking-hero__actions">
-            <button
-              type="button"
-              className={`booking-icon-button${isFavorite ? ' is-active' : ''}`}
-              onClick={handleToggleFavorite}
-              aria-label={isFavorite ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
-              aria-pressed={isFavorite}
-            >
-              {isFavorite ? '♥' : '♡'}
-            </button>
-            <button type="button" className="booking-icon-button" onClick={handleShareProvider} aria-label="مشاركة المحل">
-              ↗
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAssistant(!showAssistant)}
-              className="btn-modern-secondary booking-hero__assistant"
-              aria-expanded={showAssistant}
-            >
-              {showAssistant ? 'إغلاق المساعد' : 'المساعد الذكي'}
-            </button>
-            {onSelectClient && (
-              <button type="button" className="btn-modern-secondary booking-account-link" onClick={onSelectClient}>
-                حسابي
-              </button>
-            )}
-          </div>
-        </div>
-        <div className="booking-gallery" aria-label="معرض صور المحل">
-          {(portfolioList.length === 1 ? [0] : [0, 1, 2]).map((index) => {
-            const image = portfolioList[index];
-            return (
-              <button
-                type="button"
-                key={index}
-                className={`booking-gallery__item booking-gallery__item--${index + 1}${portfolioList.length === 1 ? ' booking-gallery__item--single' : ''}`}
-                onClick={() => image && setPreviewPortfolioImg(image)}
-                aria-label={image ? `عرض الصورة ${index + 1}` : 'صورة غير متاحة'}
-              >
-                {image ? (
-                  <img src={image} alt={`${provider.business_name || 'المحل'} - صورة ${index + 1}`} />
-                ) : (
-                  <span>{provider.business_name || 'عربون'}</span>
-                )}
-              </button>
-            );
-          })}
-          {portfolioList.length > 0 && (
-            <button
-              type="button"
-              className="booking-gallery__all"
-              onClick={() => setPreviewPortfolioImg(portfolioList[0])}
-            >
-              عرض جميع الصور ({portfolioList.length})
-            </button>
-          )}
-        </div>
-      </header>
-      <div className="booking-content">
-        <div className="booking-layout">
-          <main className="booking-main">
-        {showAssistant && (
-          <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 16 }}>
-            <div style={{ marginBottom: 12 }}>
-              <strong style={{ display: 'block', fontSize: 12.5, color: '#312e81', marginBottom: 6 }}>
-                اسأل موظف الاستقبال الذكي
-              </strong>
-              <form onSubmit={handleAskReceptionistAI} style={{ display: 'flex', gap: 6 }}>
-                <input
-                  type="text"
-                  placeholder="مثال: ما هي أوقات العمل أو الأسعار؟"
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  className="input-modern"
-                  style={{ flex: 1, padding: '10px 12px', background: '#ffffff' }}
-                />
-                <button type="submit" disabled={askingReceptionist} className="btn-modern-primary" style={{ padding: '0 16px', fontSize: 12 }}>
-                  {askingReceptionist ? '...' : 'اسأل'}
-                </button>
-              </form>
-              {receptionistReply && (
-                <div style={{ marginTop: 8, background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 12, padding: 10, fontSize: 12.5, color: '#1e293b', lineHeight: 1.6 }}>
-                  {receptionistReply}
-                </div>
-              )}
-            </div>
-
-            <div style={{ borderTop: '1px solid #e0e7ff', paddingTop: 12 }}>
-              <strong style={{ display: 'block', fontSize: 12.5, color: '#312e81', marginBottom: 6 }}>
-                ترشيح الخدمة الأنسب لك
-              </strong>
-              <form onSubmit={handleMatchServiceAI} style={{ display: 'flex', gap: 6 }}>
-                <input
-                  type="text"
-                  placeholder="صف ما تحتاجه وسنرشح لك الخدمة..."
-                  value={clientNeed}
-                  onChange={(e) => setClientNeed(e.target.value)}
-                  className="input-modern"
-                  style={{ flex: 1, padding: '10px 12px', background: '#ffffff' }}
-                />
-                <button type="submit" disabled={matchingService} className="btn-modern-primary" style={{ padding: '0 16px', fontSize: 12 }}>
-                  {matchingService ? '...' : 'رشّح'}
-                </button>
-              </form>
-              {serviceMatchReply && (
-                <div style={{ marginTop: 8, background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 12, padding: 10, fontSize: 12.5, color: '#1e293b', lineHeight: 1.6 }}>
-                  {serviceMatchReply}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {previewPortfolioImg && (
-          <div
-            onClick={() => setPreviewPortfolioImg('')}
-            className="theme-modal"
-            role="presentation"
-          >
-            <div className="theme-modal__content booking-image-modal-content" role="dialog" aria-modal="true" aria-label="معاينة الصورة" onClick={(event) => event.stopPropagation()}>
-              <img
-                src={previewPortfolioImg}
-                alt="معاينة"
-                style={{ width: '100%', display: 'block' }}
-              />
-              <button
-                type="button"
-                onClick={() => setPreviewPortfolioImg('')}
-                className="theme-modal__close"
-                aria-label="إغلاق معاينة الصورة"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-        )}
-        <nav className="booking-section-nav" aria-label="أقسام صفحة المحل">
-          <a href="#booking-services">الخدمات</a>
-          <a href="#booking-team">الفريق</a>
-          <a href="#arboon-reviews-section">التعليقات</a>
-          <a href="#booking-about">نبذة</a>
+    <div className="booking-wizard" style={{ ...pageFont, '--booking-surface': 'var(--surface)', '--booking-soft': 'var(--surface-soft)', '--booking-text': 'var(--text)', '--booking-muted': 'var(--muted)', '--booking-border': 'var(--border)' }}>
+      <style>{`
+        .booking-wizard { width: 100%; max-width: 1120px; margin: 20px auto; padding: 0 20px 36px; box-sizing: border-box; color: var(--booking-text); }
+        .booking-wizard__topbar { display: flex; align-items: center; gap: 20px; padding: 12px 0 22px; border-bottom: 1px solid var(--booking-border); margin-bottom: 24px; }
+        .booking-wizard__back { border: 0; background: transparent; color: var(--booking-text); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+        .booking-wizard__back:disabled { opacity: .4; cursor: default; }
+        .booking-wizard__crumbs { display: flex; justify-content: space-between; gap: 10px; width: 100%; overflow-x: auto; }
+        .booking-wizard__crumb { color: var(--booking-muted); font-size: 13px; font-weight: 650; white-space: nowrap; }
+        .booking-wizard__crumb.is-active { color: var(--accent); font-weight: 850; }
+        .booking-wizard__layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
+        .booking-wizard__main { min-width: 0; }
+        .booking-wizard__heading { margin: 0 0 18px; font-size: clamp(22px, 3vw, 29px); line-height: 1.35; }
+        .booking-wizard__subheading { margin: -10px 0 20px; color: var(--booking-muted); font-size: 14px; }
+        .booking-wizard__card { padding: 20px; border: 1px solid var(--booking-border); border-radius: 20px; background: var(--booking-surface); color: var(--booking-text); box-shadow: var(--shadow-card); }
+        .booking-wizard__service, .booking-wizard__staff { display: flex; align-items: center; gap: 15px; padding: 17px; margin-bottom: 12px; border: 1px solid var(--booking-border); border-radius: 18px; background: var(--booking-surface); color: var(--booking-text); }
+        .booking-wizard__service.is-selected, .booking-wizard__staff.is-selected { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent); }
+        .booking-wizard__service-info, .booking-wizard__staff-info { flex: 1; min-width: 0; }
+        .booking-wizard__service-info strong, .booking-wizard__staff-info strong { display: block; font-size: 16px; }
+        .booking-wizard__service-info span, .booking-wizard__staff-info span { display: block; margin-top: 5px; color: var(--booking-muted); font-size: 13px; }
+        .booking-wizard__deposit { padding: 6px 10px; border-radius: 999px; background: var(--booking-soft); color: var(--booking-text); font-size: 12px; font-weight: 750; white-space: nowrap; }
+        .booking-wizard__select { width: 42px; height: 42px; flex: 0 0 42px; border: 1px solid var(--booking-border); border-radius: 50%; background: var(--booking-soft); color: var(--booking-text); font-size: 21px; font-weight: 800; cursor: pointer; }
+        .booking-wizard__select.is-selected { border-color: var(--accent); background: var(--accent); color: var(--page); }
+        .booking-wizard__staff-avatar { width: 52px; height: 52px; flex: 0 0 52px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--booking-soft); color: var(--booking-text); font-size: 18px; font-weight: 800; }
+        .booking-wizard__staff-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .booking-wizard__date-strip { display: flex; gap: 9px; overflow-x: auto; padding: 2px 1px 14px; margin-bottom: 12px; }
+        .booking-wizard__date { min-width: 68px; min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--booking-border); border-radius: 16px; background: var(--booking-surface); color: var(--booking-text); cursor: pointer; }
+        .booking-wizard__date.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--booking-surface)); }
+        .booking-wizard__date:disabled { opacity: .45; cursor: not-allowed; }
+        .booking-wizard__date span, .booking-wizard__date small { color: var(--booking-muted); font-size: 11px; }
+        .booking-wizard__date strong { font-size: 19px; }
+        .booking-wizard__time { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; margin: 0 0 9px; border: 1px solid var(--booking-border); border-radius: 14px; background: var(--booking-surface); color: var(--booking-text); font: inherit; font-weight: 750; cursor: pointer; }
+        .booking-wizard__time.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--booking-surface)); }
+        .booking-wizard__time small { color: var(--booking-muted); font-weight: 600; }
+        .booking-wizard__summary { position: sticky; top: 24px; padding: 20px; border: 1px solid var(--booking-border); border-radius: 22px; background: var(--booking-surface); color: var(--booking-text); box-shadow: var(--shadow-card); }
+        .booking-wizard__provider { display: flex; align-items: center; gap: 13px; padding-bottom: 18px; border-bottom: 1px solid var(--booking-border); }
+        .booking-wizard__provider img, .booking-wizard__provider-avatar { width: 54px; height: 54px; flex: 0 0 54px; display: grid; place-items: center; border-radius: 16px; object-fit: cover; background: var(--booking-soft); color: var(--booking-text); font-size: 21px; font-weight: 800; }
+        .booking-wizard__provider strong { display: block; font-size: 15px; }
+        .booking-wizard__provider span { display: block; margin-top: 4px; color: var(--booking-muted); font-size: 12px; }
+        .booking-wizard__summary-list { display: grid; gap: 13px; padding: 17px 0; }
+        .booking-wizard__summary-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; font-size: 13px; }
+        .booking-wizard__summary-row span { color: var(--booking-muted); }
+        .booking-wizard__summary-row strong { text-align: left; }
+        .booking-wizard__price { padding-top: 15px; border-top: 1px solid var(--booking-border); }
+        .booking-wizard__price strong { font-size: 22px; }
+        .booking-wizard__summary .booking-wizard__continue { width: 100%; margin-top: 16px; }
+        .booking-wizard__continue { min-height: 48px; padding: 11px 22px; border: 0; border-radius: 999px; background: var(--accent); color: var(--page); font: inherit; font-weight: 800; cursor: pointer; }
+        .booking-wizard__continue:disabled { opacity: .5; cursor: not-allowed; }
+        .booking-wizard__inline-error { padding: 11px 14px; margin: 0 0 16px; border: 1px solid color-mix(in srgb, #ef4444 35%, var(--booking-border)); border-radius: 13px; background: color-mix(in srgb, #ef4444 8%, var(--booking-surface)); color: var(--booking-text); font-size: 13px; }
+        .booking-wizard__field { display: block; margin: 0 0 12px; color: var(--booking-text); font-size: 13px; font-weight: 700; }
+        .booking-wizard__field input, .booking-wizard__field textarea { margin-top: 6px; }
+        .booking-wizard__auth { padding: 16px; margin-bottom: 18px; border: 1px solid var(--booking-border); border-radius: 17px; background: var(--booking-soft); }
+        .booking-wizard__auth-switch { display: flex; gap: 8px; margin: 12px 0; }
+        .booking-wizard__auth-switch button { flex: 1; padding: 9px 12px; border: 1px solid var(--booking-border); border-radius: 999px; background: var(--booking-surface); color: var(--booking-text); font: inherit; cursor: pointer; }
+        .booking-wizard__auth-switch button.is-active { border-color: var(--accent); background: var(--accent); color: var(--page); }
+        .booking-wizard__modal-backdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.55); }
+        .booking-wizard__modal { width: min(100%, 520px); max-height: min(85vh, 700px); overflow: auto; padding: 22px; border: 1px solid var(--booking-border); border-radius: 22px; background: var(--booking-surface); color: var(--booking-text); box-shadow: 0 24px 80px rgba(0,0,0,.28); }
+        .booking-wizard__modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+        .booking-wizard__modal-actions > * { flex: 1; }
+        @media (max-width: 899px) {
+          .booking-wizard { margin-top: 6px; padding: 0 14px 120px; }
+          .booking-wizard__topbar { gap: 12px; padding-bottom: 15px; margin-bottom: 18px; }
+          .booking-wizard__crumb { font-size: 11px; }
+          .booking-wizard__layout { grid-template-columns: 1fr; gap: 0; }
+          .booking-wizard__summary { display: none; }
+          .booking-wizard__card { padding: 16px; }
+          .booking-wizard__service, .booking-wizard__staff { padding: 13px; gap: 10px; }
+          .booking-wizard__deposit { font-size: 11px; }
+          .booking-wizard__mobile-bar { position: fixed; inset-inline: 0; bottom: 0; z-index: 1000; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--booking-border); background: var(--booking-surface); box-shadow: 0 -8px 26px rgba(0,0,0,.1); }
+          .booking-wizard__mobile-total span { display: block; color: var(--booking-muted); font-size: 11px; }
+          .booking-wizard__mobile-total strong { display: block; margin-top: 2px; font-size: 15px; }
+          .booking-wizard__mobile-bar .booking-wizard__continue { min-width: 150px; }
+        }
+        @media (min-width: 900px) { .booking-wizard__mobile-bar { display: none; } }
+      `}</style>
+      <header className="booking-wizard__topbar">
+        <button type="button" className="booking-wizard__back" onClick={backStep} disabled={currentStep === 'service'} aria-label="العودة للخطوة السابقة">← رجوع</button>
+        <nav className="booking-wizard__crumbs" aria-label="خطوات الحجز">
+          {wizardSteps.map((step, index) => (
+            <span key={step.id} className={`booking-wizard__crumb${step.id === currentStep ? ' is-active' : ''}`} aria-current={step.id === currentStep ? 'step' : undefined}>
+              {index > 0 && <span aria-hidden="true"> &gt; </span>}{step.label}
+            </span>
+          ))}
         </nav>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, background: 'var(--surface-soft)', padding: '10px 16px', borderRadius: 14, border: '1px solid var(--border)' }}>
-          {[
-            { num: 1, label: 'الخدمة' },
-            { num: 2, label: 'الموعد' },
-            { num: 3, label: 'التأكيد' }
-          ].map((step) => {
-            const active = currentStep >= step.num;
-            return (
-              <div key={step.num} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <span style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  background: active ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : '#e2e8f0',
-                  color: active ? '#ffffff' : '#64748b',
-                  fontSize: 11.5,
-                  fontWeight: 800,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: active ? '0 4px 10px rgba(79,70,229,0.3)' : 'none'
-                }}>
-                  {step.num}
-                </span>
-                <span style={{ fontSize: 12.5, fontWeight: active ? 800 : 600, color: active ? '#312e81' : '#64748b' }}>
-                  {step.label}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+      </header>
 
-        <form id="arboon-booking-form" onSubmit={handleSubmit}>
-             {/* الحجز الصوتي الذكي الأوتوماتيكي */}
-          <div className="booking-voice-panel" style={{ background: 'linear-gradient(135deg, #eef2ff 0%, #f8faff 100%)', border: '1.5px solid #c7d2fe', borderRadius: 16, padding: 14, marginBottom: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <div>
-                <strong style={{ display: 'block', fontSize: 13, color: '#312e81' }}>
-                  الحجز الصوتي الذكي
-                </strong>
-                <span style={{ fontSize: 11, color: '#64748b' }}>
-                  تحدث بأي لغة (دارجة، عربية، فرنسية، إنجليزية) وسنملأ الحجز تلقائياً
-                </span>
-              </div>
-              <button
-                type="button"
-                disabled={parsingVoice}
-                onClick={handleToggleVoiceBooking}
-                className={isListeningVoice ? 'btn-modern-accent' : 'btn-modern-primary'}
-                style={{ padding: '9px 14px', fontSize: 12, whiteSpace: 'nowrap' }}
-              >
-                {isListeningVoice ? 'إيقاف وإرسال' : parsingVoice ? 'جاري التحليل...' : 'تحدث لحجز موعد'}
-              </button>
-            </div>
+      <div className="booking-wizard__layout">
+        <main className="booking-wizard__main">
+          {msg && currentStep !== 'confirm' && <div className="booking-wizard__inline-error" role="status">{msg}</div>}
 
-            {isListeningVoice && (
-              <div style={{ marginTop: 8, fontSize: 11.5, fontWeight: 800, color: '#059669' }}>
-                جاري التسجيل... اذكر الخدمة واليوم والساعة ثم اضغط "إيقاف وإرسال"
-              </div>
-            )}
-
-            {voiceTranscript && (
-              <div style={{ marginTop: 8, background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 10, padding: '7px 10px', fontSize: 12, color: '#334155' }}>
-                <strong>ما قلته:</strong> "{voiceTranscript}"
-              </div>
-            )}
-
-            {voiceSummary && (
-              <div style={{ marginTop: 6, background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 10, padding: '7px 10px', fontSize: 12, fontWeight: 800, color: '#065f46' }}>
-                ✓ {voiceSummary}
-              </div>
-            )}
-          </div>
-          <div id="booking-services" style={{ marginBottom: 18 }}>
-            <div className="booking-section-heading">
-              <div>
-                <span>الخدمات</span>
-                <h2>اختر الخدمة المناسبة</h2>
-              </div>
-              <small>{services.length} خدمة متاحة</small>
-            </div>
-            <div className="booking-category-pills" aria-label="تصنيفات الخدمات">
-              {serviceCategories.map((category) => (
-                <button
-                  type="button"
-                  key={category}
-                  className={activeCategory === category ? 'is-active' : ''}
-                  aria-pressed={activeCategory === category}
-                  onClick={() => setActiveCategory(category)}
-                >
-                  {category === 'all' ? 'الكل' : category}
-                </button>
-              ))}
-            </div>
-            {services.length === 0 ? (
-              <div style={{ padding: 14, background: '#f8fafc', borderRadius: 12, fontSize: 13, color: '#64748b', textAlign: 'center', border: '1px solid #e2e8f0' }}>
-                لا توجد خدمات متاحة حالياً.
-              </div>
-            ) : (
-              <div className="booking-service-list" role="radiogroup" aria-label="الخدمات المتاحة">
-                {visibleServices.map((srv) => {
-                  const isSelected = String(srv.id) === String(serviceId);
-                  return (
-                    <div
-                      key={srv.id}
-                      className={`booking-service-card${isSelected ? ' is-selected' : ''}`}
-                    >
-                      <div className="booking-service-card__details">
-                        <strong>{srv.title}</strong>
-                        <span>{formatDuration(srv.duration_minutes || srv.duration)} · {srv.total_price || srv.price || 0} د.م.</span>
-                      </div>
-                      <span className="booking-service-card__deposit">{srv.deposit_amount ? `العربون ${srv.deposit_amount} د.م.` : 'الدفع عند الحجز'}</span>
-                      <button
-                        type="button"
-                        className="booking-service-card__select"
-                        aria-pressed={isSelected}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setServiceId(srv.id);
-                          setSelectedAddOns([]);
-                          document.getElementById('booking-date-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }}
-                      >
-                        {isSelected ? '✓ تم الاختيار' : 'حجز'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {applicableAddOns.length > 0 && (
-            <section className="booking-extra-card" aria-label="إضافات اختيارية">
-              <strong>إضافات اختيارية</strong>
-              {applicableAddOns.map((addOn, index) => {
-                const addOnId = String(addOn.id || index);
+          {currentStep === 'service' && (
+            <section aria-labelledby="booking-step-title">
+              <h1 id="booking-step-title" className="booking-wizard__heading">اختر الخدمة المناسبة</h1>
+              <p className="booking-wizard__subheading">اختر الخدمة التي ترغب بحجزها.</p>
+              {services.length === 0 ? <div className="booking-wizard__card">لا توجد خدمات متاحة حالياً.</div> : services.map((service) => {
+                const selected = String(service.id) === String(serviceId);
                 return (
-                  <label key={addOnId} className="booking-addon-option">
-                    <input
-                      type="checkbox"
-                      checked={selectedAddOns.includes(addOnId)}
-                      onChange={(event) => setSelectedAddOns((current) => event.target.checked
-                        ? [...current, addOnId]
-                        : current.filter((id) => id !== addOnId))}
-                    />
-                    <span>{addOn.name}</span>
-                    <strong>+{Number(addOn.price) || 0} درهم</strong>
-                  </label>
+                  <article key={service.id} className={`booking-wizard__service${selected ? ' is-selected' : ''}`}>
+                    <div className="booking-wizard__service-info"><strong>{service.title}</strong><span>{formatDuration(service.duration_minutes || service.duration)} · {service.total_price || service.price || 0} درهم</span></div>
+                    <span className="booking-wizard__deposit">{service.deposit_amount ? `العربون ${service.deposit_amount} درهم` : 'الدفع عند الحجز'}</span>
+                    <button type="button" className={`booking-wizard__select${selected ? ' is-selected' : ''}`} aria-label={selected ? `تم اختيار ${service.title}` : `اختيار ${service.title}`} aria-pressed={selected} onClick={() => { setServiceId(service.id); setSelectedAddOns([]); setMsg(''); }}>{selected ? '✓' : '+'}</button>
+                  </article>
                 );
               })}
             </section>
           )}
 
-          {bookingStaffList.length > 0 && (
-            <div id="booking-team" style={{ marginTop: 12, marginBottom: 16, background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 14, padding: 12 }}>
-              <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 6 }}>
-                اختر عضو فريق العمل (اختياري)
-              </label>
-              <select
-                value={selectedStaffId}
-                onChange={(e) => {
-                  setSelectedStaffId(e.target.value);
-                  setTime('');
-                  setSelectedHour('');
-                  setTimeNotice(null);
-                }}
-                className="input-modern"
-                style={{
-                  background: '#ffffff',
-                  fontSize: 13.5,
-                  fontWeight: 700,
-                  color: '#0f172a',
-                  cursor: 'pointer',
-                  marginBottom: 0
-                }}
-              >
-                <option value="">أي أخصائي متاح (توزيع تلقائي — أسرع موعد)</option>
-                {bookingStaffList.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.name} {st.specialty ? `— ${st.specialty}` : ''} ({st.work_start?.slice(0, 5)} - {st.work_end?.slice(0, 5)})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-                  {/* الخطوة 2: التاريخ والوقت */}
-          <div id="booking-date-section" style={{ background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 16, padding: 16, marginBottom: 18 }}>
-            <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 10 }}>
-              2. اختر التاريخ والساعة
-            </strong>
-
-            <div className="booking-date-strip" role="group" aria-label="اختر يوماً">
-              {dateOptions.map((option) => (
-                <button
-                  key={option.iso}
-                  type="button"
-                  className={`booking-date-chip${date === option.iso ? ' is-selected' : ''}`}
-                  aria-pressed={date === option.iso}
-                  disabled={option.closed}
-                  onClick={() => {
-                    setDate(option.iso);
-                    setTime('');
-                    setSelectedHour('');
-                    setSelectedMinute('00');
-                    setTimeNotice(null);
-                  }}
-                >
-                  <span>{option.weekday}</span>
-                  <strong>{option.day}</strong>
-                  {option.closed && <small>مغلق</small>}
-                </button>
-              ))}
-            </div>
-            <input
-              type="date"
-              min={todayIso}
-              value={date}
-              onChange={(e) => { setDate(e.target.value); setTime(''); setSelectedHour(''); setSelectedMinute('00'); setTimeNotice(null); }}
-              className="input-modern"
-              aria-label="اختر تاريخاً آخر"
-              style={{ background: '#ffffff', marginBottom: 12, fontWeight: 700 }}
-              required
-            />
-
-            {date && isSelectedDateClosed && (
-              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', padding: 11, borderRadius: 12, fontSize: 12.5, fontWeight: 800, textAlign: 'center' }}>
-                عذراً، هذا اليوم عطلة رسمية للمحل. يرجى اختيار تاريخ آخر.
-              </div>
-            )}
-
-            {date && !isSelectedDateClosed && (
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#334155' }}>
-                    {checkingSlots ? 'جاري فحص المواعيد...' : 'أوقات العمل المتاحة:'}
-                  </span>
-                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#4f46e5', fontFamily: 'monospace' }}>
-                    {effectiveStart} — {effectiveEnd}
-                  </span>
-                </div>
-
-                {checkingSlots ? (
-                  <p className="booking-slot-status" role="status">جاري فحص المواعيد المتاحة...</p>
-                ) : availableTimeSlots.length > 0 ? (
-                  <div className="booking-slot-list" role="group" aria-label="الأوقات المتاحة">
-                    {availableTimeSlots.map((slot) => (
-                      <button
-                        key={slot}
-                        type="button"
-                        className={`booking-slot-chip${time === slot ? ' is-selected' : ''}`}
-                        aria-pressed={time === slot}
-                        onClick={() => {
-                          const [slotHour, slotMinute] = slot.split(':');
-                          handleDropdownTimeChange(slotHour, slotMinute);
-                          setShowCustomTime(false);
-                        }}
-                      >
-                        {slot}
-                        {happyHourDiscount > 0 && happyHourSlots.includes(slot) && (
-                          <span className="booking-slot-discount">خصم {happyHourDiscount}%</span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="booking-slot-status booking-slot-status--empty">لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار تاريخ آخر.</p>
-                )}
-
-                {timeNotice && (
-                  <div className="booking-slot-notice" role="status">
-                    <span>{timeNotice.text}</span>
-                    {timeNotice.suggested && (
-                      <button
-                        type="button"
-                        className="btn-modern-secondary"
-                        onClick={() => {
-                          const [suggestedHour, suggestedMinute] = timeNotice.suggested.split(':');
-                          handleDropdownTimeChange(suggestedHour, suggestedMinute);
-                        }}
-                      >
-                        أقرب وقت: {timeNotice.suggested}
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  className="booking-custom-time-toggle"
-                  onClick={() => setShowCustomTime(!showCustomTime)}
-                  aria-expanded={showCustomTime}
-                >
-                  {showCustomTime ? 'إخفاء اختيار الساعة المخصصة ▲' : 'أو اختر ساعة ودقيقة مخصصة ▼'}
-                </button>
-
-                {showCustomTime && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, direction: 'ltr', marginTop: 6 }}>
-                          <div style={{ flex: 1 }}>
-                            <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 3 }}>
-                              الساعة
-                            </span>
-                            <select
-                              value={selectedHour}
-                              onChange={(e) => handleDropdownTimeChange(e.target.value, selectedMinute)}
-                              className="input-modern"
-                              style={{
-                                background: '#ffffff',
-                                fontSize: 16,
-                                fontWeight: 900,
-                                color: '#312e81',
-                                textAlign: 'center',
-                                fontFamily: 'monospace',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              <option value="">--</option>
-                              {hourOptions.map((hh) => (
-                                <option key={hh} value={hh}>{hh}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <span style={{ fontSize: 22, fontWeight: 900, color: '#4f46e5', marginTop: 16 }}>:</span>
-
-                          <div style={{ flex: 1 }}>
-                            <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 3 }}>
-                              الدقيقة
-                            </span>
-                            <select
-                              value={selectedMinute}
-                              disabled={!selectedHour}
-                              onChange={(e) => handleDropdownTimeChange(selectedHour, e.target.value)}
-                              className="input-modern"
-                              style={{
-                                background: '#ffffff',
-                                fontSize: 16,
-                                fontWeight: 900,
-                                color: '#312e81',
-                                textAlign: 'center',
-                                fontFamily: 'monospace',
-                                cursor: selectedHour ? 'pointer' : 'not-allowed',
-                                opacity: selectedHour ? 1 : 0.6
-                              }}
-                            >
-                              {minuteOptions.map((mm) => {
-                                const candidate = selectedHour ? `${selectedHour}:${mm}` : '';
-                                const isBusy = candidate && bookedTimes.includes(candidate);
-                                const isOut = candidate && (timeToMinutes(candidate) < timeToMinutes(effectiveStart) || timeToMinutes(candidate) > timeToMinutes(effectiveEnd));
-                                return (
-                                  <option key={mm} value={mm}>
-                                    {mm} {isBusy ? '(محجوز)' : isOut ? '(خارج الدوام)' : ''}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                          </div>
-                  </div>
-                )}
-
-                {time && (
-                  <div style={{ marginTop: 10, padding: '8px 12px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 10, fontSize: 12.5, fontWeight: 800, color: '#065f46', textAlign: 'center' }}>
-                    تم اختيار الموعد: <span style={{ fontFamily: 'monospace' }}>{date}</span> الساعة <span style={{ fontFamily: 'monospace' }}>{time}</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {(provider.intake_question || provider.intake_question_2) && (
-            <section className="booking-extra-card" aria-label="معلومات اختيارية قبل الموعد">
-              <strong>معلومات اختيارية قبل الموعد</strong>
-              {provider.intake_question && (
-                <label>
-                  <span>{provider.intake_question}</span>
-                  <textarea rows="2" value={intakeAnswer} onChange={(event) => setIntakeAnswer(event.target.value)} />
-                </label>
-              )}
-              {provider.intake_question_2 && (
-                <label>
-                  <span>{provider.intake_question_2}</span>
-                  <textarea rows="2" value={intakeAnswer2} onChange={(event) => setIntakeAnswer2(event.target.value)} />
-                </label>
-              )}
+          {currentStep === 'staff' && (
+            <section aria-labelledby="booking-step-title">
+              <h1 id="booking-step-title" className="booking-wizard__heading">اختر الأخصائي</h1>
+              <p className="booking-wizard__subheading">يمكنك اختيار أخصائي أو ترك الاختيار لنا.</p>
+              <article className={`booking-wizard__staff${!selectedStaffId ? ' is-selected' : ''}`}>
+                <div className="booking-wizard__staff-avatar" aria-hidden="true">✦</div>
+                <div className="booking-wizard__staff-info"><strong>أي أخصائي متاح</strong><span>نختار لك أقرب موعد متاح</span></div>
+                <button type="button" className={`booking-wizard__select${!selectedStaffId ? ' is-selected' : ''}`} aria-label="اختيار أي أخصائي متاح" aria-pressed={!selectedStaffId} onClick={() => { setSelectedStaffId(''); setTime(''); setMsg(''); }}>{!selectedStaffId ? '✓' : '+'}</button>
+              </article>
+              {bookingStaffList.map((staff) => {
+                const selected = String(staff.id) === String(selectedStaffId);
+                const avatar = staff.avatar_url || staff.photo_url || staff.image_url;
+                return (
+                  <article key={staff.id} className={`booking-wizard__staff${selected ? ' is-selected' : ''}`}>
+                    <div className="booking-wizard__staff-avatar">{avatar ? <img src={avatar} alt="" /> : String(staff.name || 'أ').charAt(0)}</div>
+                    <div className="booking-wizard__staff-info"><strong>{staff.name}</strong><span>{staff.specialty || 'أخصائي'}{staff.work_start && staff.work_end ? ` · ${staff.work_start.slice(0, 5)}–${staff.work_end.slice(0, 5)}` : ''}</span></div>
+                    <button type="button" className={`booking-wizard__select${selected ? ' is-selected' : ''}`} aria-label={selected ? `تم اختيار ${staff.name}` : `اختيار ${staff.name}`} aria-pressed={selected} onClick={() => { setSelectedStaffId(selected ? '' : String(staff.id)); setTime(''); setTimeNotice(null); setMsg(''); }}>{selected ? '✓' : '+'}</button>
+                  </article>
+                );
+              })}
             </section>
           )}
 
-          <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 16, marginBottom: 18 }}>
-            <strong style={{ display: 'block', fontSize: 13.5, color: '#312e81', marginBottom: 12 }}>
-              3. البيانات الشخصية وتحويل العربون
-            </strong>
-
-            {!authUser ? (
-              <div style={{ background: '#ffffff', border: '1.5px solid #c7d2fe', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-                <strong style={{ display: 'block', fontSize: 13, color: '#312e81', marginBottom: 6 }}>
-                  يلزم تسجيل الدخول قبل الحجز
-                </strong>
-                <p style={{ fontSize: 11.5, color: '#64748b', margin: '0 0 10px', lineHeight: 1.5 }}>
-                  أنشئ حساباً بالبريد الإلكتروني أو سجّل الدخول لمتابعة حجوزاتك وتذاكرك.
-                </p>
-
-                <div style={{ display: 'flex', gap: 6, marginBottom: 10, background: '#f1f5f9', padding: 4, borderRadius: 10 }}>
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('register')}
-                    style={{
-                      flex: 1, padding: '7px 6px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
-                      background: authMode === 'register' ? '#4f46e5' : 'transparent',
-                      color: authMode === 'register' ? '#ffffff' : '#64748b'
-                    }}
-                  >
-                    حساب جديد
+          {currentStep === 'datetime' && (
+            <section aria-labelledby="booking-step-title">
+              <h1 id="booking-step-title" className="booking-wizard__heading">اختر التاريخ والوقت</h1>
+              <p className="booking-wizard__subheading">اختر يوماً ثم موعداً يناسبك.</p>
+              <div className="booking-wizard__date-strip" role="group" aria-label="اختر يوماً">
+                {dateOptions.map((option) => (
+                  <button key={option.iso} type="button" className={`booking-wizard__date${date === option.iso ? ' is-selected' : ''}`} aria-pressed={date === option.iso} disabled={option.closed} onClick={() => { setDate(option.iso); setTime(''); setSelectedHour(''); setSelectedMinute('00'); setTimeNotice(null); setMsg(''); }}>
+                    <span>{option.weekday}</span><strong>{option.day}</strong>{option.closed && <small>مغلق</small>}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setAuthMode('login')}
-                    style={{
-                      flex: 1, padding: '7px 6px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
-                      background: authMode === 'login' ? '#4f46e5' : 'transparent',
-                      color: authMode === 'login' ? '#ffffff' : '#64748b'
-                    }}
-                  >
-                    لدي حساب مسبقاً
-                  </button>
-                </div>
-
-                {authMode === 'register' && (
-                  <input
-                    type="text"
-                    placeholder="الاسم الكامل *"
-                    value={authName}
-                    onChange={(e) => setAuthName(e.target.value)}
-                    className="input-modern"
-                    style={{ marginBottom: 8 }}
-                  />
-                )}
-
-                <input
-                  type="email"
-                  placeholder="البريد الإلكتروني *"
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  className="input-modern"
-                  style={{ marginBottom: 8 }}
-                  autoComplete="email"
-                />
-
-                {authMode === 'register' && (
-                  <input
-                    type="tel"
-                    placeholder="رقم الهاتف (للتواصل والواتساب) *"
-                    value={authPhone}
-                    onChange={(e) => setAuthPhone(e.target.value)}
-                    className="input-modern"
-                    style={{ marginBottom: 8 }}
-                    autoComplete="tel"
-                  />
-                )}
-
-                <input
-                  type="password"
-                  minLength={6}
-                  placeholder="كلمة المرور (6 أحرف على الأقل) *"
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  className="input-modern"
-                  style={{ marginBottom: 10 }}
-                  autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-                />
-
-                {authMode === 'login' && (
-                  <button
-                    type="button"
-                    disabled={resettingPassword}
-                    onClick={handleResetPassword}
-                    style={{ display: 'block', border: 0, background: 'transparent', color: '#4f46e5', fontWeight: 800, fontSize: 12, padding: '2px 0 10px', cursor: 'pointer', fontFamily: 'inherit' }}
-                  >
-                    {resettingPassword ? 'جاري إرسال الرابط...' : 'نسيت كلمة المرور؟'}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  disabled={authLoading}
-                  onClick={handleQuickClientAuth}
-                  className="btn-modern-primary"
-                  style={{ width: '100%', padding: 11, fontSize: 13 }}
-                >
-                  {authLoading ? 'جاري المعالجة...' : authMode === 'register' ? 'إنشاء الحساب بالبريد الإلكتروني' : 'تسجيل الدخول'}
-                </button>
-                {clientAuthMessage && (
-                  <p role="status" style={{ margin: '10px 0 0', color: authUser ? '#047857' : '#475569', fontSize: 11.5, lineHeight: 1.6 }}>
-                    {clientAuthMessage}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="booking-verified-client" style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 12, padding: '10px 12px', marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <span style={{ fontSize: 11, color: '#065f46', fontWeight: 700, display: 'block' }}>حساب موثّق عبر Supabase Auth</span>
-                  <strong style={{ fontSize: 13.5, color: '#0f172a' }}>{clientSession?.full_name || authUser.user_metadata?.full_name || 'عميل عربون'}</strong>
-                  <span style={{ fontSize: 12, color: '#059669', display: 'block' }}>{authUser.email || clientSession?.email}</span>
-                  <span style={{ fontSize: 12, color: '#059669', fontFamily: 'monospace', display: 'block' }}>{clientSession?.phone || authUser.user_metadata?.phone || phone}</span>
-                  {clientAuthMessage && <span role="status" style={{ display: 'block', marginTop: 4, fontSize: 11, color: '#047857' }}>{clientAuthMessage}</span>}
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const { error } = await supabase.auth.signOut();
-                    if (error) {
-                      setClientAuthMessage('تعذر تسجيل الخروج: ' + error.message);
-                      return;
-                    }
-                    localStorage.removeItem('arboon_client_session');
-                    setClientSession(null);
-                    setName('');
-                    setPhone('');
-                  }}
-                  className="btn-modern-secondary"
-                  style={{ padding: '5px 10px', fontSize: 11 }}
-                >
-                  تغيير الحساب
-                </button>
-              </div>
-            )}
-            {authUser && String(authUser.user_metadata?.phone || '').replace(/\D/g, '').length < 8 && (
-              <label style={{ display: 'block', margin: '0 0 12px', fontSize: 12, fontWeight: 700, color: '#334155' }}>
-                رقم الهاتف والواتساب *
-                <input
-                  type="tel"
-                  autoComplete="tel"
-                  required
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  className="input-modern"
-                  style={{ marginTop: 5, background: '#ffffff' }}
-                  placeholder="06XXXXXXXX"
-                />
-              </label>
-            )}
-            {paymentList.length > 0 && (
-              <div style={{ marginTop: 6, marginBottom: 14 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
-                  حسابات تحويل العربون (<span style={{ color: '#059669' }}>{selectedSrv ? selectedSrv.deposit_amount : 0} درهم</span>):
-                </div>
-                {paymentList.map((pm, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      background: '#ffffff',
-                      border: '1px solid #cbd5e1',
-                      borderRadius: 12,
-                      padding: '10px 12px',
-                      marginBottom: 6,
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8
-                    }}
-                  >
-                    <div style={{ fontSize: 12 }}>
-                      <strong style={{ display: 'block', color: '#0f172a' }}>{pm.bank}</strong>
-                      <span style={{ color: '#475569', fontFamily: 'monospace', direction: 'ltr', display: 'inline-block' }}>
-                        {pm.account}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => copyAccount(pm.account)}
-                      className={copiedAcc === pm.account ? 'btn-modern-accent' : 'btn-modern-secondary'}
-                      style={{ padding: '6px 12px', fontSize: 11.5, borderRadius: 9 }}
-                    >
-                      {copiedAcc === pm.account ? 'تم النسخ' : 'نسخ'}
-                    </button>
-                  </div>
                 ))}
               </div>
-            )}
-
-            <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>
-              إرفاق صورة وصل التحويل
-            </label>
-            <label className="upload-dropzone" htmlFor="booking-receipt-upload" style={{ marginBottom: 14 }}>
-              {receiptPreview ? (
-                <img className="upload-preview" src={receiptPreview} alt="معاينة صورة وصل التحويل" />
-              ) : (
-                <span className="upload-dropzone__icon" aria-hidden="true">↑</span>
-              )}
-              <span className="upload-dropzone__copy">
-                <strong>{file ? 'تم اختيار صورة الوصل' : 'اضغط لاختيار صورة وصل التحويل'}</strong>
-                <span>{file ? file.name : 'JPG أو PNG أو WEBP — حتى 3 ميجابايت'}</span>
-              </span>
-              <input
-                id="booking-receipt-upload"
-                className="upload-dropzone__input"
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/jpg"
-                onChange={(e) => setFile(e.target.files ? e.target.files.item(0) : null)}
-              />
-            </label>
-
-            {msg && (
-              <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', color: '#3730a3', padding: 10, borderRadius: 12, fontSize: 12, fontWeight: 700, marginBottom: 12, textAlign: 'center' }}>
-                {msg}
+              <label className="booking-wizard__field">تاريخ آخر<input type="date" min={todayIso} value={date} onChange={(event) => { setDate(event.target.value); setTime(''); setSelectedHour(''); setSelectedMinute('00'); setTimeNotice(null); setMsg(''); }} className="input-modern" /></label>
+              <div className="booking-wizard__card">
+                {date && isSelectedDateClosed ? <p role="status">المحل مغلق في هذا اليوم. يرجى اختيار تاريخ آخر.</p>
+                  : !date ? <p style={{ margin: 0, color: 'var(--booking-muted)' }}>اختر تاريخاً لعرض الأوقات المتاحة.</p>
+                    : checkingSlots ? <p role="status">جاري فحص المواعيد المتاحة...</p>
+                      : availableTimeSlots.length > 0 ? (
+                        <div role="group" aria-label="الأوقات المتاحة">
+                          {availableTimeSlots.map((slot) => (
+                            <button key={slot} type="button" className={`booking-wizard__time${time === slot ? ' is-selected' : ''}`} aria-pressed={time === slot} onClick={() => { const [hour, minute] = slot.split(':'); handleDropdownTimeChange(hour, minute); setShowCustomTime(false); setMsg(''); }}>
+                              <span>{slot}</span><small>{happyHourDiscount > 0 && happyHourSlots.includes(slot) ? `خصم ${happyHourDiscount}%` : time === slot ? 'تم الاختيار' : 'متاح'}</small>
+                            </button>
+                          ))}
+                        </div>
+                      ) : <p role="status" style={{ margin: 0 }}>لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار تاريخ آخر.</p>}
+                {timeNotice && <div className="booking-wizard__inline-error" role="status" style={{ marginTop: 12 }}>{timeNotice.text}{timeNotice.suggested && <button type="button" className="btn-modern-secondary" style={{ marginInlineStart: 10 }} onClick={() => { const [hour, minute] = timeNotice.suggested.split(':'); handleDropdownTimeChange(hour, minute); }}>أقرب وقت: {timeNotice.suggested}</button>}</div>}
+                {time && <p role="status" style={{ margin: '12px 0 0', color: 'var(--booking-muted)' }}>الموعد المحدد: {date} · {time}</p>}
               </div>
-            )}
-
-                        {isProviderPlanExpired ? (
-              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', padding: 12, borderRadius: 12, fontSize: 12.5, fontWeight: 800, textAlign: 'center' }}>
-                استقبال الحجوزات الإلكترونية متوقف مؤقتاً لهذا المحل.
-              </div>
-            ) : (
-              <button
-                type="submit"
-                disabled={loading || isSelectedDateClosed}
-                className="btn-modern-accent"
-                id="booking-inline-submit"
-                style={{ width: '100%', padding: 14, fontSize: 14.5 }}
-              >
-                {loading ? 'جاري إرسال الحجز...' : 'تأكيد الحجز وإرسال الوصل'}
-              </button>
-            )}
-
-
-            {providerWaPhone && (
-              <a
-                href={buildWhatsAppUrl(inquiryWaText)}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-modern-secondary"
-                style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 9, padding: 11 }}
-              >
-                تواصل مع المحل للاستفسار
-              </a>
-            )}
-          </div>
-        </form>
-        {!isProviderPlanExpired && (
-          <div className="booking-sticky-bar">
-            <div className="booking-sticky-bar__total">
-              <span>الإجمالي</span>
-              <strong>
-                {selectedSrv ? Math.round(selectedTotal * (isHappyHour ? (100 - happyHourDiscount) / 100 : 1)) : '—'}{selectedSrv ? ' درهم' : ''}
-              </strong>
-              {isHappyHour && <small className="booking-discount-note">خصم {happyHourDiscount}%</small>}
-            </div>
-            <button
-              type="submit"
-              form="arboon-booking-form"
-              className="btn-modern-primary"
-              disabled={loading || isSelectedDateClosed || !selectedSrv}
-            >
-              {loading ? 'جاري الإرسال...' : 'حجز موعد الآن'}
-            </button>
-          </div>
-        )}
-        {onSelectClient && (
-          <nav className="booking-account-nav" aria-label="حساب العميل">
-            <button type="button" onClick={onSelectClient}>حسابي / حجوزاتي</button>
-          </nav>
-        )}
-        <div id="arboon-reviews-section" style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <strong style={{ fontSize: 14.5, color: '#0f172a' }}>
-              آراء وتقييمات الزبائن ({reviews.length})
-            </strong>
-            {reviews.length > 1 && (
-              <button
-                type="button"
-                disabled={summarizingReviews}
-                onClick={handleSummarizeReviewsAI}
-                className="btn-modern-secondary"
-                style={{ padding: '5px 11px', fontSize: 11.5 }}
-              >
-                {summarizingReviews ? 'جاري التلخيص...' : 'ملخص الآراء'}
-              </button>
-            )}
-          </div>
-
-          {reviewsSummary && (
-            <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 12, padding: 12, fontSize: 12.5, color: '#1e293b', lineHeight: 1.6, marginBottom: 12 }}>
-              {reviewsSummary}
-            </div>
+              <button type="button" className="btn-modern-secondary" style={{ marginTop: 12, borderRadius: 999 }} onClick={() => setShowCustomTime((shown) => !shown)} aria-expanded={showCustomTime}>{showCustomTime ? 'إخفاء اختيار وقت آخر' : 'اختيار وقت آخر'}</button>
+              {showCustomTime && <div style={{ display: 'flex', gap: 10, marginTop: 10 }}><label className="booking-wizard__field" style={{ flex: 1 }}>الساعة<select className="input-modern" value={selectedHour} onChange={(event) => handleDropdownTimeChange(event.target.value, selectedMinute)}><option value="">--</option>{hourOptions.map((hour) => <option key={hour} value={hour}>{hour}</option>)}</select></label><label className="booking-wizard__field" style={{ flex: 1 }}>الدقيقة<select className="input-modern" value={selectedMinute} disabled={!selectedHour} onChange={(event) => handleDropdownTimeChange(selectedHour, event.target.value)}>{minuteOptions.map((minute) => <option key={minute} value={minute}>{minute}</option>)}</select></label></div>}
+            </section>
           )}
 
-          {reviews.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-              {reviews.slice(0, 5).map((r) => (
-                <div key={r.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: 11 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                    <strong style={{ fontSize: 13, color: '#0f172a' }}>{r.client_name}</strong>
-                    <span style={{ fontSize: 11, fontWeight: 800, color: '#4f46e5', background: '#eef2ff', border: '1px solid #c7d2fe', padding: '2px 8px', borderRadius: 7 }}>
-                      {r.rating} / 5
-                    </span>
-                  </div>
-                  {r.comment && (
-                    <p style={{ margin: 0, fontSize: 12.5, color: '#475569', lineHeight: 1.5 }}>{r.comment}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+          {currentStep === 'confirm' && (
+            <section aria-labelledby="booking-step-title">
+              <h1 id="booking-step-title" className="booking-wizard__heading">تأكيد الحجز</h1>
+              <p className="booking-wizard__subheading">أكمل بياناتك وأرفق وصل تحويل العربون لإرسال طلب الحجز.</p>
+              <form id="arboon-booking-form" onSubmit={handleSubmit} className="booking-wizard__card">
+                <section className="booking-wizard__auth" aria-label="تسجيل الدخول أو إنشاء حساب">
+                  {!authUser ? <>
+                    <strong>يلزم تسجيل الدخول قبل الحجز</strong>
+                    <p style={{ margin: '6px 0', color: 'var(--booking-muted)', fontSize: 13 }}>أنشئ حساباً أو سجّل الدخول بحساب العميل للمتابعة.</p>
+                    <div className="booking-wizard__auth-switch"><button type="button" className={authMode === 'register' ? 'is-active' : ''} onClick={() => setAuthMode('register')}>حساب جديد</button><button type="button" className={authMode === 'login' ? 'is-active' : ''} onClick={() => setAuthMode('login')}>لدي حساب مسبقاً</button></div>
+                    {authMode === 'register' && <input type="text" placeholder="الاسم الكامل *" value={authName} onChange={(event) => setAuthName(event.target.value)} className="input-modern" style={{ marginBottom: 9 }} />}
+                    <input type="email" placeholder="البريد الإلكتروني *" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} className="input-modern" style={{ marginBottom: 9 }} autoComplete="email" />
+                    {authMode === 'register' && <input type="tel" placeholder="رقم الهاتف *" value={authPhone} onChange={(event) => setAuthPhone(event.target.value)} className="input-modern" style={{ marginBottom: 9 }} autoComplete="tel" />}
+                    <input type="password" minLength={6} placeholder="كلمة المرور (6 أحرف على الأقل) *" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} className="input-modern" style={{ marginBottom: 9 }} autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} />
+                    {authMode === 'login' && <button type="button" disabled={resettingPassword} onClick={handleResetPassword} style={{ display: 'block', marginBottom: 10, border: 0, background: 'transparent', color: 'var(--accent)', font: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>{resettingPassword ? 'جاري إرسال الرابط...' : 'نسيت كلمة المرور؟'}</button>}
+                    <button type="button" disabled={authLoading} onClick={handleQuickClientAuth} className="btn-modern-primary" style={{ width: '100%', borderRadius: 999 }}>{authLoading ? 'جاري المعالجة...' : authMode === 'register' ? 'إنشاء الحساب بالبريد الإلكتروني' : 'تسجيل الدخول'}</button>
+                    {clientAuthMessage && <p role="status" style={{ margin: '10px 0 0', color: 'var(--booking-muted)', fontSize: 12 }}>{clientAuthMessage}</p>}
+                  </> : <>
+                    <strong style={{ display: 'block', marginBottom: 10 }}>حساب موثّق عبر Supabase Auth</strong><p style={{ margin: 0, color: 'var(--booking-muted)', fontSize: 13 }}>{authUser.email || clientSession?.email}</p>
+                    <button type="button" onClick={async () => { const { error } = await supabase.auth.signOut(); if (error) { setClientAuthMessage('تعذر تسجيل الخروج: ' + error.message); return; } localStorage.removeItem('arboon_client_session'); setClientSession(null); setName(''); setPhone(''); }} className="btn-modern-secondary" style={{ marginTop: 10, borderRadius: 999 }}>تغيير الحساب</button>
+                  </>}
+                </section>
 
-          <form onSubmit={handleAddReview} style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 14, padding: 14 }}>
-            <strong style={{ display: 'block', fontSize: 13, color: '#312e81', marginBottom: 10 }}>
-              أضف تقييمك
-            </strong>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                type="text"
-                placeholder="اسمك"
-                value={revName}
-                onChange={(e) => setRevName(e.target.value)}
-                className="input-modern"
-                style={{ flex: 2, background: '#ffffff' }}
-                required
-              />
-              <select
-                value={revRating}
-                onChange={(e) => setRevRating(e.target.value)}
-                className="input-modern"
-                style={{ flex: 1, background: '#ffffff' }}
-              >
-                <option value="5">5 / 5</option>
-                <option value="4">4 / 5</option>
-                <option value="3">3 / 5</option>
-                <option value="2">2 / 5</option>
-                <option value="1">1 / 5</option>
-              </select>
-            </div>
-            <input
-              type="text"
-              placeholder="اكتب تعليقك باختصار (اختياري)"
-              value={revComment}
-              onChange={(e) => setRevComment(e.target.value)}
-              className="input-modern"
-              style={{ marginTop: 8, marginBottom: 10, background: '#ffffff' }}
-            />
-            <button type="submit" disabled={sendingRev} className="btn-modern-secondary" style={{ width: '100%', padding: 10 }}>
-              {sendingRev ? 'جاري الإرسال...' : 'نشر التقييم'}
-            </button>
-          </form>
-        </div>
-          </main>
-          <aside className="booking-sidebar" aria-label="معلومات الحجز">
-            <div className="booking-sidebar__card">
-              <div className="booking-sidebar__identity">
-                {provider.logo_url ? (
-                  <img src={provider.logo_url} alt="" />
-                ) : (
-                  <span>{String(provider.business_name || 'ع').charAt(0)}</span>
-                )}
-                <div>
-                  <small>المحل المختار</small>
-                  <strong>{provider.business_name || 'صفحة الحجز'}</strong>
-                </div>
-              </div>
-              <div className="booking-sidebar__rating">
-                <span aria-hidden="true">★</span>
-                <strong>{avgRating || 'جديد'}</strong>
-                <span>{reviews.length} تقييم</span>
-                {provider.is_featured && <em>مميز</em>}
-              </div>
-              <button
-                type="button"
-                className="btn-modern-primary booking-sidebar__book"
-                onClick={() => document.getElementById('booking-services')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              >
-                حجز موعد الآن
-              </button>
-              <div className="booking-sidebar__hours">
-                <div>
-                  <span>ساعات العمل</span>
-                  <strong>{workRangeStart} — {workRangeEnd}</strong>
-                </div>
-                <div>
-                  <span>الحالة</span>
-                  <strong className={isOpenNow ? 'is-open' : ''}>{isOpenNow ? 'مفتوح الآن' : 'مغلق الآن'}</strong>
-                </div>
-              </div>
-              {(provider.city || mapsUrl) && (
-                <div className="booking-sidebar__address">
-                  <span>العنوان</span>
-                  <strong>{provider.city || 'الموقع متاح على الخريطة'}</strong>
-                  {mapsUrl && (
-                    <a href={mapsUrl} target="_blank" rel="noreferrer">الاتجاهات ↗</a>
-                  )}
-                </div>
-              )}
-              {provider.bio && (
-                <div id="booking-about" className="booking-sidebar__about">
-                  <span>نبذة</span>
-                  <p>{provider.bio}</p>
-                </div>
-              )}
-            </div>
-          </aside>
-        </div>
+                {authUser && <><label className="booking-wizard__field">الاسم الكامل<input type="text" required minLength={2} value={name} onChange={(event) => setName(event.target.value)} className="input-modern" autoComplete="name" /></label><label className="booking-wizard__field">رقم الهاتف والواتساب<input type="tel" required value={phone} onChange={(event) => setPhone(event.target.value)} className="input-modern" autoComplete="tel" placeholder="06XXXXXXXX" /></label></>}
+
+                {(provider.intake_question || provider.intake_question_2) && <section style={{ margin: '18px 0' }} aria-label="معلومات قبل الموعد"><h2 style={{ fontSize: 16 }}>معلومات قبل الموعد</h2>{provider.intake_question && <label className="booking-wizard__field">{provider.intake_question}<textarea rows="3" value={intakeAnswer} onChange={(event) => setIntakeAnswer(event.target.value)} className="input-modern" /></label>}{provider.intake_question_2 && <label className="booking-wizard__field">{provider.intake_question_2}<textarea rows="3" value={intakeAnswer2} onChange={(event) => setIntakeAnswer2(event.target.value)} className="input-modern" /></label>}</section>}
+
+                <section style={{ margin: '18px 0' }} aria-label="تفاصيل تحويل العربون"><h2 style={{ fontSize: 16 }}>تحويل العربون</h2>{paymentList.length > 0 ? paymentList.map((payment, index) => <div key={`${payment.account}-${index}`} className="booking-wizard__service" style={{ marginBottom: 9 }}><div className="booking-wizard__service-info"><strong>{payment.bank}</strong><span dir="ltr">{payment.account}</span></div><button type="button" className="btn-modern-secondary" style={{ borderRadius: 999 }} onClick={() => copyAccount(payment.account)}>{copiedAcc === payment.account ? 'تم النسخ' : 'نسخ'}</button></div>) : <p style={{ color: 'var(--booking-muted)', fontSize: 13 }}>لا توجد بيانات تحويل مسجلة لهذا المحل.</p>}<p style={{ color: 'var(--booking-muted)', fontSize: 13 }}>مبلغ العربون المطلوب: <strong>{selectedSrv?.deposit_amount || 0} درهم</strong></p></section>
+
+                <label className="booking-wizard__field" htmlFor="booking-receipt-upload">إرفاق صورة وصل التحويل</label>
+                <label className="upload-dropzone" htmlFor="booking-receipt-upload" style={{ marginBottom: 16 }}>{receiptPreview ? <img className="upload-preview" src={receiptPreview} alt="معاينة صورة وصل التحويل" /> : <span className="upload-dropzone__icon" aria-hidden="true">↑</span>}<span className="upload-dropzone__copy"><strong>{file ? 'تم اختيار صورة الوصل' : 'اضغط لاختيار صورة وصل التحويل'}</strong><span>{file ? file.name : 'JPG أو PNG أو WEBP — حتى 3 ميجابايت'}</span></span><input id="booking-receipt-upload" className="upload-dropzone__input" type="file" accept="image/jpeg,image/png,image/webp,image/jpg" onChange={(event) => setFile(event.target.files ? event.target.files.item(0) : null)} /></label>
+                {msg && <div role="status" className="booking-wizard__inline-error">{msg}</div>}
+                {isProviderPlanExpired ? <div role="status" className="booking-wizard__inline-error">استقبال الحجوزات الإلكترونية متوقف مؤقتاً لهذا المحل.</div> : <button type="submit" disabled={loading || isSelectedDateClosed} className="booking-wizard__continue" style={{ width: '100%' }}>{loading ? 'جاري إرسال الحجز...' : 'تأكيد الحجز وإرسال الوصل'}</button>}
+                {providerWaPhone && <a href={buildWhatsAppUrl(inquiryWaText)} target="_blank" rel="noreferrer" className="btn-modern-secondary" style={{ display: 'block', marginTop: 12, borderRadius: 999, textAlign: 'center', textDecoration: 'none' }}>تواصل مع المحل للاستفسار</a>}
+              </form>
+            </section>
+          )}
+        </main>
+
+        <aside className="booking-wizard__summary" aria-label="ملخص الحجز">
+          <div className="booking-wizard__provider">{provider.logo_url ? <img src={provider.logo_url} alt="" /> : <span className="booking-wizard__provider-avatar">{String(provider.business_name || 'ع').charAt(0)}</span>}<div><strong>{provider.business_name || 'صفحة الحجز'}</strong><span>{provider.city || 'الموقع غير محدد'}</span></div></div>
+          <div className="booking-wizard__summary-list">
+            <div className="booking-wizard__summary-row"><span>الخدمة</span><strong>{selectedSrv?.title || 'لم يتم الاختيار'}</strong></div>
+            <div className="booking-wizard__summary-row"><span>الأخصائي</span><strong>{chosenStaffObj?.name || (bookingStaffList.length ? 'أي أخصائي متاح' : '—')}</strong></div>
+            <div className="booking-wizard__summary-row"><span>التاريخ والوقت</span><strong>{date ? `${date}${time ? ` · ${time}` : ''}` : 'لم يتم الاختيار'}</strong></div>
+            {selectedAddOns.length > 0 && <div className="booking-wizard__summary-row"><span>الإضافات</span><strong>{applicableAddOns.filter((addOn) => selectedAddOns.includes(String(addOn.id))).map((addOn) => addOn.name).join('، ')}</strong></div>}
+          </div>
+          <div className="booking-wizard__summary-row booking-wizard__price"><span>الإجمالي</span><strong>{selectedSrv ? `${displayedTotal} درهم` : '—'}</strong></div>
+          <div className="booking-wizard__summary-row" style={{ marginTop: 12 }}><span>العربون</span><strong>{selectedSrv ? `${selectedSrv.deposit_amount || 0} درهم` : '—'}</strong></div>
+          {renderContinueButton()}
+        </aside>
       </div>
+
+      <div className="booking-wizard__mobile-bar"><div className="booking-wizard__mobile-total"><span>الإجمالي · العربون {selectedSrv?.deposit_amount || 0} درهم</span><strong>{selectedSrv ? `${displayedTotal} درهم` : '—'}</strong></div>{renderContinueButton()}</div>
+
+      {showAddOnsModal && <div className="booking-wizard__modal-backdrop" role="presentation" onClick={() => setShowAddOnsModal(false)}><section className="booking-wizard__modal" role="dialog" aria-modal="true" aria-labelledby="booking-addons-title" onClick={(event) => event.stopPropagation()}>
+        <h2 id="booking-addons-title" className="booking-wizard__heading" style={{ fontSize: 22 }}>هل تود إضافة خدمة إضافية؟</h2><p style={{ color: 'var(--booking-muted)', fontSize: 13 }}>يمكنك اختيار إضافة أو المتابعة بدون إضافات.</p>
+        {applicableAddOns.map((addOn) => { const addOnId = String(addOn.id); return <label key={addOnId} className="booking-wizard__service" style={{ cursor: 'pointer' }}><input type="checkbox" checked={selectedAddOns.includes(addOnId)} onChange={(event) => setSelectedAddOns((current) => event.target.checked ? [...current, addOnId] : current.filter((id) => id !== addOnId))} /><div className="booking-wizard__service-info"><strong>{addOn.name}</strong><span>+{Number(addOn.price) || 0} درهم</span></div></label>; })}
+        <div className="booking-wizard__modal-actions"><button type="button" className="btn-modern-secondary" style={{ borderRadius: 999 }} onClick={() => { setSelectedAddOns([]); setShowAddOnsModal(false); setCurrentStep('confirm'); }}>لا، شكراً / متابعة</button><button type="button" className="booking-wizard__continue" onClick={() => { setShowAddOnsModal(false); setCurrentStep('confirm'); }}>متابعة</button></div>
+      </section></div>}
     </div>
   );
 }
