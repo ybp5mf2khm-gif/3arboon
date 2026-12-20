@@ -1,11 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 
-export default function StaffPortalView({ staffMember, provider, staffPin }) {
+const getLocalDate = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+export default function StaffPortalView({ staffMember, provider, staffPin, onLogout }) {
   const [bookings, setBookings] = useState([]);
   const [servicesMap, setServicesMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [filterDate, setFilterDate] = useState('');
+  const [filterMode, setFilterMode] = useState('upcoming');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -42,25 +50,39 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
         return;
       }
 
-      const filtered = (data || [])
-        .filter((b) => {
-          if (b.status === 'rejected') return false;
-          if (filterDate && b.booking_date !== filterDate) return false;
-          return true;
-        })
+      const activeBookings = (data || [])
+        .filter((b) => b.status !== 'rejected')
         .sort((a, b) =>
           String((a.booking_date || '') + (a.booking_time || '')).localeCompare(
             String((b.booking_date || '') + (b.booking_time || ''))
           )
         );
 
-      setBookings(filtered);
+      setBookings(activeBookings);
       setError('');
       setLoading(false);
     };
 
     fetchData();
-  }, [staffMember?.id, staffPin, provider?.id, filterDate]);
+  }, [staffMember?.id, staffPin, provider?.id]);
+
+  const today = getLocalDate();
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const tomorrow = getLocalDate(tomorrowDate);
+  const todaysBookings = bookings.filter((booking) => booking.booking_date === today);
+  const checkedInCount = todaysBookings.filter((booking) => booking.checked_in_at).length;
+  const visibleBookings = bookings.filter((booking) => {
+    if (filterMode === 'today') return booking.booking_date === today;
+    if (filterMode === 'tomorrow') return booking.booking_date === tomorrow;
+    if (filterMode === 'custom') return booking.booking_date === filterDate;
+    return booking.booking_date >= today;
+  });
+
+  const selectQuickFilter = (mode) => {
+    setFilterMode(mode);
+    setFilterDate('');
+  };
 
   const getWhatsAppUrl = (b) => {
     let ph = String(b.client_phone || '').replace(/\D/g, '');
@@ -75,30 +97,76 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
   return (
     <section className="staff-schedule" aria-labelledby="staff-schedule-title">
       <header className="staff-schedule__header">
-        <p>{provider?.business_name || 'منصة عربون'} · جدول الأخصائي</p>
-        <h1 id="staff-schedule-title">{staffMember?.name}</h1>
-        {staffMember?.specialty && (
-          <span>{staffMember.specialty}</span>
-        )}
+        <div className="staff-schedule__header-top">
+          <div>
+            <p>{provider?.business_name || 'منصة عربون'} · جدول الأخصائي</p>
+            <h1 id="staff-schedule-title">{staffMember?.name}</h1>
+            {staffMember?.specialty && (
+              <span>{staffMember.specialty}</span>
+            )}
+          </div>
+          {onLogout && (
+            <button type="button" className="staff-schedule__logout" onClick={onLogout}>
+              تسجيل الخروج
+            </button>
+          )}
+        </div>
+        <div className="staff-schedule__summary" aria-label="ملخص مواعيد اليوم">
+          <div>
+            <strong>{todaysBookings.length}</strong>
+            <span>مواعيد اليوم</span>
+          </div>
+          <div>
+            <strong>{checkedInCount}</strong>
+            <span>تم الحضور</span>
+          </div>
+        </div>
       </header>
 
       <div className="staff-schedule__content">
         <div className="staff-schedule__filter">
           <label htmlFor="staff-date-filter">
-            {filterDate ? 'مواعيد يوم:' : `جميع المواعيد (${bookings.length})`}
+            {filterMode === 'custom' && filterDate
+              ? 'مواعيد يوم:'
+              : `المواعيد (${visibleBookings.length})`}
           </label>
-          <div>
+          <div className="staff-schedule__filter-controls">
+            <div className="staff-schedule__quick-filters" role="group" aria-label="تصفية المواعيد">
+              <button
+                type="button"
+                aria-pressed={filterMode === 'today'}
+                className={filterMode === 'today' ? 'is-active' : ''}
+                onClick={() => selectQuickFilter('today')}
+              >
+                مواعيد اليوم
+              </button>
+              <button
+                type="button"
+                aria-pressed={filterMode === 'tomorrow'}
+                className={filterMode === 'tomorrow' ? 'is-active' : ''}
+                onClick={() => selectQuickFilter('tomorrow')}
+              >
+                غداً
+              </button>
+              <button
+                type="button"
+                aria-pressed={filterMode === 'upcoming'}
+                className={filterMode === 'upcoming' ? 'is-active' : ''}
+                onClick={() => selectQuickFilter('upcoming')}
+              >
+                جميع القادمة
+              </button>
+            </div>
             <input
               id="staff-date-filter"
               type="date"
               value={filterDate}
-              onChange={(e) => setFilterDate(e.target.value)}
+              aria-label="اختيار تاريخ المواعيد"
+              onChange={(e) => {
+                setFilterDate(e.target.value);
+                setFilterMode(e.target.value ? 'custom' : 'upcoming');
+              }}
             />
-            {filterDate && (
-              <button type="button" onClick={() => setFilterDate('')}>
-                الكل
-              </button>
-            )}
           </div>
         </div>
 
@@ -106,15 +174,18 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
           <div className="staff-schedule__empty" role="alert">{error}</div>
         ) : loading ? (
           <div className="staff-schedule__empty">جارٍ تحميل مواعيدك...</div>
-        ) : bookings.length === 0 ? (
+        ) : visibleBookings.length === 0 ? (
           <div className="staff-schedule__empty">لا توجد مواعيد مسجلة لك حالياً.</div>
         ) : (
           <div className="staff-schedule__list">
-            {bookings.map((b) => {
+            {visibleBookings.map((b) => {
               const srvTitle = servicesMap[String(b.service_id)] || '';
               const waUrl = getWhatsAppUrl(b);
               const notes = b.intake_answers && typeof b.intake_answers === 'object'
                 ? Object.entries(b.intake_answers).filter(([, answer]) => answer)
+                : [];
+              const addOns = Array.isArray(b.add_ons)
+                ? b.add_ons.filter((addOn) => addOn && typeof addOn.title === 'string' && addOn.title.trim())
                 : [];
 
               return (
@@ -131,12 +202,21 @@ export default function StaffPortalView({ staffMember, provider, staffPin }) {
 
                   <h2>{b.client_name}</h2>
                   {srvTitle && <p className="staff-schedule-card__service">{srvTitle}</p>}
-                  {notes.length > 0 && (
+                  {(notes.length > 0 || addOns.length > 0) && (
                     <div className="staff-schedule-card__notes">
-                      <strong>ملاحظات الموعد</strong>
+                      <strong>تفاصيل الموعد</strong>
                       {notes.map(([question, answer]) => (
                         <p key={question}><span>{question}:</span> {answer}</p>
                       ))}
+                      {addOns.length > 0 && (
+                        <div className="staff-schedule-card__addons" aria-label="الإضافات المختارة">
+                          {addOns.map((addOn, index) => (
+                            <span className="staff-schedule-card__addon" key={addOn.id || addOn.title + index}>
+                              {addOn.title}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                   {b.client_phone && waUrl && (

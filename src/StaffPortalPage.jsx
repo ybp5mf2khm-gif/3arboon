@@ -87,7 +87,15 @@ export default function StaffPortalPage() {
   if (staffMember && provider) {
     return (
       <main className="staff-portal-shell">
-        <StaffPortalView staffMember={staffMember} provider={provider} staffPin={pin} />
+        <StaffPortalView
+          staffMember={staffMember}
+          provider={provider}
+          staffPin={pin}
+          onLogout={() => {
+            setStaffMember(null);
+            setPin('');
+          }}
+        />
       </main>
     );
   }

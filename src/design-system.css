@@ -3922,6 +3922,13 @@ nav[aria-label='التنقل السريع'] button {
   background: #f9fafb;
 }
 
+.staff-schedule__header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .staff-schedule__header p {
   margin: 0 0 6px;
   color: #6b7280;
@@ -3934,6 +3941,51 @@ nav[aria-label='التنقل السريع'] button {
   margin-top: 6px;
   color: #4b5563;
   font-size: 12px;
+}
+
+.staff-schedule__logout {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.staff-schedule__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.staff-schedule__summary > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.staff-schedule__summary strong {
+  color: #111827;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.staff-schedule__summary span {
+  margin: 0;
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .staff-schedule__content {
@@ -3958,13 +4010,21 @@ nav[aria-label='التنقل السريع'] button {
   font-weight: 800;
 }
 
-.staff-schedule__filter > div {
+.staff-schedule__filter-controls {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+
+.staff-schedule__quick-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .staff-schedule__filter input,
-.staff-schedule__filter button {
+.staff-schedule__filter-controls button {
   min-height: 38px;
   border: 1px solid #d1d5db;
   border-radius: 999px;
@@ -3979,9 +4039,15 @@ nav[aria-label='التنقل السريع'] button {
   padding: 0 10px;
 }
 
-.staff-schedule__filter button {
+.staff-schedule__filter-controls button {
   padding: 0 12px;
   cursor: pointer;
+}
+
+.staff-schedule__filter-controls button.is-active {
+  border-color: #111827;
+  background: #111827;
+  color: #ffffff;
 }
 
 .staff-schedule__list {
@@ -4075,6 +4141,24 @@ nav[aria-label='التنقل السريع'] button {
   margin: 4px 0 0;
 }
 
+.staff-schedule-card__addons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.staff-schedule-card__addon {
+  display: inline-flex;
+  padding: 4px 9px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4b5563;
+  font-size: 10px;
+  font-weight: 700;
+}
+
 .staff-schedule-card > a {
   display: inline-flex;
   align-items: center;
@@ -4110,9 +4194,32 @@ nav[aria-label='التنقل السريع'] button {
 :root[data-theme='dark'] .staff-schedule__header,
 :root[data-theme='dark'] .staff-schedule__filter,
 :root[data-theme='dark'] .staff-schedule__empty,
-:root[data-theme='dark'] .staff-schedule-card__notes {
+:root[data-theme='dark'] .staff-schedule-card__notes,
+:root[data-theme='dark'] .staff-schedule__summary > div {
   border-color: #374151;
   background: #111318;
+}
+
+:root[data-theme='dark'] .staff-schedule__logout,
+:root[data-theme='dark'] .staff-schedule-card__addon {
+  border-color: #4b5563;
+  background: #0f1115;
+  color: #f9fafb;
+}
+
+:root[data-theme='dark'] .staff-schedule__summary strong {
+  color: #f9fafb;
+}
+
+:root[data-theme='dark'] .staff-schedule__summary span,
+:root[data-theme='dark'] .staff-schedule__filter label {
+  color: #d1d5db;
+}
+
+:root[data-theme='dark'] .staff-schedule__filter-controls button.is-active {
+  border-color: #f9fafb;
+  background: #f9fafb;
+  color: #111827;
 }
 
 :root[data-theme='dark'] .staff-portal-login h1,
@@ -4123,7 +4230,7 @@ nav[aria-label='التنقل السريع'] button {
 
 :root[data-theme='dark'] .staff-portal-login input,
 :root[data-theme='dark'] .staff-schedule__filter input,
-:root[data-theme='dark'] .staff-schedule__filter button {
+:root[data-theme='dark'] .staff-schedule__filter-controls button {
   border-color: #4b5563;
   background: #0f1115;
   color: #f9fafb;
@@ -4148,12 +4255,16 @@ nav[aria-label='التنقل السريع'] button {
     padding: 16px;
   }
 
+  .staff-schedule__header-top {
+    align-items: center;
+  }
+
   .staff-schedule__filter {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .staff-schedule__filter > div,
+  .staff-schedule__filter-controls,
   .staff-schedule__filter input {
     width: 100%;
   }
