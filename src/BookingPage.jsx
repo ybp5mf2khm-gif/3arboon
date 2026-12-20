@@ -1480,17 +1480,24 @@ if (parsed.client_phone) {
     const hasCoordinates = provider.latitude !== null && provider.latitude !== undefined && provider.latitude !== ''
       && provider.longitude !== null && provider.longitude !== undefined && provider.longitude !== ''
       && Number.isFinite(Number(provider.latitude)) && Number.isFinite(Number(provider.longitude));
-    const mapUrlCoordinates = String(provider.google_maps_url || '').match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-    const mapQuery = hasCoordinates
-      ? `${provider.latitude},${provider.longitude}`
+    const googleMapsUrl = String(provider.google_maps_url || '');
+    const mapUrlCoordinates = googleMapsUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)
+      || googleMapsUrl.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    const lat = hasCoordinates
+      ? Number(provider.latitude)
       : mapUrlCoordinates
-        ? `${mapUrlCoordinates[1]},${mapUrlCoordinates[2]}`
-        : encodeURIComponent(`${provider.business_name} ${provider.city || ''}`);
+        ? Number(mapUrlCoordinates[1])
+        : 31.6295;
+    const lng = hasCoordinates
+      ? Number(provider.longitude)
+      : mapUrlCoordinates
+        ? Number(mapUrlCoordinates[2])
+        : -7.9811;
     const hasMapInfo = provider.latitude !== null && provider.latitude !== undefined && provider.latitude !== ''
       || Boolean(provider.google_maps_url)
       || Boolean(provider.city);
     const directionsUrl = provider.google_maps_url
-      || `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
+      || `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
     const weekDays = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     const isWeeklyOff = (dayIndex) => weeklyOff.some((day) => String(day) === String(dayIndex) || day === weekDays[dayIndex]);
     const openHours = sortedWorkHours.length > 0
@@ -1696,9 +1703,9 @@ if (parsed.client_phone) {
                   <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>الموقع</h3>
                   <iframe
                     title={`موقع ${provider.business_name || 'المحل'} على الخريطة`}
-                    src={`https://maps.google.com/maps?q=${mapQuery}&z=15&output=embed`}
+                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.008}%2C${lat - 0.006}%2C${lng + 0.008}%2C${lat + 0.006}&layer=mapnik&marker=${lat}%2C${lng}`}
                     width="100%"
-                    height="240"
+                    height="250"
                     style={{ border: 0, borderRadius: '16px' }}
                     loading="lazy"
                   />
