@@ -2079,7 +2079,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 .timeline-controls { display:flex; align-items:center; justify-content:flex-end; flex:1 1 660px; flex-wrap:wrap; gap:10px; }
                 .timeline-date-stepper { display:flex; align-items:center; gap:6px; }
                 .timeline-date-stepper button { border:1px solid var(--border); background:var(--surface); color:var(--text); }
-                .timeline-date-stepper button.timeline-today { border-color:#c7d2fe; background:#eef2ff; color:#4338ca; }
+                .timeline-date-stepper button.timeline-today { border:1px solid rgba(99,102,241,.4); border-radius:8px; background:rgba(99,102,241,.22); color:#e0e7ff; }
                 .timeline-date-stepper strong { min-width:185px; text-align:center; color:var(--text); font-size:13px; }
                 .timeline-staff-filter { min-height:36px; max-width:210px; padding:0 12px; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text); font:inherit; font-size:12px; font-weight:750; }
                 .timeline-status-filter { display:flex; align-items:center; gap:4px; padding:3px; border:1px solid var(--border); border-radius:999px; background:var(--surface-soft); }
@@ -2088,10 +2088,6 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 .timeline-status-dot { display:inline-block; width:7px; height:7px; margin-inline-end:4px; border-radius:50%; vertical-align:1px; }
                 .timeline-status-dot.confirmed { background:#10b981; }
                 .timeline-status-dot.pending { background:#f59e0b; }
-                .timeline-team-select { display:flex; gap:7px; overflow-x:auto; padding:3px 1px 10px; scrollbar-width:thin; }
-                .timeline-team-select button { display:flex; align-items:center; gap:7px; flex:0 0 auto; border:1px solid var(--border); border-radius:999px; padding:6px 11px 6px 7px; background:var(--surface); color:var(--text); font:inherit; font-size:11px; font-weight:750; cursor:pointer; }
-                .timeline-team-select button.is-active { border-color:#4f46e5; color:var(--text); background:var(--surface-soft); }
-                .timeline-team-select img,.timeline-team-select .timeline-avatar { width:27px; height:27px; border-radius:50%; object-fit:cover; display:inline-flex; align-items:center; justify-content:center; background:#e0e7ff; color:#3730a3; font-size:11px; font-weight:850; }
                 .timeline-grid-scroll { overflow-x:auto; border:1px solid var(--border); border-radius:16px; background:var(--surface); }
                 .timeline-grid { display:flex; direction:ltr; width:max-content; min-width:100%; }
                 .timeline-grid-axis { flex:0 0 58px; width:58px; }
@@ -2109,12 +2105,10 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 .timeline-staff-body { overflow:hidden; background-position:top left; }
                 .timeline-empty-slot { position:absolute; z-index:0; right:0; left:0; width:100%; height:38px; padding:0; border:0; border-radius:0; background:transparent; cursor:pointer; }
                 .timeline-empty-slot:hover { background:rgba(99,102,241,.055); }
-                .timeline-booking-block { position:absolute; right:5px; left:5px; z-index:1; width:auto; overflow:hidden; box-sizing:border-box; padding:8px 10px; border:1px solid; border-inline-start-width:4px; border-radius:10px; text-align:right; cursor:pointer; font:inherit; transition:transform .16s ease,box-shadow .16s ease; }
+                .timeline-booking-block { position:absolute; right:4px; left:4px; z-index:1; width:auto; overflow:hidden; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2px; padding:6px 8px; border:1px solid; border-inline-start:4px solid #0284c7; border-radius:10px; text-align:center; cursor:pointer; font:inherit; transition:transform .16s ease,box-shadow .16s ease; }
                 .timeline-booking-block:hover { z-index:2; transform:translateY(-1px); box-shadow:0 7px 18px rgba(15,23,42,.16); }
-                .timeline-booking-block strong,.timeline-booking-block span,.timeline-booking-block small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-                .timeline-booking-block strong { margin:3px 0; font-size:13px; font-weight:850; }
-                .timeline-booking-block span { font-size:11px; font-weight:650; }
-                .timeline-booking-block small { font-size:10px; font-weight:750; direction:ltr; text-align:right; }
+                .timeline-booking-block strong,.timeline-booking-block span,.timeline-booking-block small { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+                .timeline-booking-block small { direction:ltr; }
                 .timeline-booking-block .timeline-checkin-badge { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; margin-inline-start:5px; border-radius:50%; background:#fff; color:#047857; font-size:11px; vertical-align:middle; }
                 .timeline-current-time { position:absolute; right:0; left:0; z-index:2; height:2px; background:#ef4444; box-shadow:0 0 8px rgba(239,68,68,.55); pointer-events:none; }
                 .timeline-current-time-dot { position:absolute; top:-5px; right:3px; width:11px; height:11px; border:2px solid #fff; border-radius:50%; background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.2); animation:timeline-pulse 1.8s ease-out infinite; }
@@ -2139,7 +2133,6 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   .timeline-date-stepper strong { min-width:0; flex:1; font-size:11px; }
                   .timeline-staff-filter { max-width:none; flex:1 1 140px; }
                   .timeline-status-filter { justify-content:center; flex:1 1 100%; }
-                  .timeline-team-select { display:flex; }
                   .timeline-grid { width:100%; min-width:0; }
                   .timeline-grid-axis { flex-basis:48px; width:48px; }
                   .timeline-staff-column { display:none; min-width:0; }
@@ -2185,24 +2178,6 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
 
               {scheduleView === 'timeline' && (
                 <>
-                  {timelineStaffColumns.length > 1 && selectedTimelineStaff === 'all' && (
-                    <div className="timeline-team-select" aria-label="اختيار الأخصائي">
-                      {timelineStaffColumns.map((member) => (
-                        <button
-                          key={member.columnId}
-                          type="button"
-                          className={selectedTimelineStaff === member.columnId ? 'is-active' : ''}
-                          onClick={() => setSelectedTimelineStaff(member.columnId)}
-                          aria-pressed={selectedTimelineStaff === member.columnId}
-                        >
-                          {member.avatar_url
-                            ? <img src={member.avatar_url} alt="" />
-                            : <span className="timeline-avatar">{member.isUnassigned ? '؟' : String(member.name || '?').charAt(0)}</span>}
-                          {member.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                   {visibleTimelineStaffColumns.length === 0 ? (
                     <div className="timeline-empty">لا يوجد فريق عمل أو حجوزات غير محددة لهذا اليوم.</div>
                   ) : (
@@ -2276,24 +2251,45 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                                   const checkedIn = Boolean(booking.checked_in_at);
                                   const srvTitle = service?.title || 'خدمة عامة';
                                   return (
-                                    <button
-                                      type="button"
+                                    <div
+                                      role="button"
+                                      tabIndex={0}
                                       key={booking.id}
                                       className="timeline-booking-block"
                                       onClick={() => setSelectedTimelineBooking(booking)}
+                                      onKeyDown={(event) => {
+                                        if (event.key === 'Enter' || event.key === ' ') {
+                                          event.preventDefault();
+                                          event.currentTarget.click();
+                                        }
+                                      }}
                                       style={{
+                                        position: 'absolute',
+                                        left: '4px',
+                                        right: '4px',
+                                        width: 'auto',
                                         top: `${((startMinutes - 8 * 60) / 60) * 76}px`,
                                         height: `${Math.max(66, (duration / 60) * 76)}px`,
                                         background: color.background,
-                                        borderColor: color.border,
-                                        color: color.text
+                                        border: `1px solid ${color.border}`,
+                                        borderInlineStart: '4px solid #0284c7',
+                                        borderRadius: '10px',
+                                        padding: '6px 8px',
+                                        overflow: 'hidden',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        textAlign: 'center',
+                                        gap: '2px'
                                       }}
                                       aria-label={`${booking.client_name || 'عميل'}، ${booking.booking_time} إلى ${endTime}، ${srvTitle}`}
                                     >
-                                      <small>{booking.booking_time} - {endTime}{checkedIn && <span className="timeline-checkin-badge">✓</span>}</small>
-                                      <strong>{booking.client_name || 'عميل'}</strong>
-                                      <span>{srvTitle}</span>
-                                    </button>
+                                      <small style={{ color: '#0369a1', fontSize: '11px', fontWeight: 700 }}>{booking.booking_time} - {endTime}{checkedIn && <span className="timeline-checkin-badge">✓</span>}</small>
+                                      <strong style={{ color: '#0f172a', fontSize: '13px', fontWeight: 900, lineHeight: 1.2 }}>{booking.client_name || 'عميل'}</strong>
+                                      <span style={{ color: '#334155', fontSize: '11px', fontWeight: 600 }}>{srvTitle}</span>
+                                    </div>
                                   );
                                 })}
                               </div>
