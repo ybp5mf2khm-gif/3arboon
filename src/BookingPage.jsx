@@ -24,6 +24,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
   const [serviceId, setServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
   const [viewMode, setViewMode] = useState('profile');
+  const [lightboxIndex, setLightboxIndex] = useState(null);
   const [currentStep, setCurrentStep] = useState('service');
   const [showAddOnsModal, setShowAddOnsModal] = useState(false);
   const [hasShownAddOnsModal, setHasShownAddOnsModal] = useState(false);
@@ -318,6 +319,27 @@ if (parsed.client_phone) {
   });
 
   const portfolioList = Array.isArray(provider.portfolio_urls) ? provider.portfolio_urls : [];
+  const galleryImages = [...new Set([provider.logo_url, ...portfolioList].filter((url) => typeof url === 'string' && url.trim()))];
+  useEffect(() => {
+    if (lightboxIndex === null) return undefined;
+    if (galleryImages.length === 0) {
+      setLightboxIndex(null);
+      return undefined;
+    }
+
+    const handleLightboxKeyDown = (event) => {
+      if (event.key === 'Escape') setLightboxIndex(null);
+      if (event.key === 'ArrowRight') {
+        setLightboxIndex((index) => (index + 1) % galleryImages.length);
+      }
+      if (event.key === 'ArrowLeft') {
+        setLightboxIndex((index) => (index - 1 + galleryImages.length) % galleryImages.length);
+      }
+    };
+
+    window.addEventListener('keydown', handleLightboxKeyDown);
+    return () => window.removeEventListener('keydown', handleLightboxKeyDown);
+  }, [lightboxIndex, galleryImages.length]);
   const selectedSrv = services.find((s) => String(s.id) === String(serviceId));
   const bookingStaffList = staffList;
   const providerAddOns = Array.isArray(provider.add_ons) ? provider.add_ons : [];
@@ -1454,7 +1476,15 @@ if (parsed.client_phone) {
   );
 
   if (viewMode === 'profile') {
-    const galleryImages = [...new Set([provider.logo_url, ...portfolioList].filter((url) => typeof url === 'string' && url.trim()))];
+    const hasCoordinates = provider.latitude !== null && provider.latitude !== undefined && provider.latitude !== ''
+      && provider.longitude !== null && provider.longitude !== undefined && provider.longitude !== ''
+      && Number.isFinite(Number(provider.latitude)) && Number.isFinite(Number(provider.longitude));
+    const mapEmbedUrl = hasCoordinates
+      ? `https://maps.google.com/maps?q=${provider.latitude},${provider.longitude}&z=15&output=embed`
+      : '';
+    const directionsUrl = mapsUrl || (hasCoordinates
+      ? `https://www.google.com/maps/search/?api=1&query=${provider.latitude},${provider.longitude}`
+      : '');
     const weekDays = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     const isWeeklyOff = (dayIndex) => weeklyOff.some((day) => String(day) === String(dayIndex) || day === weekDays[dayIndex]);
     const openHours = sortedWorkHours.length > 0
@@ -1471,10 +1501,18 @@ if (parsed.client_phone) {
           .store-profile__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 8px; color: var(--booking-muted); font-size: 14px; }
           .store-profile__rating { color: var(--booking-text); font-weight: 800; }
           .store-profile__map { color: var(--accent); font-weight: 750; text-decoration: none; }
-          .store-profile__gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, 132px); gap: 10px; overflow: hidden; border-radius: 22px; }
-          .store-profile__gallery-item { min-width: 0; min-height: 0; overflow: hidden; background: var(--booking-soft); }
-          .store-profile__gallery-item:first-child { grid-column: span 2; grid-row: span 2; }
-          .store-profile__gallery-item img { width: 100%; height: 100%; display: block; object-fit: cover; }
+          .store-profile__gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 10px; }
+          .store-profile__gallery-item { min-width: 0; min-height: 0; overflow: hidden; padding: 0; border: 0; border-radius: 16px; background: var(--booking-soft); cursor: pointer; }
+          .store-profile__gallery-item img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 16px; cursor: pointer; }
+          .store-profile__lightbox { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 16px; padding: 24px; box-sizing: border-box; background: rgba(0, 0, 0, .94); color: #fff; }
+          .store-profile__lightbox-image { grid-column: 2; grid-row: 2; max-width: min(100%, 1200px); max-height: 82vh; object-fit: contain; }
+          .store-profile__lightbox-close { grid-column: 3; grid-row: 1; justify-self: end; }
+          .store-profile__lightbox-nav, .store-profile__lightbox-close { min-width: 44px; min-height: 44px; border: 1px solid rgba(255,255,255,.55); border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 24px; cursor: pointer; }
+          .store-profile__lightbox-count { grid-column: 2; grid-row: 3; font-weight: 750; }
+          .store-profile__lightbox-previous { grid-column: 1; grid-row: 2; }
+          .store-profile__lightbox-next { grid-column: 3; grid-row: 2; }
+          .store-profile__directions { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; padding: 9px 16px; border-radius: 999px; background: var(--accent); color: var(--page); font-weight: 800; text-align: center; text-decoration: none; }
+          .store-profile__location-map { width: 100%; height: 240px; border: 0; border-radius: 16px; }
           .store-profile__cover { min-height: 280px; display: grid; place-items: center; border-radius: 22px; background: radial-gradient(circle at 75% 20%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 36%), linear-gradient(135deg, color-mix(in srgb, var(--accent) 82%, #172554), #111827); color: #fff; text-align: center; }
           .store-profile__cover span { font-size: clamp(30px, 8vw, 58px); font-weight: 900; }
           .store-profile__anchors { position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; overflow-x: auto; padding: 12px 0; margin-bottom: 24px; border-bottom: 1px solid var(--booking-border); background: var(--booking-surface); scrollbar-width: thin; }
@@ -1513,7 +1551,7 @@ if (parsed.client_phone) {
           .store-profile__summary .store-profile__pill-button { width: 100%; margin-top: 14px; }
           @media (max-width: 899px) {
             .store-profile { margin-top: 6px; padding: 0 14px 120px; }
-            .store-profile__gallery { grid-template-rows: repeat(2, 100px); gap: 7px; border-radius: 17px; }
+            .store-profile__gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 130px; gap: 7px; }
             .store-profile__cover { min-height: 220px; border-radius: 17px; }
             .store-profile__layout { grid-template-columns: 1fr; gap: 18px; }
             .store-profile__summary { position: static; grid-row: 1; }
@@ -1524,8 +1562,10 @@ if (parsed.client_phone) {
             .store-profile__anchors { margin-bottom: 18px; }
           }
           @media (max-width: 480px) {
-            .store-profile__gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, 105px); }
-            .store-profile__gallery-item:first-child { grid-column: span 2; grid-row: span 1; }
+            .store-profile__gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 120px; }
+            .store-profile__lightbox { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; padding: 12px; }
+            .store-profile__lightbox-nav { min-width: 40px; min-height: 40px; }
+            .store-profile__lightbox-close { min-width: 40px; min-height: 40px; }
             .store-profile__service { gap: 9px; }
             .store-profile__service-info { flex-basis: 100%; }
             .store-profile__deposit { margin-inline-start: 0; }
@@ -1545,9 +1585,9 @@ if (parsed.client_phone) {
           {galleryImages.length > 0 ? (
             <div className="store-profile__gallery" aria-label="صور المحل">
               {galleryImages.slice(0, 5).map((image, index) => (
-                <div className="store-profile__gallery-item" key={`${image}-${index}`}>
+                <button type="button" className="store-profile__gallery-item" key={`${image}-${index}`} onClick={() => setLightboxIndex(index)} aria-label={`عرض الصورة ${index + 1} بحجم كامل`}>
                   <img src={image} alt={`${provider.business_name || 'المحل'}${index ? ` - صورة ${index + 1}` : ''}`} />
-                </div>
+                </button>
               ))}
             </div>
           ) : (
@@ -1634,6 +1674,22 @@ if (parsed.client_phone) {
                   </div>
                 ))}
               </div>
+              {hasCoordinates && (
+                <div style={{ marginTop: 22 }}>
+                  <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>الموقع</h3>
+                  {provider.city && <p style={{ margin: '0 0 12px' }}>{provider.city}</p>}
+                  <iframe
+                    className="store-profile__location-map"
+                    title={`موقع ${provider.business_name || 'المحل'} على الخريطة`}
+                    src={mapEmbedUrl}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                  <a className="store-profile__directions" href={directionsUrl} target="_blank" rel="noreferrer">
+                    الحصول على الاتجاهات (Google Maps)
+                  </a>
+                </div>
+              )}
             </section>
           </main>
 
@@ -1645,6 +1701,29 @@ if (parsed.client_phone) {
             <button type="button" className="store-profile__pill-button" onClick={() => startBooking()}>احجز الآن</button>
           </aside>
         </div>
+        {lightboxIndex !== null && galleryImages[lightboxIndex] && (
+          <div className="store-profile__lightbox" role="dialog" aria-modal="true" aria-label="معرض صور المحل">
+            <button type="button" className="store-profile__lightbox-close" onClick={() => setLightboxIndex(null)} aria-label="إغلاق">×</button>
+            <button
+              type="button"
+              className="store-profile__lightbox-nav store-profile__lightbox-previous"
+              onClick={() => setLightboxIndex((index) => (index - 1 + galleryImages.length) % galleryImages.length)}
+              aria-label="الصورة السابقة"
+            >
+              ‹
+            </button>
+            <img className="store-profile__lightbox-image" src={galleryImages[lightboxIndex]} alt={`${provider.business_name || 'المحل'} - صورة ${lightboxIndex + 1}`} />
+            <button
+              type="button"
+              className="store-profile__lightbox-nav store-profile__lightbox-next"
+              onClick={() => setLightboxIndex((index) => (index + 1) % galleryImages.length)}
+              aria-label="الصورة التالية"
+            >
+              ›
+            </button>
+            <span className="store-profile__lightbox-count">{lightboxIndex + 1} / {galleryImages.length}</span>
+          </div>
+        )}
       </div>
     );
   }
