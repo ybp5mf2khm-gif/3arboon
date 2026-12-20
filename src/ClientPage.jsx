@@ -485,36 +485,38 @@ export default function ClientPage({ onBack }) {
               <h3 style={{ margin: '0 0 2px', fontSize: 19.5, fontWeight: 900, color: '#111827' }}>مرحباً، {client.full_name}</h3>
               <small style={{ color: '#6b7280', fontSize: 12 }}>{client.email || 'حساب بريد إلكتروني'} · {client.phone || 'لا يوجد هاتف'}</small>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setProfileName(client.full_name || '');
-                setProfilePhone(client.phone || '');
-                setEditingProfile((current) => !current);
-                setAuthMessage('');
-              }}
-              className="btn-modern-secondary"
-              style={{ background: '#ffffff', color: '#374151', border: '1px solid #d1d5db', borderRadius: 999, padding: '7px 14px', fontSize: 12 }}
-            >
-              {editingProfile ? 'إلغاء التعديل' : 'تعديل بياناتي'}
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                const { error } = await supabase.auth.signOut();
-                if (error) {
-                  setAuthMessage('تعذر تسجيل الخروج: ' + error.message);
-                  return;
-                }
-                setClient(null);
-                setAuthUser(null);
-                setMyBookings([]);
-              }}
-              className="btn-modern-secondary"
-              style={{ background: '#ffffff', color: '#374151', border: '1px solid #d1d5db', borderRadius: 999, padding: '7px 14px', fontSize: 12 }}
-            >
-              تسجيل الخروج
-            </button>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileName(client.full_name || '');
+                  setProfilePhone(client.phone || '');
+                  setEditingProfile((current) => !current);
+                  setAuthMessage('');
+                }}
+                className="btn-modern-secondary"
+                style={{ background: '#ffffff', color: '#374151', border: '1px solid #d1d5db', borderRadius: 999, padding: '7px 14px', fontSize: 12 }}
+              >
+                {editingProfile ? 'إلغاء التعديل' : 'تعديل بياناتي'}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const { error } = await supabase.auth.signOut();
+                  if (error) {
+                    setAuthMessage('تعذر تسجيل الخروج: ' + error.message);
+                    return;
+                  }
+                  setClient(null);
+                  setAuthUser(null);
+                  setMyBookings([]);
+                }}
+                className="btn-modern-secondary"
+                style={{ background: '#ffffff', color: '#374151', border: '1px solid #d1d5db', borderRadius: 999, padding: '7px 14px', fontSize: 12 }}
+              >
+                تسجيل الخروج
+              </button>
+            </div>
           </div>
 
           {editingProfile && (
@@ -554,7 +556,7 @@ export default function ClientPage({ onBack }) {
               <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text)' }}>{myBookings.length}</div>
               <div style={{ fontSize: 11, color: 'var(--muted)' }}>إجمالي الحجوزات</div>
             </div>
-            <div style={{ flex: 1, background: '#f0fdf4', border: '1px solid #dcfce7', borderRadius: 16, padding: '10px', textAlign: 'center' }}>
+            <div style={{ flex: 1, background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: 16, padding: '10px', textAlign: 'center' }}>
               <div style={{ fontSize: 18, fontWeight: 900, color: '#15803d' }}>{confirmedCount}</div>
               <div style={{ fontSize: 11, color: '#166534' }}>مواعيد مؤكدة</div>
             </div>
@@ -644,7 +646,7 @@ export default function ClientPage({ onBack }) {
                       type="submit"
                       disabled={searchingOffers}
                       className="btn-modern-primary"
-                      style={{ padding: '0 14px', borderRadius: 11, fontSize: 12.5, whiteSpace: 'nowrap' }}
+                      style={{ padding: '0 14px', borderRadius: 11, fontSize: 12.5, whiteSpace: 'nowrap', background: '#4f46e5', color: '#ffffff' }}
                     >
                       {searchingOffers ? 'جاري...' : 'رشّح لي'}
                     </button>
@@ -691,7 +693,7 @@ export default function ClientPage({ onBack }) {
                         onClick={() => { window.location.href = '/?p=' + prov.slug; }}
                         style={{ display: 'flex', flex: 1, flexDirection: 'column', width: '100%', padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit' }}
                       >
-                        <div style={{ width: '100%', height: '160px', flexShrink: 0, background: 'linear-gradient(135deg, #ede9fe, #fce7f3)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                        <div style={{ width: '100%', height: '160px', flexShrink: 0, background: prov.logo_url ? 'linear-gradient(135deg, #ede9fe, #fce7f3)' : 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                           {prov.logo_url ? (
                             <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
                           ) : (
@@ -729,7 +731,7 @@ export default function ClientPage({ onBack }) {
                   {favoriteOffers.map((prov) => (
                     <article key={prov.id} className="card-modern" style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
                       <button type="button" onClick={() => { window.location.href = '/?p=' + prov.slug; }} style={{ display: 'flex', flex: 1, flexDirection: 'column', width: '100%', border: 0, background: 'transparent', padding: 0, textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
-                        <div style={{ width: '100%', height: '160px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: 'linear-gradient(135deg, #ede9fe, #fce7f3)' }}>
+                        <div style={{ width: '100%', height: '160px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: prov.logo_url ? 'linear-gradient(135deg, #ede9fe, #fce7f3)' : 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)' }}>
                           {prov.logo_url ? (
                             <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
                           ) : (

@@ -539,6 +539,53 @@ export default function App() {
             }}
           />
 
+          {!slug && userRole === 'client' && (
+            <div style={{ display: 'flex', flex: '1 1 auto', justifyContent: 'center', minWidth: 0, padding: '0 8px' }}>
+              <div style={{ display: 'flex', gap: 4, maxWidth: 420, width: '100%', background: '#f1f5f9', padding: 4, borderRadius: 12 }}>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('/booking', 'booking', 'client')}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    padding: '8px 6px',
+                    borderRadius: 9,
+                    border: 'none',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    background: view === 'booking' ? '#10b981' : 'transparent',
+                    color: view === 'booking' ? '#ffffff' : '#64748b',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  تصفح المحلات والعروض
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('/client', 'client', 'client')}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    padding: '8px 6px',
+                    borderRadius: 9,
+                    border: 'none',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    background: view === 'client' ? '#10b981' : 'transparent',
+                    color: view === 'client' ? '#ffffff' : '#64748b',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  حسابي وتذاكري
+                </button>
+              </div>
+            </div>
+          )}
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <select
               value={lang}
@@ -637,51 +684,6 @@ export default function App() {
           }}
         />
       )}
-      {!slug && userRole === 'client' && (
-        <div style={{ maxWidth: 470, margin: '0 auto', padding: '10px 16px', background: '#ffffff', borderLeft: '1px solid rgba(226, 232, 240, 0.9)', borderRight: '1px solid rgba(226, 232, 240, 0.9)', borderBottom: '1px solid #f1f5f9', boxSizing: 'border-box' }}>
-          <div style={{ display: 'flex', gap: 6, background: '#f1f5f9', padding: 4, borderRadius: 12 }}>
-            <button
-              type="button"
-              onClick={() => navigateTo('/booking', 'booking', 'client')}
-              style={{
-                flex: 1,
-                padding: '9px 8px',
-                borderRadius: 9,
-                border: 'none',
-                fontSize: 12.5,
-                fontWeight: 800,
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-                background: view === 'booking' ? '#10b981' : 'transparent',
-                color: view === 'booking' ? '#ffffff' : '#64748b',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              تصفح المحلات والعروض
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('/client', 'client', 'client')}
-              style={{
-                flex: 1,
-                padding: '9px 8px',
-                borderRadius: 9,
-                border: 'none',
-                fontSize: 12.5,
-                fontWeight: 800,
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-                background: view === 'client' ? '#10b981' : 'transparent',
-                color: view === 'client' ? '#ffffff' : '#64748b',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              حسابي وتذاكري
-            </button>
-          </div>
-        </div>
-      )}
-
       {view === 'client' && (
         <div style={{ padding: '0 12px 12px' }}>
           <ClientPage
