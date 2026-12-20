@@ -8,7 +8,6 @@ import SubscriptionBanner from './SubscriptionBanner';
 import StaffDrawer from './StaffDrawer';
 import { preCacheTranslations } from './i18n.js';
 import { generateQrDataUrl } from './qrGenerator';
-import ScheduleTimeline from './ScheduleTimeline.jsx';
 import { fetchProviderStaff } from './staffRepository.js';
 
 const ALL_HALF_HOURS = [];
@@ -112,6 +111,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [scheduleView, setScheduleView] = useState('timeline');
   const [scheduleDate, setScheduleDate] = useState(getLocalIsoDate());
   const [scheduleStaff, setScheduleStaff] = useState('all');
+  const [selectedTimelineStaff, setSelectedTimelineStaff] = useState('all');
+  const [selectedTimelineBooking, setSelectedTimelineBooking] = useState(null);
   const [archiveSubFilter, setArchiveSubFilter] = useState('confirmed');
   const [analyticsRange, setAnalyticsRange] = useState('all');
   const [showManualModal, setShowManualModal] = useState(false);
@@ -2013,28 +2014,264 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           const displayedBookings = filteredBookings
             .filter((booking) => bookingFilter === 'archive' || booking.booking_date === scheduleDate)
             .filter((booking) => scheduleStaff === 'all' || booking.staff_name === scheduleStaff);
+          const timelineBookings = bookings.filter((booking) => booking.booking_date === scheduleDate);
+          const timelineStaffColumns = activeStaffList
+            .filter((member) => member.is_active !== false)
+            .map((member) => ({ ...member, columnId: String(member.id) }));
+          if (timelineBookings.some((booking) => booking.staff_id == null)) {
+            timelineStaffColumns.push({ columnId: 'unassigned', name: 'أخرى / غير محدد', isUnassigned: true });
+          }
+          const mobileTimelineColumn = selectedTimelineStaff === 'all'
+            ? timelineStaffColumns[0]?.columnId
+            : selectedTimelineStaff;
+          const timelinePalette = [
+            { background: 'rgba(79, 70, 229, 0.13)', border: '#4f46e5' },
+            { background: 'rgba(8, 145, 178, 0.14)', border: '#0e7490' },
+            { background: 'rgba(217, 119, 6, 0.15)', border: '#b45309' },
+            { background: 'rgba(5, 150, 105, 0.14)', border: '#047857' },
+            { background: 'rgba(190, 24, 93, 0.13)', border: '#be185d' },
+            { background: 'rgba(109, 40, 217, 0.13)', border: '#6d28d9' },
+            { background: 'rgba(194, 65, 12, 0.14)', border: '#c2410c' },
+            { background: 'rgba(3, 105, 161, 0.14)', border: '#0369a1' }
+          ];
+          const getTimelineColor = (booking) => {
+            const key = String(booking.service_id || booking.staff_id || 'general');
+            const hash = Array.from(key).reduce((sum, character) => (sum * 31 + character.charCodeAt(0)) >>> 0, 7);
+            return timelinePalette[hash % timelinePalette.length];
+          };
+          const shiftTimelineDate = (amount) => {
+            const date = new Date(`${scheduleDate}T12:00:00`);
+            date.setDate(date.getDate() + amount);
+            setScheduleDate(getLocalIsoDate(date));
+          };
 
           return (
-            <div>
-              <ScheduleTimeline
-                bookings={bookings}
-                services={services}
-                staff={activeStaffList}
-                view={scheduleView}
-                onViewChange={setScheduleView}
-                onAddStaff={() => setIsStaffDrawerOpen(true)}
-                onConfirm={(booking) => updateStatus(booking, 'confirmed')}
-                onReject={(booking) => updateStatus(booking, 'rejected')}
-                onReceipt={openReceiptSecure}
-                onCheckIn={handleQuickCheckIn}
-                onReminder={getQuickReminderUrl}
-                onReview={getReviewUrl}
-                onSelectClient={setSelectedClientPhone}
-                onDateChange={setScheduleDate}
-                onStaffChange={setScheduleStaff}
-                onBlockTime={handleBlockTime}
-                provider={provider}
-              />
+            <div className="dashboard-bookings-calendar">
+              <style>{`
+                .dashboard-bookings-calendar { padding-bottom: 112px; }
+                .timeline-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; padding:12px; border:1px solid var(--border); border-radius:18px; background:var(--surface); color:var(--text); }
+                .timeline-view-switch { display:flex; gap:4px; padding:4px; border:1px solid var(--border); border-radius:999px; background:var(--surface-soft); }
+                .timeline-view-switch button,.timeline-date-stepper button { border:0; border-radius:999px; padding:8px 13px; font:inherit; font-size:12px; font-weight:800; cursor:pointer; color:var(--muted); background:transparent; white-space:nowrap; }
+                .timeline-view-switch button.is-active { color:#fff; background:#4f46e5; box-shadow:0 2px 6px rgba(49,46,129,.2); }
+                .timeline-date-stepper { display:flex; align-items:center; gap:8px; }
+                .timeline-date-stepper button { border:1px solid var(--border); background:var(--surface); color:var(--text); }
+                .timeline-date-stepper strong { min-width:150px; text-align:center; color:var(--text); font-size:13px; }
+                .timeline-team-select { display:none; gap:7px; overflow-x:auto; padding:3px 1px 10px; scrollbar-width:thin; }
+                .timeline-team-select button { display:flex; align-items:center; gap:7px; flex:0 0 auto; border:1px solid var(--border); border-radius:999px; padding:6px 11px 6px 7px; background:var(--surface); color:var(--text); font:inherit; font-size:11px; font-weight:750; cursor:pointer; }
+                .timeline-team-select button.is-active { border-color:#4f46e5; color:var(--text); background:var(--surface-soft); }
+                .timeline-team-select img,.timeline-team-select .timeline-avatar { width:27px; height:27px; border-radius:50%; object-fit:cover; display:inline-flex; align-items:center; justify-content:center; background:#e0e7ff; color:#3730a3; font-size:11px; font-weight:850; }
+                .timeline-grid-scroll { overflow-x:auto; border:1px solid var(--border); border-radius:16px; background:var(--surface); }
+                .timeline-grid { display:flex; direction:ltr; width:max-content; min-width:100%; }
+                .timeline-grid-axis { flex:0 0 58px; width:58px; }
+                .timeline-grid-axis-head,.timeline-staff-head { height:58px; box-sizing:border-box; position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:center; border-bottom:1px solid var(--border); background:var(--surface); }
+                .timeline-grid-axis-body,.timeline-staff-body { height:884px; position:relative; box-sizing:border-box; background-image:repeating-linear-gradient(to bottom, transparent 0, transparent 67px, var(--border) 67px, var(--border) 68px); }
+                .timeline-grid-axis-body { border-right:1px solid var(--border); }
+                .timeline-hour { position:absolute; top:-8px; right:6px; color:var(--muted); font:700 10px/16px system-ui,sans-serif; direction:ltr; }
+                .timeline-staff-column { min-width:166px; flex:1 1 166px; border-right:1px solid var(--border); }
+                .timeline-staff-head { gap:8px; padding:6px 8px; color:var(--text); font-size:12px; font-weight:800; }
+                .timeline-staff-head img,.timeline-staff-head .timeline-avatar { width:31px; height:31px; flex:0 0 31px; object-fit:cover; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:#e0e7ff; color:#3730a3; font-size:12px; font-weight:850; }
+                .timeline-staff-head span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+                .timeline-staff-body { overflow:hidden; background-position:top left; }
+                .timeline-booking-block { position:absolute; right:5px; left:5px; z-index:1; overflow:hidden; box-sizing:border-box; padding:6px 7px; border:1px solid; border-right-width:4px; border-radius:10px; text-align:right; cursor:pointer; font:inherit; }
+                .timeline-booking-block strong,.timeline-booking-block span,.timeline-booking-block small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+                .timeline-booking-block strong { font-size:12px; font-weight:850; margin:3px 0; }
+                .timeline-booking-block span { font-size:10px; font-weight:650; }
+                .timeline-booking-block small { font-size:9px; font-weight:750; direction:ltr; text-align:right; }
+                .timeline-booking-status { display:inline-block; padding:2px 6px; border-radius:999px; background:var(--surface); color:var(--text); font-size:9px; font-weight:850; }
+                .timeline-empty { padding:28px 14px; text-align:center; color:var(--muted); font-size:13px; }
+                .timeline-detail-backdrop { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(15,23,42,.58); }
+                .timeline-detail-panel { width:min(520px,100%); max-height:85vh; overflow:auto; border:1px solid var(--border); border-radius:20px; padding:20px; background:var(--surface); color:var(--text); box-shadow:0 24px 70px rgba(15,23,42,.3); direction:rtl; }
+                .timeline-detail-panel h3 { margin:0 0 5px; font-size:19px; }
+                .timeline-detail-panel p { margin:7px 0; color:var(--muted); font-size:13px; line-height:1.55; }
+                .timeline-detail-close { float:left; width:32px; height:32px; border:1px solid var(--border); border-radius:50%; background:var(--surface); color:var(--text); font-size:20px; cursor:pointer; }
+                .timeline-detail-section { margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+                .timeline-detail-section h4 { margin:0 0 7px; font-size:12px; color:var(--text); }
+                .timeline-detail-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:16px; }
+                .timeline-detail-actions button,.timeline-detail-actions a { flex:1 1 auto; text-align:center; text-decoration:none; }
+                @media (max-width:767px) {
+                  .timeline-toolbar { align-items:stretch; padding:10px; }
+                  .timeline-view-switch { flex:1 1 100%; justify-content:center; }
+                  .timeline-view-switch button { flex:1; padding:8px 7px; font-size:11px; }
+                  .timeline-date-stepper { justify-content:center; flex:1 1 100%; }
+                  .timeline-team-select { display:flex; }
+                  .timeline-grid { width:100%; min-width:0; }
+                  .timeline-grid-axis { flex-basis:48px; width:48px; }
+                  .timeline-staff-column { display:none; min-width:0; }
+                  .timeline-staff-column.is-mobile-selected { display:block; flex:1 1 auto; }
+                  .timeline-staff-head { font-size:11px; }
+                  .timeline-detail-panel { padding:16px; }
+                }
+              `}</style>
+              <div className="timeline-toolbar">
+                <div className="timeline-view-switch" role="group" aria-label="طريقة عرض الحجوزات">
+                  <button type="button" className={scheduleView === 'timeline' ? 'is-active' : ''} onClick={() => setScheduleView('timeline')}>الجدول الزمني للفريق</button>
+                  <button type="button" className={scheduleView === 'list' ? 'is-active' : ''} onClick={() => setScheduleView('list')}>قائمة الحجوزات</button>
+                </div>
+                <div className="timeline-date-stepper" aria-label="التنقل بين التواريخ">
+                  <button type="button" onClick={() => shiftTimelineDate(-1)} aria-label="اليوم السابق">‹</button>
+                  <strong>{new Date(`${scheduleDate}T12:00:00`).toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
+                  <button type="button" onClick={() => shiftTimelineDate(1)} aria-label="اليوم التالي">›</button>
+                </div>
+              </div>
+
+              {scheduleView === 'timeline' && (
+                <>
+                  {timelineStaffColumns.length > 1 && (
+                    <div className="timeline-team-select" aria-label="اختيار الأخصائي">
+                      {timelineStaffColumns.map((member) => (
+                        <button
+                          key={member.columnId}
+                          type="button"
+                          className={mobileTimelineColumn === member.columnId ? 'is-active' : ''}
+                          onClick={() => setSelectedTimelineStaff(member.columnId)}
+                          aria-pressed={mobileTimelineColumn === member.columnId}
+                        >
+                          {member.avatar_url
+                            ? <img src={member.avatar_url} alt="" />
+                            : <span className="timeline-avatar">{member.isUnassigned ? '؟' : String(member.name || '?').charAt(0)}</span>}
+                          {member.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {timelineStaffColumns.length === 0 ? (
+                    <div className="timeline-empty">لا يوجد فريق عمل أو حجوزات غير محددة لهذا اليوم.</div>
+                  ) : (
+                    <div className="timeline-grid-scroll">
+                      <div className="timeline-grid" style={{ minHeight: 942 }}>
+                        <div className="timeline-grid-axis">
+                          <div className="timeline-grid-axis-head" aria-hidden="true" />
+                          <div className="timeline-grid-axis-body">
+                            {Array.from({ length: 14 }, (_, index) => (
+                              <time className="timeline-hour" key={index} style={{ top: `${index * 68}px` }}>{String(index + 8).padStart(2, '0')}:00</time>
+                            ))}
+                          </div>
+                        </div>
+                        {timelineStaffColumns.map((member) => {
+                          const memberBookings = timelineBookings.filter((booking) => (
+                            member.isUnassigned ? booking.staff_id == null : String(booking.staff_id) === String(member.id)
+                          ));
+                          return (
+                            <div
+                              className={`timeline-staff-column${mobileTimelineColumn === member.columnId ? ' is-mobile-selected' : ''}`}
+                              key={member.columnId}
+                            >
+                              <div className="timeline-staff-head">
+                                {member.avatar_url
+                                  ? <img src={member.avatar_url} alt="" />
+                                  : <span className="timeline-avatar">{member.isUnassigned ? '؟' : String(member.name || '?').charAt(0)}</span>}
+                                <span>{member.name}</span>
+                              </div>
+                              <div className="timeline-staff-body">
+                                {memberBookings.map((booking) => {
+                                  const [hourValue, minuteValue] = String(booking.booking_time || '').split(':').map(Number);
+                                  const startMinutes = hourValue * 60 + (minuteValue || 0);
+                                  if (!Number.isFinite(startMinutes) || startMinutes < 8 * 60 || startMinutes >= 21 * 60) return null;
+                                  const service = services.find((item) => String(item.id) === String(booking.service_id));
+                                  const duration = Number(service?.duration_minutes) || 45;
+                                  const endMinutes = startMinutes + duration;
+                                  const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`;
+                                  const color = getTimelineColor(booking);
+                                  const checkedIn = Boolean(booking.checked_in_at);
+                                  const statusLabel = checkedIn ? '✓ حضر' : booking.status === 'confirmed' ? 'مؤكد' : booking.status === 'rejected' ? 'مرفوض' : 'معلق';
+                                  return (
+                                    <button
+                                      type="button"
+                                      key={booking.id}
+                                      className="timeline-booking-block"
+                                      onClick={() => setSelectedTimelineBooking(booking)}
+                                      style={{
+                                        top: `${((startMinutes - 8 * 60) / 60) * 68}px`,
+                                        height: `${Math.max(46, (duration / 60) * 68)}px`,
+                                        background: color.background,
+                                        borderColor: color.border,
+                                        color: 'var(--text)'
+                                      }}
+                                      aria-label={`${booking.client_name || 'عميل'}، ${booking.booking_time} إلى ${endTime}، ${service?.title || 'خدمة عامة'}`}
+                                    >
+                                      <small>{booking.booking_time} – {endTime}</small>
+                                      <strong>{booking.client_name || 'عميل'}</strong>
+                                      <span>{service?.title || 'خدمة عامة'}</span>
+                                      <span className="timeline-booking-status">{statusLabel}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+              {selectedTimelineBooking && (() => {
+                const booking = selectedTimelineBooking;
+                const service = services.find((item) => String(item.id) === String(booking.service_id));
+                const bookingAddOns = Array.isArray(booking.add_ons) ? booking.add_ons : [];
+                const intakeAnswers = booking.intake_answers && typeof booking.intake_answers === 'object'
+                  ? Object.entries(booking.intake_answers).filter(([, answer]) => answer != null && answer !== '')
+                  : [];
+                const detailStatus = booking.checked_in_at ? '✓ حضر' : booking.status === 'confirmed' ? 'مؤكد' : booking.status === 'rejected' ? 'مرفوض' : 'معلق';
+                return (
+                  <div className="timeline-detail-backdrop" role="presentation" onClick={() => setSelectedTimelineBooking(null)}>
+                    <section className="timeline-detail-panel" role="dialog" aria-modal="true" aria-label="تفاصيل الحجز" onClick={(event) => event.stopPropagation()}>
+                      <button type="button" className="timeline-detail-close" onClick={() => setSelectedTimelineBooking(null)} aria-label="إغلاق">×</button>
+                      <span className="timeline-booking-status">{detailStatus}</span>
+                      <h3>{booking.client_name || 'عميل'}</h3>
+                      <p>{booking.client_phone || 'لا يوجد رقم هاتف مسجل'}</p>
+                      <p><strong>الخدمة:</strong> {service?.title || 'خدمة عامة'} · <strong>الموعد:</strong> {booking.booking_date}، {booking.booking_time}</p>
+                      <p><strong>الأخصائي:</strong> {booking.staff_name || activeStaffList.find((member) => String(member.id) === String(booking.staff_id))?.name || 'غير محدد'}</p>
+                      {booking.total_price != null && <p><strong>المبلغ:</strong> {booking.total_price} درهم</p>}
+                      {booking.transaction_ref && <p><strong>مرجع العملية:</strong> {booking.transaction_ref}</p>}
+                      {bookingAddOns.length > 0 && (
+                        <div className="timeline-detail-section">
+                          <h4>الإضافات</h4>
+                          {bookingAddOns.map((addOn, index) => (
+                            <p key={`${addOn?.id || addOn?.title || 'add-on'}-${index}`}>
+                              {addOn?.title || addOn?.name || 'إضافة'}{addOn?.price != null ? ` · ${addOn.price} درهم` : ''}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                      {intakeAnswers.length > 0 && (
+                        <div className="timeline-detail-section">
+                          <h4>إجابات العميل</h4>
+                          {intakeAnswers.map(([question, answer]) => (
+                            <p key={question}><strong>{question}:</strong> {typeof answer === 'object' ? JSON.stringify(answer) : String(answer)}</p>
+                          ))}
+                        </div>
+                      )}
+                      {booking.receipt_url && (
+                        <div className="timeline-detail-section">
+                          <h4>وصل الدفع</h4>
+                          <button type="button" onClick={() => openReceiptSecure(booking.receipt_url)} style={{ ...secondaryBtn, padding: '7px 12px' }}>فتح الوصل</button>
+                          <img
+                            src={booking.receipt_url}
+                            alt="معاينة وصل الدفع"
+                            onClick={() => openReceiptSecure(booking.receipt_url)}
+                            style={{ display: 'block', maxWidth: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 10, marginTop: 9, cursor: 'pointer' }}
+                          />
+                        </div>
+                      )}
+                      <div className="timeline-detail-actions">
+                        {booking.status === 'pending' && (
+                          <>
+                            <button type="button" disabled={updatingId === booking.id} onClick={() => { updateStatus(booking, 'confirmed'); setSelectedTimelineBooking(null); }} className="btn-modern-accent" style={{ padding: '8px 12px' }}>تأكيد الحجز</button>
+                            <button type="button" disabled={updatingId === booking.id} onClick={() => { updateStatus(booking, 'rejected'); setSelectedTimelineBooking(null); }} style={{ ...secondaryBtn, color: '#b91c1c', borderColor: '#fecaca', padding: '8px 12px' }}>رفض</button>
+                          </>
+                        )}
+                        {booking.status === 'confirmed' && !booking.checked_in_at && (
+                          <button type="button" disabled={updatingId === booking.id} onClick={() => { handleQuickCheckIn(booking); setSelectedTimelineBooking(null); }} style={{ ...secondaryBtn, padding: '8px 12px' }}>تسجيل الحضور</button>
+                        )}
+                        {booking.client_phone && (
+                          <a href={getQuickReminderUrl(booking)} target="_blank" rel="noreferrer" style={{ ...secondaryBtn, padding: '8px 12px', color: '#047857', borderColor: '#a7f3d0' }}>تذكير عبر واتساب</a>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                );
+              })()}
               {/* زر إضافة حجز يدوي سريع */}
               <div style={{ marginBottom: 12 }}>
                 <button
