@@ -1368,7 +1368,7 @@ if (parsed.client_phone) {
     );
   }
   return (
-    <div className="card-modern booking-page max-w-6xl mx-auto px-4 sm:px-6 pb-28" style={{ ...pageFont, width: '100%', maxWidth: 'none', margin: '0 auto', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
+    <div className="card-modern booking-page max-w-6xl mx-auto px-4 sm:px-6 pb-28" style={{ ...pageFont, width: '100%', maxWidth: 1120, margin: '12px auto', padding: 24, boxSizing: 'border-box', overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none', paddingBottom: 112 }}>
 
       <header className="booking-hero">
         <div className="booking-hero__heading">

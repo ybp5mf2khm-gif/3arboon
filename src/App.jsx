@@ -702,7 +702,7 @@ export default function App() {
 
 
         return (
-          <div style={{ padding: '0 12px 14px', maxWidth: 490, margin: '0 auto' }}>
+          <div style={{ width: '100%', maxWidth: 1120, margin: '0 auto', padding: '24px', boxSizing: 'border-box' }}>
             <div className="card-modern" style={{ overflow: 'hidden', borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTop: 'none' }}>
               <div style={{ padding: '18px 20px 6px' }}>
                 <h2 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 900 }}>
@@ -803,93 +803,84 @@ export default function App() {
                     </div>
                   );
                 })()}
-                {availableCities.length > 0 && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    background: '#f8faff',
-                    border: '1px solid #e0e7ff',
-                    borderRadius: 14,
-                    padding: '9px 12px',
-                    marginBottom: 12
-                  }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81' }}>
-                      تصفية حسب المدينة:
-                    </span>
-                    <select
-                      value={selectedCity}
-                      onChange={(e) => setSelectedCity(e.target.value)}
-                      className="input-modern"
-                      style={{ width: 'auto', minWidth: 145, padding: '6px 10px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', marginBottom: 0 }}
-                    >
-                      <option value="all">كل المدن ({allProviders.length})</option>
-                      {availableCities.map((cityName) => (
-                        <option key={cityName} value={cityName}>{cityName}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-
-                {allProviders.length > 0 && (
-                  <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
-                    <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
-                      البحث عن مشروع أو خدمة
-                    </div>
-                    <form onSubmit={handleAiDirectorySearch} style={{ display: 'flex', gap: 8 }}>
-                      <input
-                        type="text"
-                        placeholder="اكتب اسم المحل أو الخدمة المطلوبة..."
-                        value={aiSearchQuery}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setAiSearchQuery(val);
-                          if (!val.trim()) {
-                            setAiSearchResult('');
-                            setMatchedProviders([]);
-                          }
-                        }}
+                <div className="provider-directory-controls" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16, marginBottom: 20 }}>
+                  {availableCities.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0, background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 14, padding: '12px 14px' }}>
+                      <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>
+                        تصفية حسب المدينة:
+                      </span>
+                      <select
+                        value={selectedCity}
+                        onChange={(e) => setSelectedCity(e.target.value)}
                         className="input-modern"
-                        style={{ flex: 2, padding: '10px 12px', background: '#ffffff' }}
-                      />
-                      <button
-                        type="submit"
-                        disabled={aiSearching}
-                        className="btn-modern-primary"
-                        style={{ padding: '0 18px', borderRadius: 12, fontSize: 13, whiteSpace: 'nowrap' }}
+                        style={{ width: 'auto', minWidth: 145, maxWidth: '100%', padding: '6px 10px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', marginBottom: 0 }}
                       >
-                        {aiSearching ? 'جاري...' : 'بحث'}
-                      </button>
-                    </form>
+                        <option value="all">كل المدن ({allProviders.length})</option>
+                        {availableCities.map((cityName) => (
+                          <option key={cityName} value={cityName}>{cityName}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
-                    {aiSearchResult && (
-                      <div style={{ marginTop: 10, background: '#ffffff', border: '1px solid #e0e7ff', borderRadius: 12, padding: 12, fontSize: 12.5, color: '#1e293b', lineHeight: 1.6 }}>
-                        {aiSearchResult}
-                        {matchedProviders.length > 0 && (
-                          <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                            {matchedProviders.map((mp) => (
-                              <a
-                                key={mp.id}
-                                href={'/?p=' + mp.slug}
-                                className="btn-modern-secondary"
-                                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 12px', textDecoration: 'none', color: '#0f172a' }}
-                              >
-                                <span style={{ fontWeight: 800 }}>{mp.business_name}</span>
-                                <span style={{ color: '#4f46e5', fontSize: 12, fontWeight: 800 }}>دخول للحجز ←</span>
-                              </a>
-                            ))}
-                          </div>
-                        )}
+                  {allProviders.length > 0 && (
+                    <div style={{ minWidth: 0, background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 16, padding: 14 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
+                        البحث عن مشروع أو خدمة
                       </div>
-                    )}
-                  </div>
-                )}
+                      <form onSubmit={handleAiDirectorySearch} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8 }}>
+                        <input
+                          type="text"
+                          placeholder="اكتب اسم المحل أو الخدمة المطلوبة..."
+                          value={aiSearchQuery}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setAiSearchQuery(val);
+                            if (!val.trim()) {
+                              setAiSearchResult('');
+                              setMatchedProviders([]);
+                            }
+                          }}
+                          className="input-modern"
+                          style={{ minWidth: 0, padding: '10px 12px', background: 'var(--surface)', color: 'var(--text)' }}
+                        />
+                        <button
+                          type="submit"
+                          disabled={aiSearching}
+                          className="btn-modern-primary"
+                          style={{ padding: '0 18px', borderRadius: 999, fontSize: 13, whiteSpace: 'nowrap', background: '#10b981', color: '#ffffff', border: 'none' }}
+                        >
+                          {aiSearching ? 'جاري...' : 'بحث'}
+                        </button>
+                      </form>
+
+                      {aiSearchResult && (
+                        <div style={{ marginTop: 10, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 12, fontSize: 12.5, color: 'var(--text)', lineHeight: 1.6 }}>
+                          {aiSearchResult}
+                          {matchedProviders.length > 0 && (
+                            <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                              {matchedProviders.map((mp) => (
+                                <a
+                                  key={mp.id}
+                                  href={'/?p=' + mp.slug}
+                                  className="btn-modern-secondary"
+                                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 12px', textDecoration: 'none', color: 'var(--text)' }}
+                                >
+                                  <span style={{ fontWeight: 800 }}>{mp.business_name}</span>
+                                  <span style={{ color: '#4f46e5', fontSize: 12, fontWeight: 800 }}>دخول للحجز ←</span>
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
                 {displayedProviders.length > 0 && (
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                      <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>
+                      <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: 'var(--text)' }}>
                         المشاريع والصالونات المعتمدة ({displayedProviders.length})
                       </h3>
                       {aiSearchQuery.trim() && matchedProviders.length > 0 && (
@@ -915,15 +906,17 @@ export default function App() {
                         return (
                           <article key={p.id} className="provider-card">
                             <a href={'/?p=' + p.slug} className="provider-card__link" aria-label={'افتح صفحة ' + p.business_name}>
-                              <div className="provider-card__media">
-                                {p.logo_url ? (
-                                  <img src={p.logo_url} alt={p.business_name} loading="lazy" />
-                                ) : (
-                                  <span aria-hidden="true" style={{ display: 'grid', height: '100%', placeItems: 'center', color: '#6d28d9', fontSize: 44, fontWeight: 900 }}>
-                                    {String(p.business_name || 'ع').trim().charAt(0)}
-                                  </span>
-                                )}
-                                <span className="provider-card__badge">{p.is_featured ? 'مميز' : 'صالون وعناية'}</span>
+                              <div className="provider-card__media-frame">
+                                <div className="provider-card__media">
+                                  {p.logo_url ? (
+                                    <img src={p.logo_url} alt={p.business_name} loading="lazy" />
+                                  ) : (
+                                    <span aria-hidden="true" style={{ display: 'grid', height: '100%', placeItems: 'center', color: '#6d28d9', fontSize: 44, fontWeight: 900 }}>
+                                      {String(p.business_name || 'ع').trim().charAt(0)}
+                                    </span>
+                                  )}
+                                  <span className="provider-card__badge">{p.is_featured ? 'مميز' : 'صالون وعناية'}</span>
+                                </div>
                               </div>
                               <div className="provider-card__details">
                                 <h4 className="provider-card__name">

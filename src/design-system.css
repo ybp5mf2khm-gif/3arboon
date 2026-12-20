@@ -692,8 +692,8 @@ option {
 
 .provider-results-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
 }
 
 .provider-card {
@@ -711,9 +711,16 @@ option {
   text-decoration: none;
 }
 
+.provider-card__media-frame {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 12px 0;
+}
+
 .provider-card__media {
   position: relative;
-  height: 170px;
+  height: 155px;
+  border-radius: 16px;
   overflow: hidden;
   background: linear-gradient(135deg, #ede9fe, #fce7f3);
 }
@@ -730,8 +737,8 @@ option {
   inset-inline-start: 12px;
   padding: 4px 10px;
   border-radius: 999px;
-  color: #312e81;
-  background: rgba(255, 255, 255, 0.92);
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.88);
   font-size: 11px;
   font-weight: 800;
 }
@@ -746,13 +753,15 @@ option {
   padding: 0 !important;
   border: 0 !important;
   border-radius: 50% !important;
-  color: #111827 !important;
-  background: rgba(255, 255, 255, 0.92) !important;
+  color: #ffffff !important;
+  background: rgba(15, 23, 42, 0.65) !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  backdrop-filter: blur(6px);
   font-size: 19px;
 }
 
 .provider-card__heart[aria-pressed='true'] {
-  color: #dc2626 !important;
+  color: #fca5a5 !important;
 }
 
 .provider-card__details {
