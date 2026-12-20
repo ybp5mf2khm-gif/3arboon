@@ -1414,11 +1414,15 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     { label: 'إجمالي الخدمات', value: services.length, detail: 'خدمات منشورة' }
   ];
   const pendingBookingsCount = bookings.filter((booking) => booking.status === 'pending').length;
+  const subscriptionExpiresAt = provider.plan_expires_at ? new Date(provider.plan_expires_at) : null;
+  const isPremiumSubscriptionActive = String(provider.plan_type || '').toLowerCase() === 'premium'
+    && (!subscriptionExpiresAt || !(new Date() > subscriptionExpiresAt));
   const navigationItems = [
     { id: 'bookings', label: 'الحجوزات', icon: '◷' },
     { id: 'services', label: 'الخدمات', icon: '◇' },
     { id: 'staff', label: 'الفريق', icon: '♙' },
     { id: 'reports', label: 'التقارير', icon: '▤' },
+    { id: 'subscription', label: 'الاشتراك', icon: '♛' },
     { id: 'settings', label: 'الإعدادات', icon: '⚙' }
   ];
 
@@ -1523,6 +1527,11 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           padding-bottom: 84px;
           box-sizing: border-box;
         }
+        .dashboard-shell .dashboard-subscription-section {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
         .dashboard-shell .dashboard-mobile-nav {
           display: none;
         }
@@ -1538,6 +1547,16 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           color: #334155 !important;
         }
         :root[data-theme="dark"] .dashboard-shell .btn-modern-secondary {
+          color: #e2e8f0 !important;
+        }
+        :root[data-theme="dark"] .dashboard-shell .dashboard-subscription-section [style*="background: rgb(255, 255, 255)"] {
+          border-color: #374151 !important;
+          background: #181c22 !important;
+          color: #f9fafb !important;
+        }
+        :root[data-theme="dark"] .dashboard-shell .dashboard-subscription-section [style*="color: rgb(15, 23, 42)"],
+        :root[data-theme="dark"] .dashboard-shell .dashboard-subscription-section [style*="color: rgb(30, 41, 59)"],
+        :root[data-theme="dark"] .dashboard-shell .dashboard-subscription-section [style*="color: rgb(71, 85, 105)"] {
           color: #e2e8f0 !important;
         }
         @media (max-width: 767px) {
@@ -1603,9 +1622,9 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           ))}
         </nav>
         <div className="dashboard-rail-actions">
-          <button type="button" className="dashboard-rail-action" onClick={handleCopyLink} aria-label="نسخ رابط المتجر" title="نسخ رابط المتجر">
-            <span className="dashboard-rail-action__icon" aria-hidden="true">⧉</span>
-            <span>نسخ الرابط</span>
+          <button type="button" className="dashboard-rail-action" onClick={handleCopyLink} aria-label={copied ? 'تم نسخ رابط المتجر' : 'نسخ رابط المتجر'} title={copied ? 'تم النسخ' : 'نسخ رابط المتجر'}>
+            <span className="dashboard-rail-action__icon" aria-hidden="true">{copied ? '✓' : '⧉'}</span>
+            <span>{copied ? 'تم النسخ' : 'نسخ الرابط'}</span>
           </button>
           <button type="button" className="dashboard-rail-action" onClick={handleLogout} aria-label="خروج" title="خروج">
             <span className="dashboard-rail-action__icon" aria-hidden="true">↪</span>
@@ -1655,13 +1674,6 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         <main className="dashboard-workspace">
           {activeSection === 'bookings' && (
             <>
-              <SubscriptionBanner
-                provider={provider}
-                onUpgradeClick={() => {
-                  setActiveSection('settings');
-                  setTab('premium');
-                }}
-              />
               <section className="dashboard-stats" aria-label="ملخص لوحة التحكم">
                 {dashboardStats.map((stat) => (
                   <article key={stat.label} className="dashboard-stat-card">
@@ -1729,23 +1741,19 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 </div>
               )}
 
-              <div className="dashboard-booking-link">
-                <span className="dashboard-booking-link__label">رابط الحجز</span>
-                <span className="dashboard-booking-link__url" title={bookingLink}>{bookingLink}</span>
-                <button type="button" onClick={handleCopyLink} aria-label="نسخ رابط الحجز" title={copied ? 'تم النسخ' : 'نسخ الرابط'}>
-                  {copied ? '✓' : '⧉'}
-                </button>
-                <button type="button" onClick={() => setShowShareModal(true)} aria-label="مشاركة رابط الحجز" title="مشاركة">
-                  ↗
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 14 }}>
+                <button type="button" className="btn-modern-secondary" onClick={() => setShowShareModal(true)} aria-label="مشاركة رابط الحجز">
+                  مشاركة الرابط
                 </button>
                 <button
                   type="button"
+                  className="btn-modern-secondary"
                   disabled={generatingPoster}
                   onClick={handleDownloadQrPoster}
                   aria-label="إنشاء QR لرابط الحجز"
                   title={generatingPoster ? 'جاري تجهيز QR' : 'QR'}
                 >
-                  {generatingPoster ? '…' : '▦'}
+                  {generatingPoster ? 'جاري تجهيز QR...' : 'إنشاء QR'}
                 </button>
               </div>
 
@@ -1773,6 +1781,40 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
               )}
             </>
           )}
+
+        {activeSection === 'subscription' && (
+          <section className="dashboard-subscription-section" aria-label="الاشتراك">
+            {tab === 'premium' ? (
+              <>
+                <button
+                  type="button"
+                  className="btn-modern-secondary"
+                  onClick={() => setTab('subscription')}
+                  style={{ marginBottom: 14 }}
+                >
+                  العودة إلى الباقات
+                </button>
+                <PremiumTab provider={provider} bookings={bookings} services={services} />
+              </>
+            ) : (
+              <>
+                <SubscriptionBanner
+                  provider={provider}
+                  onUpgradeClick={() => setTab('premium')}
+                />
+                {isPremiumSubscriptionActive && (
+                  <button
+                    type="button"
+                    className="btn-modern-secondary"
+                    onClick={() => setTab('premium')}
+                  >
+                    عرض تفاصيل باقة Pro
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+        )}
 
         {activeSection === 'staff' && (
           <>
@@ -1863,8 +1905,6 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           </form>
           </>
         )}
-
-        {activeSection === 'settings' && tab === 'premium' && <PremiumTab provider={provider} bookings={bookings} services={services} />}
 
         {activeSection === 'reports' && (
           <div>
@@ -3005,11 +3045,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             </form>
           </div>
         )}
-        {activeSection === 'settings' && tab !== 'premium' && (
+        {activeSection === 'settings' && (
           <>
-            <div className="dashboard-settings-links" aria-label="أقسام إضافية للإعدادات">
-              <button type="button" onClick={() => setTab('premium')}>الاشتراك</button>
-            </div>
             <HolidaysSection provider={provider} onRefresh={onRefresh} />
             <form onSubmit={handleSaveSettings}>
               <div style={sectionCard}>
