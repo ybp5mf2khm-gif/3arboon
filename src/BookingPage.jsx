@@ -1701,14 +1701,21 @@ if (parsed.client_phone) {
               {hasMapInfo && (
                 <div style={{ marginTop: 22 }}>
                   <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>الموقع</h3>
-                  <iframe
-                    title={`موقع ${provider.business_name || 'المحل'} على الخريطة`}
-                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.008}%2C${lat - 0.006}%2C${lng + 0.008}%2C${lat + 0.006}&layer=mapnik&marker=${lat}%2C${lng}`}
-                    width="100%"
-                    height="250"
-                    style={{ border: 0, borderRadius: '16px' }}
-                    loading="lazy"
-                  />
+                  <div style={{ position: 'relative', width: '100%', height: '230px', borderRadius: '16px', overflow: 'hidden' }}>
+                    <iframe
+                      title={`موقع ${provider.business_name || 'المحل'} على الخريطة`}
+                      src={`https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.008}%2C${lat - 0.006}%2C${lng + 0.008}%2C${lat + 0.006}&layer=mapnik&marker=${lat}%2C${lng}`}
+                      style={{ border: 0, width: '100%', height: '260px', display: 'block', pointerEvents: 'none' }}
+                      loading="lazy"
+                    />
+                    <a
+                      href={directionsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`افتح موقع ${provider.business_name || 'المحل'} في خرائط جوجل`}
+                      style={{ position: 'absolute', inset: 0, zIndex: 1 }}
+                    />
+                  </div>
                   {provider.city && <p style={{ margin: '12px 0' }}>{provider.city}</p>}
                   <a className="store-profile__directions" href={directionsUrl} target="_blank" rel="noreferrer">
                     الحصول على الاتجاهات في خرائط جوجل
