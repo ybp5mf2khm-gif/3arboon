@@ -475,11 +475,11 @@ export default function ClientPage({ onBack }) {
     const pastBookings = orderedBookings.filter((booking) => !upcomingBookings.includes(booking));
 
     return (
-      <div className="client-page max-w-6xl mx-auto px-4 pt-6 bg-gray-50" style={{ ...pageFont, width: '100%', maxWidth: 1152, margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 16px 112px', background: '#f9fafb' }}>
-        <div style={{ position: 'relative', overflow: 'hidden', background: '#ffffff', color: '#111827', padding: '24px 20px 20px', border: '1px solid #e5e7eb', borderRadius: 24 }}>
+      <div className="client-page max-w-6xl mx-auto px-4 pt-6 bg-gray-50" style={{ ...pageFont, width: '100%', maxWidth: 1120, boxSizing: 'border-box', margin: '0 auto', overflow: 'hidden', borderRadius: 24, padding: '24px 24px 48px', background: '#f9fafb' }}>
+        <div style={{ position: 'relative', overflow: 'hidden', background: '#ffffff', color: '#111827', padding: '24px 20px 20px', border: '1px solid #e5e7eb', borderRadius: 24, marginBottom: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 1 }}>
             <div>
-              <span style={{ display: 'inline-block', background: '#f3f4f6', padding: '3px 11px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#4b5563', marginBottom: 6 }}>
+              <span style={{ display: 'inline-block', background: 'rgba(99, 102, 241, 0.2)', padding: '3px 11px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, color: '#c7d2fe', border: '1px solid rgba(99, 102, 241, 0.35)', marginBottom: 6 }}>
                 فضاء الزبائن
               </span>
               <h3 style={{ margin: '0 0 2px', fontSize: 19.5, fontWeight: 900, color: '#111827' }}>مرحباً، {client.full_name}</h3>
@@ -558,13 +558,13 @@ export default function ClientPage({ onBack }) {
             </div>
             <div style={{ flex: 1, background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: 16, padding: '10px', textAlign: 'center' }}>
               <div style={{ fontSize: 18, fontWeight: 900, color: '#15803d' }}>{confirmedCount}</div>
-              <div style={{ fontSize: 11, color: '#166534' }}>مواعيد مؤكدة</div>
+              <div style={{ fontSize: 11, color: '#a7f3d0' }}>مواعيد مؤكدة</div>
             </div>
           </div>
         </div>
 
-        <div style={{ padding: '20px clamp(16px, 4vw, 28px)' }}>
-          <div style={{ display: 'flex', gap: 6, marginBottom: 18, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0', overflowX: 'auto' }}>
+        <div>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: '#f1f5f9', padding: 5, borderRadius: 14, border: '1px solid #e2e8f0', overflowX: 'auto' }}>
             <button
               type="button"
               onClick={() => setActiveTab('offers')}
@@ -629,7 +629,7 @@ export default function ClientPage({ onBack }) {
           {activeTab === 'offers' ? (
             <div>
               {offers.length > 0 && (
-                <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 16 }}>
+                <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
                     مستشار العروض الذكي (اكتب الخدمة التي تبحث عنها):
                   </div>
@@ -646,7 +646,7 @@ export default function ClientPage({ onBack }) {
                       type="submit"
                       disabled={searchingOffers}
                       className="btn-modern-primary"
-                      style={{ padding: '0 14px', borderRadius: 11, fontSize: 12.5, whiteSpace: 'nowrap', background: '#4f46e5', color: '#ffffff' }}
+                      style={{ padding: '0 14px', borderRadius: 11, fontSize: 12.5, whiteSpace: 'nowrap', background: '#10b981', color: '#ffffff' }}
                     >
                       {searchingOffers ? 'جاري...' : 'رشّح لي'}
                     </button>
@@ -684,7 +684,7 @@ export default function ClientPage({ onBack }) {
                         aria-label={favorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
                         aria-pressed={favorite}
                         onClick={() => toggleFavorite(prov.id)}
-                        style={{ position: 'absolute', top: 10, left: 10, zIndex: 2, width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(226,232,240,.9)', background: 'rgba(255,255,255,.92)', color: favorite ? '#e11d48' : '#475569', fontSize: 23, cursor: 'pointer' }}
+                        style={{ position: 'absolute', top: 20, left: 20, zIndex: 2, width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(226,232,240,.45)', background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(6px)', color: '#ffffff', fontSize: 23, cursor: 'pointer' }}
                       >
                         {favorite ? '♥' : '♡'}
                       </button>
@@ -693,12 +693,14 @@ export default function ClientPage({ onBack }) {
                         onClick={() => { window.location.href = '/?p=' + prov.slug; }}
                         style={{ display: 'flex', flex: 1, flexDirection: 'column', width: '100%', padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit' }}
                       >
-                        <div style={{ width: '100%', height: '160px', flexShrink: 0, background: prov.logo_url ? 'linear-gradient(135deg, #ede9fe, #fce7f3)' : 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                          {prov.logo_url ? (
-                            <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
-                          ) : (
-                            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: '50%', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>{firstLetter}</span>
-                          )}
+                        <div style={{ width: '100%', boxSizing: 'border-box', padding: '12px 12px 0 12px' }}>
+                          <div style={{ width: '100%', height: '155px', flexShrink: 0, borderRadius: '16px', background: prov.logo_url ? 'linear-gradient(135deg, #ede9fe, #fce7f3)' : 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                            {prov.logo_url ? (
+                              <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: '50%', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>{firstLetter}</span>
+                            )}
+                          </div>
                         </div>
                         <div style={{ flex: 1, padding: 16 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
@@ -731,14 +733,16 @@ export default function ClientPage({ onBack }) {
                   {favoriteOffers.map((prov) => (
                     <article key={prov.id} className="card-modern" style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
                       <button type="button" onClick={() => { window.location.href = '/?p=' + prov.slug; }} style={{ display: 'flex', flex: 1, flexDirection: 'column', width: '100%', border: 0, background: 'transparent', padding: 0, textAlign: 'right', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
-                        <div style={{ width: '100%', height: '160px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: prov.logo_url ? 'linear-gradient(135deg, #ede9fe, #fce7f3)' : 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)' }}>
-                          {prov.logo_url ? (
-                            <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
-                          ) : (
-                            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: '50%', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>
-                              {String(prov.business_name || 'ع').trim().charAt(0)}
-                            </span>
-                          )}
+                        <div style={{ width: '100%', boxSizing: 'border-box', padding: '12px 12px 0 12px' }}>
+                          <div style={{ width: '100%', height: '155px', flexShrink: 0, borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: prov.logo_url ? 'linear-gradient(135deg, #ede9fe, #fce7f3)' : 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)' }}>
+                            {prov.logo_url ? (
+                              <img src={prov.logo_url} alt={prov.business_name} loading="lazy" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, minWidth: 64, height: 64, flexShrink: 0, borderRadius: '50%', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#ffffff', fontSize: 28, fontWeight: 900 }}>
+                                {String(prov.business_name || 'ع').trim().charAt(0)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div style={{ flex: 1, padding: 16 }}>
                           <strong>{prov.business_name}</strong>
