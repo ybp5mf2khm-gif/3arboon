@@ -112,6 +112,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [scheduleDate, setScheduleDate] = useState(getLocalIsoDate());
   const [scheduleStaff, setScheduleStaff] = useState('all');
   const [selectedTimelineStaff, setSelectedTimelineStaff] = useState('all');
+  const [timelineStatusFilter, setTimelineStatusFilter] = useState('all');
+  const [timelineNow, setTimelineNow] = useState(() => new Date());
   const [selectedTimelineBooking, setSelectedTimelineBooking] = useState(null);
   const [archiveSubFilter, setArchiveSubFilter] = useState('confirmed');
   const [analyticsRange, setAnalyticsRange] = useState('all');
@@ -124,6 +126,11 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [manualStaffId, setManualStaffId] = useState('');
   const [manualStaffName, setManualStaffName] = useState('');
   const [savingManual, setSavingManual] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setTimelineNow(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const handleManualBooking = (event) => {
@@ -2014,28 +2021,29 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
           const displayedBookings = filteredBookings
             .filter((booking) => bookingFilter === 'archive' || booking.booking_date === scheduleDate)
             .filter((booking) => scheduleStaff === 'all' || booking.staff_name === scheduleStaff);
-          const timelineBookings = bookings.filter((booking) => booking.booking_date === scheduleDate);
+          const timelineBookings = bookings
+            .filter((booking) => booking.booking_date === scheduleDate)
+            .filter((booking) => timelineStatusFilter === 'all' || booking.status === timelineStatusFilter);
           const timelineStaffColumns = activeStaffList
             .filter((member) => member.is_active !== false)
             .map((member) => ({ ...member, columnId: String(member.id) }));
           if (timelineBookings.some((booking) => booking.staff_id == null)) {
             timelineStaffColumns.push({ columnId: 'unassigned', name: 'أخرى / غير محدد', isUnassigned: true });
           }
-          const mobileTimelineColumn = selectedTimelineStaff === 'all'
-            ? timelineStaffColumns[0]?.columnId
-            : selectedTimelineStaff;
+          const visibleTimelineStaffColumns = selectedTimelineStaff === 'all'
+            ? timelineStaffColumns
+            : timelineStaffColumns.filter((member) => member.columnId === selectedTimelineStaff);
+          const mobileTimelineColumn = visibleTimelineStaffColumns[0]?.columnId;
           const timelinePalette = [
-            { background: 'rgba(79, 70, 229, 0.13)', border: '#4f46e5' },
-            { background: 'rgba(8, 145, 178, 0.14)', border: '#0e7490' },
-            { background: 'rgba(217, 119, 6, 0.15)', border: '#b45309' },
-            { background: 'rgba(5, 150, 105, 0.14)', border: '#047857' },
-            { background: 'rgba(190, 24, 93, 0.13)', border: '#be185d' },
-            { background: 'rgba(109, 40, 217, 0.13)', border: '#6d28d9' },
-            { background: 'rgba(194, 65, 12, 0.14)', border: '#c2410c' },
-            { background: 'rgba(3, 105, 161, 0.14)', border: '#0369a1' }
+            { background: '#e1f5f3', border: '#0f9b8e', text: '#124c48' },
+            { background: '#fff0df', border: '#e99032', text: '#603b16' },
+            { background: '#e5f2ff', border: '#3992df', text: '#1e4568' },
+            { background: '#ffe8ed', border: '#dc6682', text: '#652d3b' },
+            { background: '#eee9ff', border: '#7963d8', text: '#3e326e' },
+            { background: '#e4f4e9', border: '#3d9b61', text: '#244c32' }
           ];
           const getTimelineColor = (booking) => {
-            const key = String(booking.service_id || booking.staff_id || 'general');
+            const key = String(booking.id || booking.service_id || booking.staff_id || 'general');
             const hash = Array.from(key).reduce((sum, character) => (sum * 31 + character.charCodeAt(0)) >>> 0, 7);
             return timelinePalette[hash % timelinePalette.length];
           };
@@ -2044,39 +2052,73 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
             date.setDate(date.getDate() + amount);
             setScheduleDate(getLocalIsoDate(date));
           };
+          const openTimelineBooking = (member, hour, minute) => {
+            const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+            setManualDate(scheduleDate);
+            setManualTime(time);
+            setManualStaffId(member.isUnassigned ? '' : String(member.id || ''));
+            setManualStaffName(member.isUnassigned ? '' : member.name || '');
+            setShowManualModal(true);
+          };
+          const timelineToday = getLocalIsoDate(timelineNow);
+          const currentMinutes = timelineNow.getHours() * 60 + timelineNow.getMinutes();
+          const showCurrentTime = scheduleDate === timelineToday && currentMinutes >= 8 * 60 && currentMinutes <= 21 * 60;
+          const currentTimeOffset = ((currentMinutes - 8 * 60) / 60) * 76;
+          const timelineDateLabel = new Date(`${scheduleDate}T12:00:00`).toLocaleDateString('ar', {
+            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+          });
 
           return (
             <div className="dashboard-bookings-calendar">
               <style>{`
                 .dashboard-bookings-calendar { padding-bottom: 112px; }
-                .timeline-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; padding:12px; border:1px solid var(--border); border-radius:18px; background:var(--surface); color:var(--text); }
+                .timeline-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px; padding:12px 14px; border:1px solid var(--border); border-radius:18px; background:var(--surface); color:var(--text); box-shadow:0 5px 18px rgba(15,23,42,.045); }
                 .timeline-view-switch { display:flex; gap:4px; padding:4px; border:1px solid var(--border); border-radius:999px; background:var(--surface-soft); }
                 .timeline-view-switch button,.timeline-date-stepper button { border:0; border-radius:999px; padding:8px 13px; font:inherit; font-size:12px; font-weight:800; cursor:pointer; color:var(--muted); background:transparent; white-space:nowrap; }
                 .timeline-view-switch button.is-active { color:#fff; background:#4f46e5; box-shadow:0 2px 6px rgba(49,46,129,.2); }
-                .timeline-date-stepper { display:flex; align-items:center; gap:8px; }
+                .timeline-controls { display:flex; align-items:center; justify-content:flex-end; flex:1 1 660px; flex-wrap:wrap; gap:10px; }
+                .timeline-date-stepper { display:flex; align-items:center; gap:6px; }
                 .timeline-date-stepper button { border:1px solid var(--border); background:var(--surface); color:var(--text); }
-                .timeline-date-stepper strong { min-width:150px; text-align:center; color:var(--text); font-size:13px; }
-                .timeline-team-select { display:none; gap:7px; overflow-x:auto; padding:3px 1px 10px; scrollbar-width:thin; }
+                .timeline-date-stepper button.timeline-today { border-color:#c7d2fe; background:#eef2ff; color:#4338ca; }
+                .timeline-date-stepper strong { min-width:185px; text-align:center; color:var(--text); font-size:13px; }
+                .timeline-staff-filter { min-height:36px; max-width:210px; padding:0 12px; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text); font:inherit; font-size:12px; font-weight:750; }
+                .timeline-status-filter { display:flex; align-items:center; gap:4px; padding:3px; border:1px solid var(--border); border-radius:999px; background:var(--surface-soft); }
+                .timeline-status-filter button { border:0; border-radius:999px; padding:7px 10px; background:transparent; color:var(--muted); font:inherit; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap; }
+                .timeline-status-filter button.is-active { background:var(--surface); color:var(--text); box-shadow:0 1px 5px rgba(15,23,42,.12); }
+                .timeline-status-dot { display:inline-block; width:7px; height:7px; margin-inline-end:4px; border-radius:50%; vertical-align:1px; }
+                .timeline-status-dot.confirmed { background:#10b981; }
+                .timeline-status-dot.pending { background:#f59e0b; }
+                .timeline-team-select { display:flex; gap:7px; overflow-x:auto; padding:3px 1px 10px; scrollbar-width:thin; }
                 .timeline-team-select button { display:flex; align-items:center; gap:7px; flex:0 0 auto; border:1px solid var(--border); border-radius:999px; padding:6px 11px 6px 7px; background:var(--surface); color:var(--text); font:inherit; font-size:11px; font-weight:750; cursor:pointer; }
                 .timeline-team-select button.is-active { border-color:#4f46e5; color:var(--text); background:var(--surface-soft); }
                 .timeline-team-select img,.timeline-team-select .timeline-avatar { width:27px; height:27px; border-radius:50%; object-fit:cover; display:inline-flex; align-items:center; justify-content:center; background:#e0e7ff; color:#3730a3; font-size:11px; font-weight:850; }
                 .timeline-grid-scroll { overflow-x:auto; border:1px solid var(--border); border-radius:16px; background:var(--surface); }
                 .timeline-grid { display:flex; direction:ltr; width:max-content; min-width:100%; }
                 .timeline-grid-axis { flex:0 0 58px; width:58px; }
-                .timeline-grid-axis-head,.timeline-staff-head { height:58px; box-sizing:border-box; position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:center; border-bottom:1px solid var(--border); background:var(--surface); }
-                .timeline-grid-axis-body,.timeline-staff-body { height:884px; position:relative; box-sizing:border-box; background-image:repeating-linear-gradient(to bottom, transparent 0, transparent 67px, var(--border) 67px, var(--border) 68px); }
+                .timeline-grid-axis-head,.timeline-staff-head { height:78px; box-sizing:border-box; position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:center; border-bottom:1px solid var(--border); background:var(--surface); }
+                .timeline-grid-axis-body,.timeline-staff-body { height:988px; position:relative; box-sizing:border-box; background-color:var(--surface); background-image:linear-gradient(to bottom, var(--border) 1px, transparent 1px); background-size:100% 76px; }
                 .timeline-grid-axis-body { border-right:1px solid var(--border); }
                 .timeline-hour { position:absolute; top:-8px; right:6px; color:var(--muted); font:700 10px/16px system-ui,sans-serif; direction:ltr; }
-                .timeline-staff-column { min-width:166px; flex:1 1 166px; border-right:1px solid var(--border); }
-                .timeline-staff-head { gap:8px; padding:6px 8px; color:var(--text); font-size:12px; font-weight:800; }
-                .timeline-staff-head img,.timeline-staff-head .timeline-avatar { width:31px; height:31px; flex:0 0 31px; object-fit:cover; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:#e0e7ff; color:#3730a3; font-size:12px; font-weight:850; }
-                .timeline-staff-head span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+                .timeline-half-hour-line { position:absolute; right:0; left:0; z-index:0; border-top:1px dashed rgba(148,163,184,.45); pointer-events:none; }
+                .timeline-staff-column { min-width:175px; flex:1 1 175px; border-right:1px solid var(--border); }
+                .timeline-staff-head { gap:10px; justify-content:flex-start; padding:8px 12px; color:var(--text); font-size:12px; font-weight:800; }
+                .timeline-staff-head img,.timeline-staff-head .timeline-avatar { width:48px; height:48px; flex:0 0 48px; object-fit:cover; border:3px solid #c7d2fe; border-radius:50%; box-shadow:0 2px 8px rgba(79,70,229,.16); display:inline-flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#6366f1,#ec4899); color:#fff; font-size:17px; font-weight:850; }
+                .timeline-staff-head-copy { display:flex; min-width:0; flex-direction:column; gap:4px; }
+                .timeline-staff-head-copy strong { overflow:hidden; color:var(--text); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+                .timeline-staff-head-copy small { overflow:hidden; color:var(--muted); font-size:10px; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
                 .timeline-staff-body { overflow:hidden; background-position:top left; }
-                .timeline-booking-block { position:absolute; right:5px; left:5px; z-index:1; overflow:hidden; box-sizing:border-box; padding:6px 7px; border:1px solid; border-right-width:4px; border-radius:10px; text-align:right; cursor:pointer; font:inherit; }
+                .timeline-empty-slot { position:absolute; z-index:0; right:0; left:0; width:100%; height:38px; padding:0; border:0; border-radius:0; background:transparent; cursor:pointer; }
+                .timeline-empty-slot:hover { background:rgba(99,102,241,.055); }
+                .timeline-booking-block { position:absolute; right:5px; left:5px; z-index:1; width:auto; overflow:hidden; box-sizing:border-box; padding:8px 10px; border:1px solid; border-inline-start-width:4px; border-radius:10px; text-align:right; cursor:pointer; font:inherit; transition:transform .16s ease,box-shadow .16s ease; }
+                .timeline-booking-block:hover { z-index:2; transform:translateY(-1px); box-shadow:0 7px 18px rgba(15,23,42,.16); }
                 .timeline-booking-block strong,.timeline-booking-block span,.timeline-booking-block small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-                .timeline-booking-block strong { font-size:12px; font-weight:850; margin:3px 0; }
-                .timeline-booking-block span { font-size:10px; font-weight:650; }
-                .timeline-booking-block small { font-size:9px; font-weight:750; direction:ltr; text-align:right; }
+                .timeline-booking-block strong { margin:3px 0; font-size:13px; font-weight:850; }
+                .timeline-booking-block span { font-size:11px; font-weight:650; }
+                .timeline-booking-block small { font-size:10px; font-weight:750; direction:ltr; text-align:right; }
+                .timeline-booking-block .timeline-checkin-badge { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; margin-inline-start:5px; border-radius:50%; background:#fff; color:#047857; font-size:11px; vertical-align:middle; }
+                .timeline-current-time { position:absolute; right:0; left:0; z-index:2; height:2px; background:#ef4444; box-shadow:0 0 8px rgba(239,68,68,.55); pointer-events:none; }
+                .timeline-current-time-dot { position:absolute; top:-5px; right:3px; width:11px; height:11px; border:2px solid #fff; border-radius:50%; background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.2); animation:timeline-pulse 1.8s ease-out infinite; }
+                @keyframes timeline-pulse { 50% { box-shadow:0 0 0 7px rgba(239,68,68,0); } }
                 .timeline-booking-status { display:inline-block; padding:2px 6px; border-radius:999px; background:var(--surface); color:var(--text); font-size:9px; font-weight:850; }
                 .timeline-empty { padding:28px 14px; text-align:center; color:var(--muted); font-size:13px; }
                 .timeline-detail-backdrop { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(15,23,42,.58); }
@@ -2092,12 +2134,16 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   .timeline-toolbar { align-items:stretch; padding:10px; }
                   .timeline-view-switch { flex:1 1 100%; justify-content:center; }
                   .timeline-view-switch button { flex:1; padding:8px 7px; font-size:11px; }
+                  .timeline-controls { justify-content:center; flex:1 1 100%; }
                   .timeline-date-stepper { justify-content:center; flex:1 1 100%; }
+                  .timeline-date-stepper strong { min-width:0; flex:1; font-size:11px; }
+                  .timeline-staff-filter { max-width:none; flex:1 1 140px; }
+                  .timeline-status-filter { justify-content:center; flex:1 1 100%; }
                   .timeline-team-select { display:flex; }
                   .timeline-grid { width:100%; min-width:0; }
                   .timeline-grid-axis { flex-basis:48px; width:48px; }
                   .timeline-staff-column { display:none; min-width:0; }
-                  .timeline-staff-column.is-mobile-selected { display:block; flex:1 1 auto; }
+                  .timeline-staff-column.is-mobile-selected { display:block; flex:1 1 100%; }
                   .timeline-staff-head { font-size:11px; }
                   .timeline-detail-panel { padding:16px; }
                 }
@@ -2107,24 +2153,47 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   <button type="button" className={scheduleView === 'timeline' ? 'is-active' : ''} onClick={() => setScheduleView('timeline')}>الجدول الزمني للفريق</button>
                   <button type="button" className={scheduleView === 'list' ? 'is-active' : ''} onClick={() => setScheduleView('list')}>قائمة الحجوزات</button>
                 </div>
-                <div className="timeline-date-stepper" aria-label="التنقل بين التواريخ">
-                  <button type="button" onClick={() => shiftTimelineDate(-1)} aria-label="اليوم السابق">‹</button>
-                  <strong>{new Date(`${scheduleDate}T12:00:00`).toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
-                  <button type="button" onClick={() => shiftTimelineDate(1)} aria-label="اليوم التالي">›</button>
+                <div className="timeline-controls">
+                  <div className="timeline-date-stepper" aria-label="التنقل بين التواريخ">
+                    <button type="button" className="timeline-today" onClick={() => setScheduleDate(getLocalIsoDate())}>اليوم</button>
+                    <button type="button" onClick={() => shiftTimelineDate(-1)} aria-label="اليوم السابق">‹</button>
+                    <strong>{timelineDateLabel}</strong>
+                    <button type="button" onClick={() => shiftTimelineDate(1)} aria-label="اليوم التالي">›</button>
+                  </div>
+                  <select
+                    className="timeline-staff-filter"
+                    aria-label="تصفية حسب الأخصائي"
+                    value={selectedTimelineStaff}
+                    onChange={(event) => setSelectedTimelineStaff(event.target.value)}
+                  >
+                    <option value="all">جميع الفريق</option>
+                    {timelineStaffColumns.map((member) => (
+                      <option key={member.columnId} value={member.columnId}>{member.name}</option>
+                    ))}
+                  </select>
+                  <div className="timeline-status-filter" role="group" aria-label="تصفية الحجوزات حسب الحالة">
+                    <button type="button" className={timelineStatusFilter === 'all' ? 'is-active' : ''} onClick={() => setTimelineStatusFilter('all')}>الكل</button>
+                    <button type="button" className={timelineStatusFilter === 'confirmed' ? 'is-active' : ''} onClick={() => setTimelineStatusFilter('confirmed')}>
+                      <span className="timeline-status-dot confirmed" />المؤكدة
+                    </button>
+                    <button type="button" className={timelineStatusFilter === 'pending' ? 'is-active' : ''} onClick={() => setTimelineStatusFilter('pending')}>
+                      <span className="timeline-status-dot pending" />المعلقة
+                    </button>
+                  </div>
                 </div>
               </div>
 
               {scheduleView === 'timeline' && (
                 <>
-                  {timelineStaffColumns.length > 1 && (
+                  {timelineStaffColumns.length > 1 && selectedTimelineStaff === 'all' && (
                     <div className="timeline-team-select" aria-label="اختيار الأخصائي">
                       {timelineStaffColumns.map((member) => (
                         <button
                           key={member.columnId}
                           type="button"
-                          className={mobileTimelineColumn === member.columnId ? 'is-active' : ''}
+                          className={selectedTimelineStaff === member.columnId ? 'is-active' : ''}
                           onClick={() => setSelectedTimelineStaff(member.columnId)}
-                          aria-pressed={mobileTimelineColumn === member.columnId}
+                          aria-pressed={selectedTimelineStaff === member.columnId}
                         >
                           {member.avatar_url
                             ? <img src={member.avatar_url} alt="" />
@@ -2134,23 +2203,32 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                       ))}
                     </div>
                   )}
-                  {timelineStaffColumns.length === 0 ? (
+                  {visibleTimelineStaffColumns.length === 0 ? (
                     <div className="timeline-empty">لا يوجد فريق عمل أو حجوزات غير محددة لهذا اليوم.</div>
                   ) : (
                     <div className="timeline-grid-scroll">
-                      <div className="timeline-grid" style={{ minHeight: 942 }}>
+                      <div className="timeline-grid" style={{ minHeight: 1066 }}>
                         <div className="timeline-grid-axis">
                           <div className="timeline-grid-axis-head" aria-hidden="true" />
                           <div className="timeline-grid-axis-body">
-                            {Array.from({ length: 14 }, (_, index) => (
-                              <time className="timeline-hour" key={index} style={{ top: `${index * 68}px` }}>{String(index + 8).padStart(2, '0')}:00</time>
+                            {Array.from({ length: 13 }, (_, index) => (
+                              <div className="timeline-half-hour-line" key={index} style={{ top: `${index * 76 + 38}px` }} />
                             ))}
+                            {Array.from({ length: 14 }, (_, index) => (
+                              <time className="timeline-hour" key={index} style={{ top: `${index * 76}px` }}>{String(index + 8).padStart(2, '0')}:00</time>
+                            ))}
+                            {showCurrentTime && <div className="timeline-current-time" style={{ top: `${currentTimeOffset}px` }}><span className="timeline-current-time-dot" /></div>}
                           </div>
                         </div>
-                        {timelineStaffColumns.map((member) => {
+                        {visibleTimelineStaffColumns.map((member) => {
                           const memberBookings = timelineBookings.filter((booking) => (
                             member.isUnassigned ? booking.staff_id == null : String(booking.staff_id) === String(member.id)
                           ));
+                          const todayBookingCount = bookings.filter((booking) => (
+                            booking.booking_date === scheduleDate && (member.isUnassigned
+                              ? booking.staff_id == null
+                              : String(booking.staff_id) === String(member.id))
+                          )).length;
                           return (
                             <div
                               className={`timeline-staff-column${mobileTimelineColumn === member.columnId ? ' is-mobile-selected' : ''}`}
@@ -2160,9 +2238,32 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                                 {member.avatar_url
                                   ? <img src={member.avatar_url} alt="" />
                                   : <span className="timeline-avatar">{member.isUnassigned ? '؟' : String(member.name || '?').charAt(0)}</span>}
-                                <span>{member.name}</span>
+                                <span className="timeline-staff-head-copy">
+                                  <strong>{member.name}</strong>
+                                  <small>{member.specialty || `${todayBookingCount} مواعيد`}</small>
+                                </span>
                               </div>
                               <div className="timeline-staff-body">
+                                {Array.from({ length: 13 }, (_, index) => (
+                                  <div className="timeline-half-hour-line" key={`half-${index}`} style={{ top: `${index * 76 + 38}px` }} />
+                                ))}
+                                {Array.from({ length: 26 }, (_, slotIndex) => {
+                                  const hour = 8 + Math.floor(slotIndex / 2);
+                                  const minute = slotIndex % 2 === 0 ? 0 : 30;
+                                  return (
+                                    <button
+                                      type="button"
+                                      key={slotIndex}
+                                      className="timeline-empty-slot"
+                                      style={{ top: `${slotIndex * 38}px` }}
+                                      onClick={() => openTimelineBooking(member, hour, minute)}
+                                      aria-label={`إضافة حجز ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} مع ${member.name}`}
+                                    />
+                                  );
+                                })}
+                                {showCurrentTime && (
+                                  <div className="timeline-current-time" style={{ top: `${currentTimeOffset}px` }} />
+                                )}
                                 {memberBookings.map((booking) => {
                                   const [hourValue, minuteValue] = String(booking.booking_time || '').split(':').map(Number);
                                   const startMinutes = hourValue * 60 + (minuteValue || 0);
@@ -2173,7 +2274,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                                   const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`;
                                   const color = getTimelineColor(booking);
                                   const checkedIn = Boolean(booking.checked_in_at);
-                                  const statusLabel = checkedIn ? '✓ حضر' : booking.status === 'confirmed' ? 'مؤكد' : booking.status === 'rejected' ? 'مرفوض' : 'معلق';
+                                  const srvTitle = service?.title || 'خدمة عامة';
                                   return (
                                     <button
                                       type="button"
@@ -2181,18 +2282,17 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                                       className="timeline-booking-block"
                                       onClick={() => setSelectedTimelineBooking(booking)}
                                       style={{
-                                        top: `${((startMinutes - 8 * 60) / 60) * 68}px`,
-                                        height: `${Math.max(46, (duration / 60) * 68)}px`,
+                                        top: `${((startMinutes - 8 * 60) / 60) * 76}px`,
+                                        height: `${Math.max(66, (duration / 60) * 76)}px`,
                                         background: color.background,
                                         borderColor: color.border,
-                                        color: 'var(--text)'
+                                        color: color.text
                                       }}
-                                      aria-label={`${booking.client_name || 'عميل'}، ${booking.booking_time} إلى ${endTime}، ${service?.title || 'خدمة عامة'}`}
+                                      aria-label={`${booking.client_name || 'عميل'}، ${booking.booking_time} إلى ${endTime}، ${srvTitle}`}
                                     >
-                                      <small>{booking.booking_time} – {endTime}</small>
+                                      <small>{booking.booking_time} - {endTime}{checkedIn && <span className="timeline-checkin-badge">✓</span>}</small>
                                       <strong>{booking.client_name || 'عميل'}</strong>
-                                      <span>{service?.title || 'خدمة عامة'}</span>
-                                      <span className="timeline-booking-status">{statusLabel}</span>
+                                      <span>{srvTitle}</span>
                                     </button>
                                   );
                                 })}
