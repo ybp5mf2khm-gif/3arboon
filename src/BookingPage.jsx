@@ -25,6 +25,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [serviceId, setServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
   const [viewMode, setViewMode] = useState('profile');
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [failedGalleryImages, setFailedGalleryImages] = useState(() => new Set());
   const [currentStep, setCurrentStep] = useState('service');
   const [showAddOnsModal, setShowAddOnsModal] = useState(false);
   const [hasShownAddOnsModal, setHasShownAddOnsModal] = useState(false);
@@ -1479,12 +1480,17 @@ if (parsed.client_phone) {
     const hasCoordinates = provider.latitude !== null && provider.latitude !== undefined && provider.latitude !== ''
       && provider.longitude !== null && provider.longitude !== undefined && provider.longitude !== ''
       && Number.isFinite(Number(provider.latitude)) && Number.isFinite(Number(provider.longitude));
-    const mapEmbedUrl = hasCoordinates
-      ? `https://maps.google.com/maps?q=${provider.latitude},${provider.longitude}&z=15&output=embed`
-      : '';
-    const directionsUrl = mapsUrl || (hasCoordinates
-      ? `https://www.google.com/maps/search/?api=1&query=${provider.latitude},${provider.longitude}`
-      : '');
+    const mapUrlCoordinates = String(provider.google_maps_url || '').match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    const mapQuery = hasCoordinates
+      ? `${provider.latitude},${provider.longitude}`
+      : mapUrlCoordinates
+        ? `${mapUrlCoordinates[1]},${mapUrlCoordinates[2]}`
+        : encodeURIComponent(`${provider.business_name} ${provider.city || ''}`);
+    const hasMapInfo = provider.latitude !== null && provider.latitude !== undefined && provider.latitude !== ''
+      || Boolean(provider.google_maps_url)
+      || Boolean(provider.city);
+    const directionsUrl = provider.google_maps_url
+      || `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
     const weekDays = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     const isWeeklyOff = (dayIndex) => weeklyOff.some((day) => String(day) === String(dayIndex) || day === weekDays[dayIndex]);
     const openHours = sortedWorkHours.length > 0
@@ -1504,6 +1510,7 @@ if (parsed.client_phone) {
           .store-profile__gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 10px; }
           .store-profile__gallery-item { min-width: 0; min-height: 0; overflow: hidden; padding: 0; border: 0; border-radius: 16px; background: var(--booking-soft); cursor: pointer; }
           .store-profile__gallery-item img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 16px; cursor: pointer; }
+          .store-profile__gallery-fallback { width: 100%; height: 100%; display: grid; place-items: center; background: radial-gradient(circle at 75% 20%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 36%), linear-gradient(135deg, color-mix(in srgb, var(--accent) 82%, #172554), #111827); color: #fff; font-size: clamp(30px, 8vw, 58px); font-weight: 900; }
           .store-profile__lightbox { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 16px; padding: 24px; box-sizing: border-box; background: rgba(0, 0, 0, .94); color: #fff; }
           .store-profile__lightbox-image { grid-column: 2; grid-row: 2; max-width: min(100%, 1200px); max-height: 82vh; object-fit: contain; }
           .store-profile__lightbox-close { grid-column: 3; grid-row: 1; justify-self: end; }
@@ -1586,7 +1593,17 @@ if (parsed.client_phone) {
             <div className="store-profile__gallery" aria-label="صور المحل">
               {galleryImages.slice(0, 5).map((image, index) => (
                 <button type="button" className="store-profile__gallery-item" key={`${image}-${index}`} onClick={() => setLightboxIndex(index)} aria-label={`عرض الصورة ${index + 1} بحجم كامل`}>
-                  <img src={image} alt={`${provider.business_name || 'المحل'}${index ? ` - صورة ${index + 1}` : ''}`} />
+                  {failedGalleryImages.has(image) ? (
+                    <span className="store-profile__gallery-fallback" aria-label={provider.business_name || 'المحل'}>
+                      {String(provider.business_name || 'عربون').charAt(0)}
+                    </span>
+                  ) : (
+                    <img
+                      src={image}
+                      alt={`${provider.business_name || 'المحل'}${index ? ` - صورة ${index + 1}` : ''}`}
+                      onError={() => setFailedGalleryImages((failed) => new Set(failed).add(image))}
+                    />
+                  )}
                 </button>
               ))}
             </div>
@@ -1674,19 +1691,20 @@ if (parsed.client_phone) {
                   </div>
                 ))}
               </div>
-              {hasCoordinates && (
+              {hasMapInfo && (
                 <div style={{ marginTop: 22 }}>
                   <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>الموقع</h3>
-                  {provider.city && <p style={{ margin: '0 0 12px' }}>{provider.city}</p>}
                   <iframe
-                    className="store-profile__location-map"
                     title={`موقع ${provider.business_name || 'المحل'} على الخريطة`}
-                    src={mapEmbedUrl}
+                    src={`https://maps.google.com/maps?q=${mapQuery}&z=15&output=embed`}
+                    width="100%"
+                    height="240"
+                    style={{ border: 0, borderRadius: '16px' }}
                     loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
                   />
+                  {provider.city && <p style={{ margin: '12px 0' }}>{provider.city}</p>}
                   <a className="store-profile__directions" href={directionsUrl} target="_blank" rel="noreferrer">
-                    الحصول على الاتجاهات (Google Maps)
+                    الحصول على الاتجاهات في خرائط جوجل
                   </a>
                 </div>
               )}
