@@ -1705,7 +1705,7 @@ if (parsed.client_phone) {
                     <iframe
                       title={`موقع ${provider.business_name || 'المحل'} على الخريطة`}
                       src={`https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.008}%2C${lat - 0.006}%2C${lng + 0.008}%2C${lat + 0.006}&layer=mapnik&marker=${lat}%2C${lng}`}
-                      style={{ border: 0, width: '100%', height: '260px', display: 'block', pointerEvents: 'none' }}
+                      style={{ border: 0, width: '100%', height: '290px', display: 'block', pointerEvents: 'none' }}
                       loading="lazy"
                     />
                     <a
