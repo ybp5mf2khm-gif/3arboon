@@ -4023,8 +4023,25 @@ nav[aria-label='التنقل السريع'] button {
   gap: 6px;
 }
 
+.staff-schedule__filter-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.staff-schedule__view-toggle {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
 .staff-schedule__filter input,
-.staff-schedule__filter-controls button {
+.staff-schedule__filter-controls button,
+.staff-schedule__view-toggle button {
   min-height: 38px;
   border: 1px solid #d1d5db;
   border-radius: 999px;
@@ -4044,10 +4061,250 @@ nav[aria-label='التنقل السريع'] button {
   cursor: pointer;
 }
 
-.staff-schedule__filter-controls button.is-active {
+.staff-schedule__view-toggle button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-color: transparent;
+  cursor: pointer;
+}
+
+.staff-schedule__filter-controls button.is-active,
+.staff-schedule__view-toggle button.is-active {
   border-color: #111827;
   background: #111827;
   color: #ffffff;
+}
+
+.staff-timeline {
+  display: grid;
+  gap: 24px;
+  padding-bottom: 12px;
+}
+
+.staff-timeline__day h2 {
+  margin: 0 0 10px;
+  color: #374151;
+  font-size: 13px;
+}
+
+.staff-timeline__calendar {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  direction: ltr;
+}
+
+.staff-timeline__labels {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(13, 68px);
+  color: #6b7280;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.staff-timeline__labels > span {
+  padding-top: 0;
+  transform: translateY(-6px);
+}
+
+.staff-timeline__labels .staff-timeline__end-label {
+  position: absolute;
+  bottom: -6px;
+  left: 0;
+}
+
+.staff-timeline__track {
+  position: relative;
+  height: 884px;
+  border-top: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 67px,
+    #e5e7eb 67px,
+    #e5e7eb 68px
+  );
+}
+
+.staff-timeline__empty {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  left: 12px;
+  margin: 0;
+  color: #9ca3af;
+  font-size: 11px;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.staff-timeline__booking {
+  position: absolute;
+  right: 4px;
+  left: 4px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  overflow: hidden;
+  padding: 3px 6px;
+  box-sizing: border-box;
+  border: 0;
+  border-inline: 4px solid var(--service-color);
+  border-radius: 8px;
+  color: #111827;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.15;
+  text-align: right;
+  cursor: pointer;
+}
+
+.staff-timeline__booking:hover,
+.staff-timeline__booking:focus-visible {
+  z-index: 2;
+  filter: saturate(1.25);
+  outline: 2px solid var(--service-color);
+  outline-offset: 1px;
+}
+
+.staff-timeline__booking-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.staff-timeline__booking strong {
+  max-width: 100%;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staff-timeline__service {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staff-timeline__check {
+  display: inline-grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  border-radius: 50%;
+  background: #059669;
+  color: #ffffff;
+  font-size: 10px;
+}
+
+.staff-timeline__date-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 11px;
+}
+
+.staff-timeline__date-nav button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f3f4f6;
+  color: #374151;
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.staff-booking-modal__backdrop {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgb(17 24 39 / 55%);
+}
+
+.staff-booking-modal {
+  width: min(100%, 460px);
+  max-height: min(85vh, 680px);
+  overflow-y: auto;
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 20px 60px rgb(17 24 39 / 24%);
+}
+
+.staff-booking-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.staff-booking-modal__header p {
+  margin: 0 0 5px;
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.staff-booking-modal__header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.staff-booking-modal__header button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.staff-booking-modal__service {
+  margin: 12px 0;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.staff-booking-modal__whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin-top: 14px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #059669;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
 }
 
 .staff-schedule__list {
@@ -4201,10 +4458,51 @@ nav[aria-label='التنقل السريع'] button {
 }
 
 :root[data-theme='dark'] .staff-schedule__logout,
-:root[data-theme='dark'] .staff-schedule-card__addon {
+:root[data-theme='dark'] .staff-schedule-card__addon,
+:root[data-theme='dark'] .staff-schedule__view-toggle,
+:root[data-theme='dark'] .staff-timeline__date-nav {
   border-color: #4b5563;
   background: #0f1115;
   color: #f9fafb;
+}
+
+:root[data-theme='dark'] .staff-timeline__booking {
+  background-color: color-mix(in srgb, var(--service-color) 28%, #181c22) !important;
+  color: #f9fafb;
+}
+
+:root[data-theme='dark'] .staff-timeline__labels,
+:root[data-theme='dark'] .staff-timeline__day h2,
+:root[data-theme='dark'] .staff-timeline__date-nav {
+  color: #d1d5db;
+}
+
+:root[data-theme='dark'] .staff-timeline__track {
+  border-color: #374151;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 67px,
+    #374151 67px,
+    #374151 68px
+  );
+}
+
+:root[data-theme='dark'] .staff-timeline__date-nav button,
+:root[data-theme='dark'] .staff-booking-modal__header button {
+  background: #242a33;
+  color: #f9fafb;
+}
+
+:root[data-theme='dark'] .staff-booking-modal {
+  border-color: #374151;
+  background: #181c22;
+  color: #f9fafb;
+}
+
+:root[data-theme='dark'] .staff-booking-modal__header p,
+:root[data-theme='dark'] .staff-booking-modal__service {
+  color: #d1d5db;
 }
 
 :root[data-theme='dark'] .staff-schedule__summary strong {
@@ -4217,6 +4515,12 @@ nav[aria-label='التنقل السريع'] button {
 }
 
 :root[data-theme='dark'] .staff-schedule__filter-controls button.is-active {
+  border-color: #f9fafb;
+  background: #f9fafb;
+  color: #111827;
+}
+
+:root[data-theme='dark'] .staff-schedule__view-toggle button.is-active {
   border-color: #f9fafb;
   background: #f9fafb;
   color: #111827;
@@ -4267,6 +4571,31 @@ nav[aria-label='التنقل السريع'] button {
   .staff-schedule__filter-controls,
   .staff-schedule__filter input {
     width: 100%;
+  }
+
+  .staff-schedule__filter-tools {
+    align-items: stretch;
+  }
+
+  .staff-schedule__view-toggle,
+  .staff-timeline__date-nav {
+    justify-content: center;
+  }
+
+  .staff-schedule__view-toggle {
+    flex: 1;
+  }
+
+  .staff-schedule__view-toggle button {
+    flex: 1;
+  }
+
+  .staff-schedule__filter-tools input {
+    flex-basis: 100%;
+  }
+
+  .staff-timeline__calendar {
+    grid-template-columns: 48px minmax(0, 1fr);
   }
 
   .staff-schedule-card__top {
