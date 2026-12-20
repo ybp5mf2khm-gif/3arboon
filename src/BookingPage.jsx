@@ -23,6 +23,7 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
     ? provider.payment_methods
     : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
   const [serviceId, setServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
+  const [viewMode, setViewMode] = useState('profile');
   const [currentStep, setCurrentStep] = useState('service');
   const [showAddOnsModal, setShowAddOnsModal] = useState(false);
   const [hasShownAddOnsModal, setHasShownAddOnsModal] = useState(false);
@@ -1423,11 +1424,22 @@ if (parsed.client_phone) {
       : false;
   const continueLabel = currentStep === 'confirm' ? 'تأكيد الحجز وإرسال الوصل' : 'متابعة ←';
   const backStep = () => {
+    if (activeStepIndex <= 0) {
+      setViewMode('profile');
+      return;
+    }
     const previousStep = wizardSteps[Math.max(0, activeStepIndex - 1)];
     if (previousStep) {
       setMsg('');
       setCurrentStep(previousStep.id);
     }
+  };
+  const startBooking = (nextServiceId = serviceId) => {
+    if (nextServiceId) setServiceId(nextServiceId);
+    setSelectedAddOns([]);
+    setMsg('');
+    setCurrentStep('service');
+    setViewMode('wizard');
   };
   const renderContinueButton = (className = 'booking-wizard__continue') => (
     <button
@@ -1440,6 +1452,202 @@ if (parsed.client_phone) {
       {currentStep === 'confirm' ? (loading ? 'جاري إرسال الحجز...' : continueLabel) : continueLabel}
     </button>
   );
+
+  if (viewMode === 'profile') {
+    const galleryImages = [...new Set([provider.logo_url, ...portfolioList].filter((url) => typeof url === 'string' && url.trim()))];
+    const weekDays = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const isWeeklyOff = (dayIndex) => weeklyOff.some((day) => String(day) === String(dayIndex) || day === weekDays[dayIndex]);
+    const openHours = sortedWorkHours.length > 0
+      ? `${sortedWorkHours[0]} – ${sortedWorkHours.at(-1)}`
+      : 'غير محددة';
+
+    return (
+      <div className="booking-wizard store-profile" style={{ ...pageFont, '--booking-surface': 'var(--surface)', '--booking-soft': 'var(--surface-soft)', '--booking-text': 'var(--text)', '--booking-muted': 'var(--muted)', '--booking-border': 'var(--border)' }}>
+        <style>{`
+          .store-profile { max-width: 1120px; margin: 20px auto; padding: 0 20px 112px; box-sizing: border-box; color: var(--booking-text); }
+          .store-profile__hero { display: grid; gap: 18px; margin-bottom: 20px; }
+          .store-profile__hero-copy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+          .store-profile__title { margin: 0; font-size: clamp(25px, 4vw, 36px); line-height: 1.3; }
+          .store-profile__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 8px; color: var(--booking-muted); font-size: 14px; }
+          .store-profile__rating { color: var(--booking-text); font-weight: 800; }
+          .store-profile__map { color: var(--accent); font-weight: 750; text-decoration: none; }
+          .store-profile__gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, 132px); gap: 10px; overflow: hidden; border-radius: 22px; }
+          .store-profile__gallery-item { min-width: 0; min-height: 0; overflow: hidden; background: var(--booking-soft); }
+          .store-profile__gallery-item:first-child { grid-column: span 2; grid-row: span 2; }
+          .store-profile__gallery-item img { width: 100%; height: 100%; display: block; object-fit: cover; }
+          .store-profile__cover { min-height: 280px; display: grid; place-items: center; border-radius: 22px; background: radial-gradient(circle at 75% 20%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 36%), linear-gradient(135deg, color-mix(in srgb, var(--accent) 82%, #172554), #111827); color: #fff; text-align: center; }
+          .store-profile__cover span { font-size: clamp(30px, 8vw, 58px); font-weight: 900; }
+          .store-profile__anchors { position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; overflow-x: auto; padding: 12px 0; margin-bottom: 24px; border-bottom: 1px solid var(--booking-border); background: var(--booking-surface); scrollbar-width: thin; }
+          .store-profile__anchors a { flex: 0 0 auto; padding: 9px 15px; border: 1px solid var(--booking-border); border-radius: 999px; color: var(--booking-text); font-size: 13px; font-weight: 750; text-decoration: none; }
+          .store-profile__layout { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 28px; align-items: start; }
+          .store-profile__main { display: grid; gap: 22px; min-width: 0; }
+          .store-profile__section, .store-profile__summary { padding: 22px; border: 1px solid var(--booking-border); border-radius: 22px; background: var(--booking-surface); color: var(--booking-text); box-shadow: var(--shadow-card); scroll-margin-top: 82px; }
+          .store-profile__section h2 { margin: 0 0 16px; font-size: 21px; }
+          .store-profile__service { display: flex; align-items: center; gap: 14px; padding: 15px 0; border-top: 1px solid var(--booking-border); }
+          .store-profile__service:first-of-type { border-top: 0; }
+          .store-profile__service-info { flex: 1; min-width: 0; }
+          .store-profile__service-info strong, .store-profile__service-info span { display: block; }
+          .store-profile__service-info span { margin-top: 5px; color: var(--booking-muted); font-size: 13px; }
+          .store-profile__deposit { padding: 6px 10px; border-radius: 999px; background: var(--booking-soft); color: var(--booking-text); font-size: 12px; font-weight: 750; white-space: nowrap; }
+          .store-profile__pill-button { min-height: 39px; padding: 8px 17px; border: 0; border-radius: 999px; background: var(--accent); color: var(--page); font: inherit; font-weight: 800; cursor: pointer; white-space: nowrap; }
+          .store-profile__team { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 18px; }
+          .store-profile__staff { display: grid; justify-items: center; gap: 7px; text-align: center; }
+          .store-profile__avatar { width: 76px; height: 76px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--booking-border); border-radius: 50%; background: var(--booking-soft); color: var(--booking-text); font-size: 23px; font-weight: 800; }
+          .store-profile__avatar img { width: 100%; height: 100%; object-fit: cover; }
+          .store-profile__staff span { color: var(--booking-muted); font-size: 12px; }
+          .store-profile__review { padding: 15px 0; border-top: 1px solid var(--booking-border); }
+          .store-profile__review:first-of-type { border-top: 0; }
+          .store-profile__review-head { display: flex; justify-content: space-between; gap: 12px; }
+          .store-profile__review-rating { color: var(--accent); font-weight: 800; white-space: nowrap; }
+          .store-profile__review p { margin: 8px 0 0; color: var(--booking-muted); line-height: 1.7; white-space: pre-wrap; }
+          .store-profile__form { display: grid; gap: 12px; padding-top: 18px; margin-top: 10px; border-top: 1px solid var(--booking-border); }
+          .store-profile__form label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+          .store-profile__form input, .store-profile__form textarea, .store-profile__form select { width: 100%; box-sizing: border-box; }
+          .store-profile__hours { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+          .store-profile__hours-row { display: contents; }
+          .store-profile__hours-row span:last-child { color: var(--booking-muted); text-align: left; }
+          .store-profile__summary { position: sticky; top: 24px; }
+          .store-profile__summary h2 { margin: 0; font-size: 20px; }
+          .store-profile__summary-rating { padding: 14px 0; margin: 13px 0; border-block: 1px solid var(--booking-border); font-weight: 750; }
+          .store-profile__summary p { margin: 8px 0; color: var(--booking-muted); line-height: 1.7; }
+          .store-profile__summary .store-profile__pill-button { width: 100%; margin-top: 14px; }
+          @media (max-width: 899px) {
+            .store-profile { margin-top: 6px; padding: 0 14px 120px; }
+            .store-profile__gallery { grid-template-rows: repeat(2, 100px); gap: 7px; border-radius: 17px; }
+            .store-profile__cover { min-height: 220px; border-radius: 17px; }
+            .store-profile__layout { grid-template-columns: 1fr; gap: 18px; }
+            .store-profile__summary { position: static; grid-row: 1; }
+            .store-profile__section, .store-profile__summary { padding: 17px; border-radius: 18px; }
+            .store-profile__service { flex-wrap: wrap; }
+            .store-profile__service-info { flex-basis: calc(100% - 130px); }
+            .store-profile__deposit { margin-inline-start: auto; }
+            .store-profile__anchors { margin-bottom: 18px; }
+          }
+          @media (max-width: 480px) {
+            .store-profile__gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, 105px); }
+            .store-profile__gallery-item:first-child { grid-column: span 2; grid-row: span 1; }
+            .store-profile__service { gap: 9px; }
+            .store-profile__service-info { flex-basis: 100%; }
+            .store-profile__deposit { margin-inline-start: 0; }
+          }
+        `}</style>
+        <header className="store-profile__hero">
+          <div className="store-profile__hero-copy">
+            <div>
+              <h1 className="store-profile__title">{provider.business_name || 'المحل'}</h1>
+              <div className="store-profile__meta">
+                <span className="store-profile__rating">{avgRating ? `★ ${avgRating}` : 'لا توجد تقييمات بعد'}{avgRating && <span style={{ fontWeight: 500 }}> ({reviews.length} تقييم)</span>}</span>
+                {provider.city && <span>{provider.city}</span>}
+                {mapsUrl && <a className="store-profile__map" href={mapsUrl} target="_blank" rel="noreferrer">عرض الموقع على الخريطة ↗</a>}
+              </div>
+            </div>
+          </div>
+          {galleryImages.length > 0 ? (
+            <div className="store-profile__gallery" aria-label="صور المحل">
+              {galleryImages.slice(0, 5).map((image, index) => (
+                <div className="store-profile__gallery-item" key={`${image}-${index}`}>
+                  <img src={image} alt={`${provider.business_name || 'المحل'}${index ? ` - صورة ${index + 1}` : ''}`} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="store-profile__cover" aria-label={`غلاف ${provider.business_name || 'المحل'}`}>
+              <span>{provider.business_name || 'عربون'}</span>
+            </div>
+          )}
+        </header>
+
+        <nav className="store-profile__anchors" aria-label="أقسام ملف المحل">
+          <a href="#store-services">الخدمات</a>
+          <a href="#store-team">فريق العمل</a>
+          <a href="#store-reviews">التقييمات</a>
+          <a href="#store-about">حول وأوقات العمل</a>
+        </nav>
+
+        <div className="store-profile__layout">
+          <main className="store-profile__main">
+            <section className="store-profile__section" id="store-services" aria-labelledby="store-services-title">
+              <h2 id="store-services-title">الخدمات</h2>
+              {services.length === 0 ? <p style={{ color: 'var(--booking-muted)' }}>لا توجد خدمات متاحة حالياً.</p> : services.map((service) => (
+                <article className="store-profile__service" key={service.id}>
+                  <div className="store-profile__service-info">
+                    <strong>{service.title}</strong>
+                    <span>{formatDuration(service.duration_minutes || service.duration)} · {service.total_price || service.price || 0} درهم</span>
+                  </div>
+                  <span className="store-profile__deposit">{Number(service.deposit_amount) > 0 ? `العربون ${service.deposit_amount} درهم` : 'الدفع عند الحجز'}</span>
+                  <button type="button" className="store-profile__pill-button" onClick={() => startBooking(service.id)}>احجز</button>
+                </article>
+              ))}
+            </section>
+
+            <section className="store-profile__section" id="store-team" aria-labelledby="store-team-title">
+              <h2 id="store-team-title">فريق العمل</h2>
+              {bookingStaffList.length > 0 ? (
+                <div className="store-profile__team">
+                  {bookingStaffList.map((staff) => {
+                    const avatar = staff.avatar_url || staff.photo_url || staff.image_url;
+                    return (
+                      <article className="store-profile__staff" key={staff.id}>
+                        <div className="store-profile__avatar">{avatar ? <img src={avatar} alt="" /> : String(staff.name || 'أ').charAt(0)}</div>
+                        <strong>{staff.name}</strong>
+                        <span>{staff.specialty || 'أخصائي'}</span>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : <p style={{ color: 'var(--booking-muted)' }}>سيتم عرض أعضاء الفريق هنا عند توفرهم.</p>}
+            </section>
+
+            <section className="store-profile__section" id="store-reviews" aria-labelledby="store-reviews-title">
+              <h2 id="store-reviews-title">التقييمات</h2>
+              <p style={{ margin: '0 0 8px', color: 'var(--booking-muted)' }}>
+                {avgRating ? <><strong style={{ color: 'var(--booking-text)' }}>★ {avgRating}</strong> من 5 · {reviews.length} تقييم</> : 'لا توجد تقييمات بعد'}
+              </p>
+              {reviewsSummary && <p role="status" style={{ padding: 12, borderRadius: 14, background: 'var(--booking-soft)' }}>{reviewsSummary}</p>}
+              {reviews.length > 0 && <button type="button" className="btn-modern-secondary" style={{ borderRadius: 999, marginBottom: 8 }} onClick={handleSummarizeReviewsAI} disabled={summarizingReviews}>{summarizingReviews ? 'جارٍ التلخيص...' : 'تلخيص التقييمات'}</button>}
+              {reviews.length > 0 ? reviews.map((review, index) => (
+                <article className="store-profile__review" key={review.id || `${review.client_name}-${index}`}>
+                  <div className="store-profile__review-head">
+                    <strong>{review.client_name || 'عميل'}</strong>
+                    <span className="store-profile__review-rating">★ {Number(review.rating) || 0}/5</span>
+                  </div>
+                  {review.comment && <p>{review.comment}</p>}
+                </article>
+              )) : <p style={{ color: 'var(--booking-muted)' }}>كن أول من يشارك تجربته مع هذا المحل.</p>}
+              <form className="store-profile__form" onSubmit={handleAddReview}>
+                <strong>شاركنا تقييمك</strong>
+                <label>الاسم<input className="input-modern" value={revName} onChange={(event) => setRevName(event.target.value)} required /></label>
+                <label>التقييم<select className="input-modern" value={revRating} onChange={(event) => setRevRating(Number(event.target.value))}><option value={5}>5 - ممتاز</option><option value={4}>4 - جيد جداً</option><option value={3}>3 - جيد</option><option value={2}>2 - مقبول</option><option value={1}>1 - ضعيف</option></select></label>
+                <label>تعليقك<textarea className="input-modern" rows={3} value={revComment} onChange={(event) => setRevComment(event.target.value)} /></label>
+                <button type="submit" className="store-profile__pill-button" disabled={sendingRev}>{sendingRev ? 'جارٍ الإرسال...' : 'إرسال التقييم'}</button>
+              </form>
+            </section>
+
+            <section className="store-profile__section" id="store-about" aria-labelledby="store-about-title">
+              <h2 id="store-about-title">حول وأوقات العمل</h2>
+              <p style={{ marginTop: 0, lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{provider.bio || 'لا توجد نبذة مضافة لهذا المحل.'}</p>
+              <h3 style={{ margin: '20px 0 12px', fontSize: 16 }}>أوقات العمل</h3>
+              <div className="store-profile__hours">
+                {weekDays.map((day, index) => (
+                  <div className="store-profile__hours-row" key={day}>
+                    <span>{day}</span><span>{isWeeklyOff(index) ? 'مغلق' : openHours}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </main>
+
+          <aside className="store-profile__summary" aria-label="ملخص المحل والحجز">
+            <h2>{provider.business_name || 'المحل'}</h2>
+            <div className="store-profile__summary-rating">{avgRating ? `★ ${avgRating} / 5 · ${reviews.length} تقييم` : 'لا توجد تقييمات بعد'}</div>
+            <p>{provider.city || 'المدينة غير محددة'}</p>
+            {mapsUrl && <a className="store-profile__map" href={mapsUrl} target="_blank" rel="noreferrer">عرض الموقع على الخريطة ↗</a>}
+            <button type="button" className="store-profile__pill-button" onClick={() => startBooking()}>احجز الآن</button>
+          </aside>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="booking-wizard" style={{ ...pageFont, '--booking-surface': 'var(--surface)', '--booking-soft': 'var(--surface-soft)', '--booking-text': 'var(--text)', '--booking-muted': 'var(--muted)', '--booking-border': 'var(--border)' }}>
@@ -1517,7 +1725,7 @@ if (parsed.client_phone) {
         @media (min-width: 900px) { .booking-wizard__mobile-bar { display: none; } }
       `}</style>
       <header className="booking-wizard__topbar">
-        <button type="button" className="booking-wizard__back" onClick={backStep} disabled={currentStep === 'service'} aria-label="العودة للخطوة السابقة">← رجوع</button>
+        <button type="button" className="booking-wizard__back" onClick={backStep} aria-label="العودة للخطوة السابقة">← رجوع</button>
         <nav className="booking-wizard__crumbs" aria-label="خطوات الحجز">
           {wizardSteps.map((step, index) => (
             <span key={step.id} className={`booking-wizard__crumb${step.id === currentStep ? ' is-active' : ''}`} aria-current={step.id === currentStep ? 'step' : undefined}>
