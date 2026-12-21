@@ -5,6 +5,7 @@ import './AdminPage.css';
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
+  const [adminTab, setAdminTab] = useState('providers');
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -134,7 +135,8 @@ export default function AdminPage() {
     setAffiliateMessage('');
     try {
       const { data, error } = await supabase.rpc('admin_toggle_affiliate_status', {
-        p_affiliate_id: affiliate.id
+        p_affiliate_id: affiliate.id,
+        p_is_active: !affiliate.is_active
       });
       if (error) throw error;
       parseAffiliateResponse(data);
@@ -393,6 +395,43 @@ export default function AdminPage() {
         { style: styles.bodyPadding },
         React.createElement(
           'div',
+          {
+            role: 'tablist',
+            'aria-label': 'أقسام الإدارة',
+            style: { display: 'flex', gap: '10px', marginBottom: '18px' }
+          },
+          [
+            { key: 'providers', label: 'إدارة المشتركين' },
+            { key: 'affiliates', label: 'المسوّقون بالعمولة 35%' }
+          ].map((tab) => React.createElement(
+            'button',
+            {
+              key: tab.key,
+              type: 'button',
+              role: 'tab',
+              'aria-selected': adminTab === tab.key,
+              onClick: () => setAdminTab(tab.key),
+              style: {
+                flex: 1,
+                padding: '11px 8px',
+                border: adminTab === tab.key ? '1px solid #2563eb' : '1px solid var(--border)',
+                borderRadius: '999px',
+                backgroundColor: adminTab === tab.key ? '#2563eb' : 'var(--surface-soft)',
+                color: adminTab === tab.key ? '#fff' : 'var(--text)',
+                fontFamily: 'inherit',
+                fontSize: '13px',
+                fontWeight: '800',
+                cursor: 'pointer'
+              }
+            },
+            tab.label
+          ))
+        ),
+        adminTab === 'providers' && React.createElement(
+          React.Fragment,
+          null,
+        React.createElement(
+          'div',
           { style: styles.statsBar },
           React.createElement(
             'div',
@@ -555,6 +594,11 @@ export default function AdminPage() {
                   React.createElement('p', { style: styles.infoText }, '👤 الاسم: ' + ownerName),
                   React.createElement('p', { style: styles.infoText }, '📞 الهاتف: ' + (provider.phone || '-')),
                   React.createElement('p', { style: styles.infoText }, '🔗 الرابط: /?p=' + (provider.slug || '')),
+                  provider.referred_by_code && React.createElement(
+                    'p',
+                    { style: { ...styles.infoText, color: '#64748b', fontSize: '12px' } },
+                    `🤝 كود المسوّق: ${provider.referred_by_code}`
+                  ),
                   React.createElement(
                     'div',
                     { style: styles.planActions, className: 'admin-plan-actions' },
@@ -646,10 +690,15 @@ export default function AdminPage() {
                   )
                 );
               })
-            ),
-        React.createElement(
-          'section',
-          { className: 'admin-affiliates', 'aria-labelledby': 'admin-affiliates-title' },
+            )
+      ),
+      adminTab === 'affiliates' && React.createElement(
+        'section',
+        {
+          className: 'admin-affiliates',
+          'aria-labelledby': 'admin-affiliates-title',
+          style: { marginTop: 0, paddingTop: 0, borderTop: 'none' }
+        },
           React.createElement(
             'div',
             { className: 'admin-affiliates__heading' },
@@ -875,7 +924,7 @@ export default function AdminPage() {
                         ),
                         React.createElement('td', null, affiliate.referrals_count ?? affiliate.referral_count ?? 0),
                         React.createElement('td', { className: 'admin-affiliate-balance' }, `${approvedBalance.toLocaleString('ar-MA')} درهم`),
-                        React.createElement('td', null, `${Number(affiliate.total_paid || 0).toLocaleString('ar-MA')} درهم`),
+                        React.createElement('td', null, `${Number(affiliate.paid_total ?? affiliate.total_paid ?? 0).toLocaleString('ar-MA')} درهم`),
                         React.createElement(
                           'td',
                           null,
