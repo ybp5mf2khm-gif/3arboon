@@ -242,12 +242,16 @@ export default function AffiliatePortalPage() {
       context.font = '700 42px Cairo, sans-serif';
       context.fillText('منصة عربون | 3arboon', canvas.width / 2, isStory ? 180 : 130);
       context.fillStyle = '#ffffff';
-      context.font = '900 76px Cairo, sans-serif';
-      context.fillText('احجز خدمتك بثقة', canvas.width / 2, isStory ? 390 : 300);
-      context.font = '600 38px Cairo, sans-serif';
+      context.font = '900 58px Cairo, sans-serif';
+      context.fillText('أوقف خسارة المواعيد الملغاة في مشروعك!', canvas.width / 2, isStory ? 310 : 205);
+      context.font = '600 34px Cairo, sans-serif';
       context.fillStyle = '#f0eafa';
-      context.fillText('اكتشف أفضل المشاريع واحجز موعدك بسهولة', canvas.width / 2, isStory ? 475 : 370);
-      context.fillText('عبر منصة عربون', canvas.width / 2, isStory ? 535 : 425);
+      context.fillText('نظّم حجوزاتك 24/7 واضمن جدية زبائنك', canvas.width / 2, isStory ? 390 : 270);
+      context.fillText('بنظام العربون المسبق عبر منصة عربون', canvas.width / 2, isStory ? 440 : 315);
+      context.font = '600 28px Cairo, sans-serif';
+      context.fillText('✓ صفحة حجز احترافية خاصة بمشروعك + QR Code', canvas.width / 2, isStory ? 530 : 385);
+      context.fillText('✓ تذكير تلقائي للزبائن وتقليل التغيب بنسبة 90%', canvas.width / 2, isStory ? 575 : 425);
+      context.fillText('✓ لوحة تحكم ذكية لإدارة فريق العمل والأرباح', canvas.width / 2, isStory ? 620 : 465);
 
       const qrImage = new Image();
       qrImage.src = qrDataUrl;
@@ -255,22 +259,18 @@ export default function AffiliatePortalPage() {
         qrImage.onload = resolve;
         qrImage.onerror = () => reject(new Error('تعذر تحميل رمز QR للصورة.'));
       });
-      const qrSize = isStory ? 420 : 360;
-      const qrY = isStory ? 690 : 485;
+      const qrSize = isStory ? 420 : 300;
+      const qrY = isStory ? 730 : 515;
       const qrX = (canvas.width - qrSize) / 2;
       context.fillStyle = '#ffffff';
       context.fillRect(qrX - 28, qrY - 28, qrSize + 56, qrSize + 56);
       context.drawImage(qrImage, qrX, qrY, qrSize, qrSize);
       context.fillStyle = '#ffffff';
-      context.font = '700 38px Cairo, sans-serif';
-      context.fillText('امسح الرمز واستخدم رابط المسوّق', canvas.width / 2, isStory ? 1210 : 925);
+      context.font = '700 32px Cairo, sans-serif';
+      context.fillText('امسح الرمز وأنشئ متجرك مجاناً في أقل من دقيقة', canvas.width / 2, isStory ? 1210 : 880);
       context.fillStyle = '#e5d5ff';
-      context.font = '700 42px Cairo, sans-serif';
-      context.fillText(`كود الإحالة: ${affiliate.code}`, canvas.width / 2, isStory ? 1310 : 1005);
-      if (isStory) {
-        context.font = '600 32px Cairo, sans-serif';
-        context.fillText('خدماتك المفضلة، أقرب إليك', canvas.width / 2, 1410);
-      }
+      context.font = '700 36px Cairo, sans-serif';
+      context.fillText(`كود الدعوة: ${affiliate.code}`, canvas.width / 2, isStory ? 1280 : 945);
 
       const downloadLink = document.createElement('a');
       downloadLink.download = `3arboon-affiliate-${affiliate.code}-${template}.png`;
@@ -309,8 +309,8 @@ export default function AffiliatePortalPage() {
     `السلام عليكم، أطلب تحويل الأرباح المتاحة لحساب المسوّق ${affiliate?.code}. الرصيد المعتمد: ${money(approvedAmount)}.`
   );
   const adScripts = [
-    `اكتشفوا عربون، المنصة التي تسهّل عليكم العثور على أفضل الخدمات وحجزها بكل سهولة ✨\nاستخدموا رابط المسوّق الخاص بي: ${referralLink}`,
-    `مشروعك المفضل صار أقرب! تصفّحوا الخدمات واحجزوا موعدكم عبر منصة عربون.\nرابط التسجيل: ${referralLink}\nكود المسوّق: ${affiliate?.code || ''}`
+    `واتساب — عندك صالون، عيادة، أو مشروع خدمات وكتعاني من الزبناء اللي كيشدو موعد وماكيجيوش؟ مع منصة عربون نظّم حجوزاتك 24/7، أكد جدية زبائنك بالعربون المسبق، وتابع فريقك وأرباحك من لوحة تحكم وحدة. أنشئ متجرك مجاناً من هنا: ${referralLink}`,
+    `إنستغرام / تيك توك — أصحاب الصالونات والعيادات والاستوديوهات: واش المواعيد الملغاة والتغيب كينقصو من مداخيلكم؟ عربون كتعاونكم تدبّرو الحجوزات وتقللو التغيب بالتذكير التلقائي والعربون المسبق. سجّل مشروعك مجاناً عبر الرابط: ${referralLink}`
   ];
 
   if (!affiliate) {
