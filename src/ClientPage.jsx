@@ -790,7 +790,8 @@ export default function ClientPage({ onBack }) {
               ) : (
                 (bookingTab === 'upcoming' ? upcomingBookings : pastBookings).map((b) => {
                   const waUrl = getWhatsAppProviderUrl(b);
-                  const provSlug = b.providers ? b.providers.slug : null;
+                  const matchedProvider = offers.find((offer) => String(offer.id) === String(b.provider_id));
+                  const provSlug = b.providers?.slug || matchedProvider?.slug;
                   const bookingTime = new Date(`${b.booking_date}T${b.booking_time || '00:00'}`).getTime();
                   const isPast = bookingTime < Date.now() || ['rejected', 'cancelled'].includes(b.status);
                   const statusStyle = b.status === 'confirmed'
@@ -908,16 +909,21 @@ export default function ClientPage({ onBack }) {
                           </button>
                         )}
 
-                        {bookingTab === 'past' && provSlug && (
-                          <button
-                            type="button"
-                            onClick={() => { window.location.href = '/?p=' + provSlug; }}
-                            className="btn-modern-secondary"
-                            style={{ color: '#374151', borderColor: '#d1d5db', background: '#ffffff', padding: '9px 10px', fontSize: 12, borderRadius: 999 }}
-                          >
-                            إعادة الحجز
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          disabled={!provSlug}
+                          onClick={() => {
+                            if (!provSlug) return;
+                            const params = new URLSearchParams({ p: provSlug, rebook: '1' });
+                            if (b.service_id) params.set('service', b.service_id);
+                            if (b.staff_id) params.set('staff', b.staff_id);
+                            window.location.href = `/?${params.toString()}`;
+                          }}
+                          className="btn-modern-secondary"
+                          style={{ color: '#374151', borderColor: '#d1d5db', background: '#ffffff', padding: '9px 10px', fontSize: 12, borderRadius: 999 }}
+                        >
+                          إعادة الحجز ↻
+                        </button>
                       </div>
                       {canManageBooking && rescheduleId === b.id && (
                         <div style={{ marginTop: 10, padding: 12, background: 'rgba(148, 163, 184, 0.15)', border: '1px solid rgba(148, 163, 184, 0.28)', borderRadius: 14 }}>

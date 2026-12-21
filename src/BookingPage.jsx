@@ -22,8 +22,12 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const paymentList = (Array.isArray(provider.payment_methods) && provider.payment_methods.length > 0)
     ? provider.payment_methods
     : (provider.rib ? [{ bank: provider.bank_name || 'CIH Bank', account: provider.rib }] : []);
+  const bookingParams = new URLSearchParams(window.location.search);
+  const isRebook = bookingParams.get('rebook') === '1';
+  const rebookServiceId = bookingParams.get('service');
   const [serviceId, setServiceId] = useState(services && services.length > 0 ? services.at(0).id : '');
   const [viewMode, setViewMode] = useState('profile');
+  const [showRebookBanner, setShowRebookBanner] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const [failedGalleryImages, setFailedGalleryImages] = useState(() => new Set());
   const [currentStep, setCurrentStep] = useState('service');
@@ -47,6 +51,20 @@ export default function BookingPage({ provider = {}, services = [], reviews = []
   const [voiceSummary, setVoiceSummary] = useState('');
   const mediaRecorderRef = React.useRef(null);
   const audioChunksRef = React.useRef([]);
+
+  useEffect(() => {
+    if (!isRebook || !provider?.id || (rebookServiceId && services.length === 0)) return;
+    const hasRequestedService = rebookServiceId
+      ? services.some((service) => String(service.id) === String(rebookServiceId))
+      : true;
+    if (hasRequestedService && rebookServiceId) {
+      setServiceId(String(rebookServiceId));
+      setSelectedAddOns([]);
+    }
+    setCurrentStep(hasRequestedService ? 'datetime' : 'service');
+    setViewMode('wizard');
+    setShowRebookBanner(true);
+  }, [isRebook, provider?.id, rebookServiceId, services]);
 
   const handleToggleVoiceBooking = async () => {
     if (isListeningVoice && mediaRecorderRef.current) {
@@ -631,6 +649,7 @@ if (parsed.client_phone) {
     (selectedSrv ? ' لخدمة: ' + selectedSrv.title : '') +
     (date ? ' يوم ' + date : '') +
     (time ? ' الساعة ' + time : '');
+  const waitlistWaText = `مرحباً ${provider.business_name}، أرغب في الانضمام للائحة الانتظار ليوم ${date} لخدمة (${selectedSrv?.title || ''})${chosenStaffObj ? ` مع ${chosenStaffObj.name}` : ''} في حال توفر موعد شاغر.`;
 
   const copyAccount = (acc) => {
     navigator.clipboard.writeText(acc);
@@ -1848,6 +1867,7 @@ if (parsed.client_phone) {
 
       <div className="booking-wizard__layout">
         <main className="booking-wizard__main">
+          {showRebookBanner && <div role="status" style={{ padding: '11px 14px', margin: '0 0 16px', border: '1px solid var(--booking-border)', borderRadius: 14, background: 'var(--booking-soft)', color: 'var(--booking-text)', fontSize: 13 }}>تم تجهيز تفضيلاتك السابقة — اختر التاريخ والوقت الجديد فقط</div>}
           {msg && currentStep !== 'confirm' && <div className="booking-wizard__inline-error" role="status">{msg}</div>}
 
           {currentStep === 'service' && (
@@ -1918,6 +1938,20 @@ if (parsed.client_phone) {
                 {timeNotice && <div className="booking-wizard__inline-error" role="status" style={{ marginTop: 12 }}>{timeNotice.text}{timeNotice.suggested && <button type="button" className="btn-modern-secondary" style={{ marginInlineStart: 10 }} onClick={() => { const [hour, minute] = timeNotice.suggested.split(':'); handleDropdownTimeChange(hour, minute); }}>أقرب وقت: {timeNotice.suggested}</button>}</div>}
                 {time && <p role="status" style={{ margin: '12px 0 0', color: 'var(--booking-muted)' }}>الموعد المحدد: {date} · {time}</p>}
               </div>
+              {date && !checkingSlots && !isSelectedDateClosed && (
+                <div className="booking-wizard__card" style={{ marginTop: 12, padding: 16 }}>
+                  <strong style={{ display: 'block', marginBottom: 10 }}>لم تجد التوقيت المناسب في هذا اليوم؟</strong>
+                  <button
+                    type="button"
+                    className="btn-modern-secondary"
+                    disabled={!providerWaPhone}
+                    onClick={() => window.open(buildWhatsAppUrl(waitlistWaText), '_blank', 'noopener,noreferrer')}
+                    style={{ borderRadius: 999 }}
+                  >
+                    انضم للائحة الانتظار (إشعار عبر واتساب)
+                  </button>
+                </div>
+              )}
               <button type="button" className="btn-modern-secondary" style={{ marginTop: 12, borderRadius: 999 }} onClick={() => setShowCustomTime((shown) => !shown)} aria-expanded={showCustomTime}>{showCustomTime ? 'إخفاء اختيار وقت آخر' : 'اختيار وقت آخر'}</button>
               {showCustomTime && <div style={{ display: 'flex', gap: 10, marginTop: 10 }}><label className="booking-wizard__field" style={{ flex: 1 }}>الساعة<select className="input-modern" value={selectedHour} onChange={(event) => handleDropdownTimeChange(event.target.value, selectedMinute)}><option value="">--</option>{hourOptions.map((hour) => <option key={hour} value={hour}>{hour}</option>)}</select></label><label className="booking-wizard__field" style={{ flex: 1 }}>الدقيقة<select className="input-modern" value={selectedMinute} disabled={!selectedHour} onChange={(event) => handleDropdownTimeChange(selectedHour, event.target.value)}>{minuteOptions.map((minute) => <option key={minute} value={minute}>{minute}</option>)}</select></label></div>}
             </section>
