@@ -2263,33 +2263,41 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                                           event.currentTarget.click();
                                         }
                                       }}
-                                      style={{
+                                                                           style={{
                                         position: 'absolute',
                                         left: '4px',
                                         right: '4px',
                                         width: 'auto',
                                         top: `${((startMinutes - 8 * 60) / 60) * 76}px`,
-                                        height: `${Math.max(66, (duration / 60) * 76)}px`,
+                                        minHeight: `${Math.max(72, (duration / 60) * 76)}px`,
                                         background: color.background,
                                         border: `1px solid ${color.border}`,
-                                        borderInlineStart: '4px solid #0284c7',
+                                        borderRight: `4px solid ${color.border}`,
                                         borderRadius: '10px',
                                         padding: '6px 8px',
-                                        overflow: 'hidden',
                                         cursor: 'pointer',
                                         display: 'flex',
                                         flexDirection: 'column',
                                         justifyContent: 'center',
                                         alignItems: 'center',
                                         textAlign: 'center',
-                                        gap: '2px'
+                                        direction: 'rtl',
+                                        gap: '3px',
+                                        zIndex: 2
                                       }}
                                       aria-label={`${booking.client_name || 'عميل'}، ${booking.booking_time} إلى ${endTime}، ${srvTitle}`}
                                     >
-                                      <small className="timeline-booking-time" style={{ color: '#0369a1', fontSize: '11px', fontWeight: 700 }}>{booking.booking_time} - {endTime}{checkedIn && <span className="timeline-checkin-badge">✓</span>}</small>
-                                      <strong style={{ color: '#0f172a', fontSize: '13px', fontWeight: 800, lineHeight: 1.2, textAlign: 'center' }}>{booking.client_name || 'عميل'}</strong>
-                                      <span style={{ color: '#334155', fontSize: '13px', fontWeight: 800, textAlign: 'center' }}>{srvTitle}</span>
+                                      <div className="timeline-booking-time" style={{ color: '#0369a1', fontSize: '11px', fontWeight: 800, lineHeight: 1.2, direction: 'ltr' }}>
+                                        {booking.booking_time} - {endTime} {checkedIn ? '✓' : ''}
+                                      </div>
+                                      <div style={{ color: '#0f172a', fontSize: '13.5px', fontWeight: 900, lineHeight: 1.2 }}>
+                                        {booking.client_name || 'عميل'}
+                                      </div>
+                                      <div style={{ color: '#334155', fontSize: '11.5px', fontWeight: 700, lineHeight: 1.2 }}>
+                                        {srvTitle}
+                                      </div>
                                     </div>
+
                                   );
                                 })}
                               </div>
