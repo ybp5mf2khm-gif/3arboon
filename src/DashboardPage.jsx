@@ -1750,7 +1750,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         </nav>
 
         <main className="dashboard-workspace">
-          {(isMissingRib || isMissingPhone) && (
+          {(isMissingRib || isMissingPhone) && activeSection !== 'settings' && (
+
             <div
               className="profile-completion-banner"
               role="status"
