@@ -468,6 +468,16 @@ export default function ClientPage({ onBack }) {
       const bTime = new Date(`${b.booking_date}T${b.booking_time || '00:00'}`).getTime();
       return bTime - aTime;
     });
+    const seenRebookKeys = new Set();
+    const recentRebookItems = orderedBookings
+      .filter((booking) => booking.status !== 'rejected')
+      .filter((booking) => {
+        const key = `${booking.provider_id}-${booking.service_id}-${booking.staff_id || ''}`;
+        if (seenRebookKeys.has(key)) return false;
+        seenRebookKeys.add(key);
+        return true;
+      })
+      .slice(0, 4);
     const upcomingBookings = orderedBookings.filter((booking) => {
       const bookingTime = new Date(`${booking.booking_date}T${booking.booking_time || '00:00'}`).getTime();
       return bookingTime >= Date.now() && !['rejected', 'cancelled'].includes(booking.status);
@@ -628,6 +638,111 @@ export default function ClientPage({ onBack }) {
           </div>
           {activeTab === 'offers' ? (
             <div>
+              {authUser && recentRebookItems.length > 0 && (
+                <section aria-label="حجوزاتك الأخيرة">
+                  <h3 style={{ margin: '0 0 12px', fontSize: 15, fontWeight: 900, color: 'var(--text)' }}>
+                    حجوزاتك الأخيرة • احجز مجدداً بنقرة واحدة
+                  </h3>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                      gap: 12,
+                      marginBottom: 22,
+                      overflowX: 'auto'
+                    }}
+                  >
+                    {recentRebookItems.map((booking) => {
+                      const providerOffer = offers.find((offer) => String(offer.id) === String(booking.provider_id));
+                      const providerName = booking.providers?.business_name || providerOffer?.business_name || 'مشروع';
+                      const firstLetter = String(providerName).trim().charAt(0) || 'ع';
+                      const service = providerOffer?.services?.find((item) => String(item.id) === String(booking.service_id));
+                      const providerSlug = booking.providers?.slug || providerOffer?.slug;
+
+                      return (
+                        <article
+                          key={`${booking.provider_id}-${booking.service_id}-${booking.staff_id || ''}`}
+                          className="card-modern"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 10,
+                            minWidth: 0,
+                            padding: 12,
+                            border: '1px solid var(--border)',
+                            borderRadius: 16,
+                            background: 'var(--surface)',
+                            color: 'var(--text)'
+                          }}
+                        >
+                          {providerOffer?.logo_url ? (
+                            <img
+                              src={providerOffer.logo_url}
+                              alt=""
+                              loading="lazy"
+                              style={{ width: 38, height: 38, flexShrink: 0, borderRadius: '50%', objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                width: 38,
+                                height: 38,
+                                flexShrink: 0,
+                                borderRadius: '50%',
+                                background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
+                                color: '#ffffff',
+                                fontWeight: 900
+                              }}
+                            >
+                              {firstLetter}
+                            </span>
+                          )}
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>
+                              {providerName}
+                            </strong>
+                            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 3, color: 'var(--muted)', fontSize: 12 }}>
+                              {booking.services?.title || booking.service_title || service?.title || 'الخدمة'}
+                              {booking.staff_name && ` · ${booking.staff_name}`}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const params = new URLSearchParams({
+                                p: providerSlug || '',
+                                rebook: '1',
+                                service: booking.service_id || ''
+                              });
+                              if (booking.staff_id) params.set('staff', booking.staff_id);
+                              window.location.href = `/?${params.toString()}`;
+                            }}
+                            style={{
+                              flexShrink: 0,
+                              border: 'none',
+                              background: '#4f46e5',
+                              color: '#ffffff',
+                              borderRadius: '999px',
+                              padding: '6px 12px',
+                              fontSize: 11.5,
+                              fontWeight: 800,
+                              whiteSpace: 'nowrap',
+                              cursor: 'pointer',
+                              fontFamily: 'inherit'
+                            }}
+                          >
+                            إعادة الحجز ↻
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
               {offers.length > 0 && (
                 <div style={{ background: '#f8faff', border: '1px solid #e0e7ff', borderRadius: 16, padding: 14, marginBottom: 20 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 800, color: '#312e81', marginBottom: 8 }}>
