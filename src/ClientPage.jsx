@@ -761,7 +761,7 @@ export default function ClientPage({ onBack }) {
                       type="submit"
                       disabled={searchingOffers}
                       className="btn-modern-primary"
-                      style={{ padding: '0 14px', borderRadius: 11, fontSize: 12.5, whiteSpace: 'nowrap', background: '#10b981', color: '#ffffff' }}
+                      style={{ padding: '0 14px', borderRadius: 11, fontSize: 12.5, whiteSpace: 'nowrap', background: '#4f46e5', color: '#ffffff', border: '1px solid #4f46e5' }}
                     >
                       {searchingOffers ? 'جاري...' : 'رشّح لي'}
                     </button>
