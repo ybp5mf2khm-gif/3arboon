@@ -4992,3 +4992,12 @@ nav[aria-label='التنقل السريع'] button {
     padding: 10px !important;
   }
 }
+
+.timeline-booking-card,
+.timeline-booking-card * {
+  color: #0f172a !important;
+}
+
+.timeline-booking-card .timeline-booking-time {
+  color: #0369a1 !important;
+}

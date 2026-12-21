@@ -2255,7 +2255,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                                       role="button"
                                       tabIndex={0}
                                       key={booking.id}
-                                      className="timeline-booking-block"
+                                      className="timeline-booking-block timeline-booking-card"
                                       onClick={() => setSelectedTimelineBooking(booking)}
                                       onKeyDown={(event) => {
                                         if (event.key === 'Enter' || event.key === ' ') {
@@ -2286,9 +2286,9 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                                       }}
                                       aria-label={`${booking.client_name || 'عميل'}، ${booking.booking_time} إلى ${endTime}، ${srvTitle}`}
                                     >
-                                      <small style={{ color: '#0369a1', fontSize: '11px', fontWeight: 700 }}>{booking.booking_time} - {endTime}{checkedIn && <span className="timeline-checkin-badge">✓</span>}</small>
-                                      <strong style={{ color: '#0f172a', fontSize: '13px', fontWeight: 900, lineHeight: 1.2 }}>{booking.client_name || 'عميل'}</strong>
-                                      <span style={{ color: '#334155', fontSize: '11px', fontWeight: 600 }}>{srvTitle}</span>
+                                      <small className="timeline-booking-time" style={{ color: '#0369a1', fontSize: '11px', fontWeight: 700 }}>{booking.booking_time} - {endTime}{checkedIn && <span className="timeline-checkin-badge">✓</span>}</small>
+                                      <strong style={{ color: '#0f172a', fontSize: '13px', fontWeight: 800, lineHeight: 1.2, textAlign: 'center' }}>{booking.client_name || 'عميل'}</strong>
+                                      <span style={{ color: '#334155', fontSize: '13px', fontWeight: 800, textAlign: 'center' }}>{srvTitle}</span>
                                     </div>
                                   );
                                 })}
