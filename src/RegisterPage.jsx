@@ -1,69 +1,296 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabaseClient';
+
+const service = (title, total_price, deposit_amount, duration_minutes) => ({
+  title,
+  total_price,
+  deposit_amount,
+  duration_minutes
+});
+
+const BUSINESS_TEMPLATES = {
+  'صالون حلاقة رجالية': {
+    bio: (name) => `${name} فضاء متخصص في الحلاقة الرجالية والعناية بالمظهر، بخدمات احترافية وأجواء مريحة.`,
+    intakeQuestion: 'هل لديك تفضيل معين لقصة الشعر أو طريقة الحلاقة؟',
+    services: [service('حلاقة شعر رجالية', 50, 15, 30), service('حلاقة اللحية', 30, 10, 20), service('حلاقة شعر ولحية', 70, 20, 45)]
+  },
+  'صالون تجميل وحلاقة نسائية': {
+    bio: (name) => `${name} صالون للعناية بالجمال والشعر، يقدم خدمات تصفيف وعناية تناسب إطلالتك.`,
+    intakeQuestion: 'ما طول شعرك ونوع التسريحة التي ترغبين بها؟',
+    services: [service('قص وتصفيف الشعر', 120, 35, 60), service('صباغة الشعر', 350, 100, 150), service('سشوار وتصفيف', 80, 25, 45)]
+  },
+  'مركز عناية بالبشرة وتجميل طبي': {
+    bio: (name) => `${name} مركز للعناية بالبشرة والتجميل، يقدم جلسات مخصصة بإشراف مختصين.`,
+    intakeQuestion: 'ما نوع بشرتك، وهل لديك حساسية أو علاج جلدي حالي؟',
+    services: [service('تنظيف عميق للبشرة', 300, 90, 60), service('جلسة ترطيب ونضارة', 250, 75, 45), service('استشارة عناية بالبشرة', 150, 45, 30)]
+  },
+  'صالون أظافر ورموش ومكياج': {
+    bio: (name) => `${name} وجهتك للعناية بالأظافر والرموش والمكياج بإطلالات أنيقة ولمسات احترافية.`,
+    intakeQuestion: 'هل لديك حساسية من منتجات الأظافر أو مستحضرات التجميل؟',
+    services: [service('مانيكير وباديكير', 150, 45, 60), service('تركيب رموش', 250, 75, 75), service('مكياج مناسبات', 400, 120, 90)]
+  },
+  'حمام مغربي وسبا وتدليك': {
+    bio: (name) => `${name} مساحة للاسترخاء والعناية بالجسم، تجمع بين الحمام المغربي وجلسات السبا والتدليك.`,
+    intakeQuestion: 'هل توجد حساسية جلدية أو مناطق تفضل تجنبها أثناء الجلسة؟',
+    services: [service('حمام مغربي تقليدي', 180, 55, 75), service('تدليك استرخائي', 300, 90, 60), service('حمام مغربي وسبا', 350, 105, 120)]
+  },
+  'عيادة طب عام أو تخصصي': {
+    bio: (name) => `${name} عيادة طبية توفر الاستشارات والفحوصات الأولية ومتابعة الحالة الصحية.`,
+    intakeQuestion: 'ما سبب الزيارة، وهل لديك أعراض أو أدوية حالية تود إبلاغ الطبيب بها؟',
+    services: [service('استشارة طبية أولية', 200, 60, 30), service('زيارة متابعة', 120, 40, 20), service('فحص طبي شامل', 450, 135, 60)]
+  },
+  'عيادة طب الأسنان': {
+    bio: (name) => `${name} عيادة لطب الأسنان والعناية بصحة الفم، مع خدمات علاجية ووقائية.`,
+    intakeQuestion: 'ما المشكلة التي ترغب في فحصها، وهل لديك حساسية من أدوية أو تخدير؟',
+    services: [service('فحص واستشارة الأسنان', 150, 45, 30), service('تنظيف وتلميع الأسنان', 400, 120, 45), service('حشو سن بسيط', 500, 150, 60)]
+  },
+  'مركز ترويض طبي وعلاج فيزيائي': {
+    bio: (name) => `${name} مركز للعلاج الفيزيائي والترويض الطبي، يساعد على استعادة الحركة وتحسين الراحة.`,
+    intakeQuestion: 'ما موضع الألم أو الإصابة، وهل لديك تقرير طبي أو توصية علاجية؟',
+    services: [service('جلسة علاج فيزيائي', 250, 75, 45), service('جلسة ترويض طبي', 200, 60, 40), service('تقييم حركي أولي', 150, 45, 30)]
+  },
+  'عيادة تغذية وحمية': {
+    bio: (name) => `${name} عيادة للتغذية الصحية وتصميم خطط غذائية تراعي أهدافك واحتياجاتك.`,
+    intakeQuestion: 'ما هدفك الغذائي، وهل لديك حساسية أو حالة صحية مؤثرة؟',
+    services: [service('استشارة تغذية أولى', 250, 75, 45), service('متابعة غذائية', 150, 45, 30), service('قياس وتحليل مكونات الجسم', 100, 30, 20)]
+  },
+  'مختبر تحاليل طبية أو مركز أشعة': {
+    bio: (name) => `${name} مختبر ومركز فحوصات يقدم خدمات التحاليل الطبية والتصوير التشخيصي.`,
+    intakeQuestion: 'ما نوع الفحص المطلوب، وهل توجد تعليمات تحضير أو إحالة طبية؟',
+    services: [service('سحب عينة دم', 80, 25, 15), service('تحاليل مخبرية أساسية', 250, 75, 20), service('استشارة نتائج الفحوصات', 120, 40, 20)]
+  },
+  'قاعة رياضية أو تدريب شخصي': {
+    bio: (name) => `${name} فضاء للتدريب واللياقة البدنية، مع حصص وتجهيزات تناسب مختلف مستويات النشاط.`,
+    intakeQuestion: 'ما هدفك الرياضي ومستوى لياقتك الحالي؟ وهل توجد إصابة ينبغي مراعاتها؟',
+    services: [service('حصة تدريب شخصي', 200, 60, 60), service('حصة لياقة جماعية', 80, 25, 60), service('تقييم لياقة ووضع خطة', 250, 75, 45)]
+  },
+  'ملاعب القرب (بادل، كرة قدم، تنس)': {
+    bio: (name) => `${name} ملاعب مجهزة لحجز حصص رياضية ممتعة للعب الفردي والجماعي.`,
+    intakeQuestion: 'ما نوع الملعب والوقت المفضل، وكم عدد اللاعبين؟',
+    services: [service('حجز ملعب لمدة ساعة', 200, 60, 60), service('حجز ملعب لمدة 90 دقيقة', 280, 85, 90), service('حصة تدريب مع مدرب', 300, 90, 60)]
+  },
+  'نادي يوغا وبيلاتس': {
+    bio: (name) => `${name} نادٍ لحصص اليوغا والبيلاتس التي تدعم التوازن والمرونة والراحة.`,
+    intakeQuestion: 'هل سبق لك ممارسة اليوغا أو البيلاتس؟ وهل توجد إصابة أو حركة ينبغي تجنبها؟',
+    services: [service('حصة يوغا جماعية', 100, 30, 60), service('حصة بيلاتس جماعية', 120, 35, 60), service('جلسة خاصة فردية', 250, 75, 60)]
+  },
+  'مكتب محاماة أو موثق': {
+    bio: (name) => `${name} مكتب للمواكبة القانونية وتقديم الاستشارات وإجراءات التوثيق.`,
+    intakeQuestion: 'ما موضوع الاستشارة، وهل لديك وثائق أو مواعيد قانونية قريبة؟',
+    services: [service('استشارة قانونية أولية', 400, 120, 45), service('مراجعة وثائق قانونية', 600, 180, 60), service('جلسة مواكبة قانونية', 800, 240, 60)]
+  },
+  'مكتب محاسبة واستشارات ضريبية': {
+    bio: (name) => `${name} مكتب للمحاسبة والتدبير المالي والاستشارات المتعلقة بالضرائب والمقاولات.`,
+    intakeQuestion: 'ما نوع نشاطك أو الخدمة المحاسبية المطلوبة، وهل تتوفر على الوثائق الأساسية؟',
+    services: [service('استشارة محاسبية', 350, 105, 45), service('مراجعة وضعية ضريبية', 600, 180, 60), service('مواكبة مسك الحسابات', 900, 270, 90)]
+  },
+  'مكتب استشارات هندسية أو عقارية': {
+    bio: (name) => `${name} مكتب للاستشارات الهندسية والعقارية ودراسة المشاريع والحلول المناسبة لها.`,
+    intakeQuestion: 'ما نوع المشروع وموقعه، وهل تتوفر على تصميم أو وثائق مرتبطة به؟',
+    services: [service('استشارة هندسية أولية', 500, 150, 45), service('استشارة عقارية', 400, 120, 45), service('زيارة ومعاينة ميدانية', 1000, 300, 90)]
+  },
+  'مركز غسل وتلميع السيارات': {
+    bio: (name) => `${name} مركز للعناية بالسيارات وغسلها وتلميعها باستخدام تجهيزات ومنتجات مناسبة.`,
+    intakeQuestion: 'ما نوع سيارتك، وما الخدمة أو مستوى التنظيف الذي تحتاجه؟',
+    services: [service('غسل خارجي وداخلي', 100, 30, 45), service('تلميع الهيكل الخارجي', 350, 105, 120), service('تنظيف داخلي عميق', 300, 90, 90)]
+  },
+  'ورشة صيانة وإصلاح السيارات': {
+    bio: (name) => `${name} ورشة لصيانة السيارات وتشخيص الأعطال وإجراء الإصلاحات الدورية.`,
+    intakeQuestion: 'ما نوع السيارة وسنة الصنع، وما الأعراض أو العطل الذي لاحظته؟',
+    services: [service('فحص وتشخيص أولي', 150, 45, 30), service('تغيير الزيت والفلاتر', 350, 105, 45), service('فحص وصيانة دورية', 500, 150, 60)]
+  },
+  'مدرسة تعليم السياقة': {
+    bio: (name) => `${name} مدرسة لتعليم السياقة ومرافقة المتدربين خلال حصص التدريب والاستعداد للامتحان.`,
+    intakeQuestion: 'هل تسجل لأول مرة أم ترغب في حصص إضافية؟ وما نوع رخصة السياقة المطلوبة؟',
+    services: [service('حصة تدريب سياقة', 150, 45, 60), service('باقة 5 حصص تدريبية', 650, 195, 300), service('حصة تحضير للامتحان', 200, 60, 60)]
+  },
+  'استوديو تصوير فوتوغرافي وفيديو': {
+    bio: (name) => `${name} استوديو للتصوير الفوتوغرافي والفيديو، يوثق لحظاتك ومناسباتك بإبداع واحترافية.`,
+    intakeQuestion: 'ما نوع التصوير والمناسبة، وكم عدد الأشخاص أو الصور المطلوبة؟',
+    services: [service('جلسة تصوير شخصية', 500, 150, 60), service('تصوير مناسبة', 1500, 450, 180), service('تصوير منتج تجاري', 700, 210, 90)]
+  },
+  'مركز تكوين ولغات ودروس دعم': {
+    bio: (name) => `${name} مركز للتكوين واللغات والدعم الدراسي، يقدم برامج تعليمية تناسب أهداف المتعلمين.`,
+    intakeQuestion: 'ما المادة أو اللغة المطلوبة، وما المستوى والهدف التعليمي؟',
+    services: [service('حصة دعم فردية', 120, 35, 60), service('حصة لغة جماعية', 80, 25, 60), service('اختبار تحديد المستوى', 100, 30, 30)]
+  },
+  'عيادة بيطرية أو عناية بالحيوانات': {
+    bio: (name) => `${name} عيادة وخدمات للعناية بالحيوانات الأليفة وصحتها وراحتها.`,
+    intakeQuestion: 'ما نوع الحيوان وعمره، وما سبب الزيارة أو الخدمة المطلوبة؟',
+    services: [service('فحص بيطري أولي', 180, 55, 30), service('تلقيح حيوان أليف', 250, 75, 30), service('استحمام وعناية بالحيوان', 200, 60, 60)]
+  },
+  'خدمات صيانة منزلية وتنظيف': {
+    bio: (name) => `${name} لخدمات الصيانة المنزلية والتنظيف، مع حلول عملية للعناية بالمنزل.`,
+    intakeQuestion: 'ما نوع الخدمة المطلوبة، وما مساحة المكان أو تفاصيل العطل؟',
+    services: [service('تنظيف منزل أساسي', 300, 90, 120), service('صيانة منزلية أولية', 200, 60, 60), service('تنظيف عميق', 600, 180, 240)]
+  }
+};
+
+const BUSINESS_CATEGORIES = [
+  {
+    label: 'الجمال والعناية الشخصية',
+    types: ['صالون حلاقة رجالية', 'صالون تجميل وحلاقة نسائية', 'مركز عناية بالبشرة وتجميل طبي', 'صالون أظافر ورموش ومكياج', 'حمام مغربي وسبا وتدليك']
+  },
+  {
+    label: 'الصحة والعيادات الطبية',
+    types: ['عيادة طب عام أو تخصصي', 'عيادة طب الأسنان', 'مركز ترويض طبي وعلاج فيزيائي', 'عيادة تغذية وحمية', 'مختبر تحاليل طبية أو مركز أشعة']
+  },
+  {
+    label: 'الرياضة واللياقة',
+    types: ['قاعة رياضية أو تدريب شخصي', 'ملاعب القرب (بادل، كرة قدم، تنس)', 'نادي يوغا وبيلاتس']
+  },
+  {
+    label: 'الخدمات المهنية والاستشارات',
+    types: ['مكتب محاماة أو موثق', 'مكتب محاسبة واستشارات ضريبية', 'مكتب استشارات هندسية أو عقارية']
+  },
+  {
+    label: 'السيارات والنقل',
+    types: ['مركز غسل وتلميع السيارات', 'ورشة صيانة وإصلاح السيارات', 'مدرسة تعليم السياقة']
+  },
+  {
+    label: 'التعليم والتصوير',
+    types: ['استوديو تصوير فوتوغرافي وفيديو', 'مركز تكوين ولغات ودروس دعم']
+  },
+  {
+    label: 'الحيوانات الأليفة والخدمات المنزلية',
+    types: ['عيادة بيطرية أو عناية بالحيوانات', 'خدمات صيانة منزلية وتنظيف']
+  }
+];
+
+const ARABIC_SLUG_CHARS = {
+  ا: 'a', أ: 'a', إ: 'i', آ: 'a', ٱ: 'a', ب: 'b', ت: 't', ث: 'th', ج: 'j', ح: 'h', خ: 'kh',
+  د: 'd', ذ: 'dh', ر: 'r', ز: 'z', س: 's', ش: 'sh', ص: 's', ض: 'd', ط: 't', ظ: 'z',
+  ع: 'a', غ: 'gh', ف: 'f', ق: 'q', ك: 'k', ل: 'l', م: 'm', ن: 'n', ه: 'h', و: 'w',
+  ي: 'y', ى: 'a', ة: 'a', ء: '', ئ: 'y', ؤ: 'w', 'لا': 'la'
+};
+
+const createSlug = (value) => {
+  if (!value.trim()) return '';
+  const transliterated = Array.from(value.normalize('NFKD'))
+    .map((character) => ARABIC_SLUG_CHARS[character] ?? character)
+    .join('')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (transliterated) return transliterated;
+  const nameHash = Array.from(value).reduce((hash, character) => ((hash * 31) + character.charCodeAt(0)) >>> 0, 7);
+  return `store-${nameHash.toString(36)}`;
+};
+
+const parseSuggestedServices = (data) => {
+  let result = data?.services ?? data?.result ?? data;
+  if (typeof result === 'string') {
+    const cleanJson = result.replace(/```json|```/gi, '').trim();
+    result = JSON.parse(cleanJson);
+  }
+  if (!Array.isArray(result)) return [];
+  return result.flatMap((item) => {
+    const title = typeof item?.title === 'string' ? item.title.trim() : '';
+    const totalPrice = Number(item?.total_price);
+    const depositAmount = Number(item?.deposit_amount);
+    const durationMinutes = Number(item?.duration_minutes);
+    if (!title || !Number.isFinite(totalPrice) || totalPrice < 0 ||
+      !Number.isFinite(depositAmount) || depositAmount < 0 ||
+      !Number.isInteger(durationMinutes) || durationMinutes < 1) return [];
+    return [service(title, totalPrice, depositAmount, durationMinutes)];
+  });
+};
 
 export default function RegisterPage({ onCancel }) {
   const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [bizName, setBizName] = useState('');
+  const [businessName, setBusinessName] = useState('');
+  const [businessType, setBusinessType] = useState('');
   const [city, setCity] = useState('');
   const [slug, setSlug] = useState('');
-
-  const [logoFile, setLogoFile] = useState(null);
-  const [logoPreview, setLogoPreview] = useState('');
-  const [googleMapsUrl, setGoogleMapsUrl] = useState('');
-  const [locating, setLocating] = useState(false);
   const [bio, setBio] = useState('');
-
-  const [bankName, setBankName] = useState('CIH Bank');
-  const [rib, setRib] = useState('');
+  const [intakeQuestion, setIntakeQuestion] = useState('');
   const [password, setPassword] = useState('');
-  const [srvTitle, setSrvTitle] = useState('');
-  const [totalPrice, setTotalPrice] = useState('');
-  const [deposit, setDeposit] = useState('');
+  const [starterServices, setStarterServices] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const servicesEdited = useRef(false);
 
-  const cleanSlugPreview = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
-
-  const handleSelectLogo = (e) => {
-    const file = e.target.files ? e.target.files.item(0) : null;
-    if (!file) return;
-    setLogoFile(file);
-    setLogoPreview(URL.createObjectURL(file));
-  };
-
-  const handleGenerateGpsLink = () => {
-    if (!navigator.geolocation) {
-      return alert('متصفحك لا يدعم تحديد الموقع التلقائي');
+  useEffect(() => {
+    const template = BUSINESS_TEMPLATES[businessType];
+    if (!template) {
+      setBio('');
+      setIntakeQuestion('');
+      return;
     }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLocating(false);
-        const lat = Number(position.coords.latitude).toFixed(6);
-        const lng = Number(position.coords.longitude).toFixed(6);
-        const domain = ['www', 'google', 'com'].join('.');
-        const u = new URL(`https://${domain}/maps`);
-        u.searchParams.set('q', `${lat},${lng}`);
-        setGoogleMapsUrl(u.toString());
-        alert('تم تحديد موقعك وإنشاء الرابط بنجاح');
-      },
-      () => {
-        setLocating(false);
-        alert('يرجى تفعيل GPS في الهاتف والسماح للمتصفح بالوصول للموقع.');
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  };
-  const handleRegister = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    const cleanSlug = cleanSlugPreview;
-    const cleanEmail = email.trim().toLowerCase();
-    let userId;
+    const name = businessName.trim();
+    setBio(template.bio(name || 'مشروعك'));
+    setIntakeQuestion(template.intakeQuestion);
+  }, [businessType, businessName]);
 
-    if (!cleanSlug) {
-      alert('المرجو كتابة رابط مختصر صحيح بالحروف الإنجليزية');
+  useEffect(() => {
+    if (!businessType || !businessName.trim()) return undefined;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke('ai-assistant', {
+          body: {
+            action: 'suggest_services',
+            businessCategory: `${businessType} - ${businessName.trim()}`
+          }
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        const suggestedServices = parseSuggestedServices(data);
+        if (active && !servicesEdited.current && suggestedServices.length > 0) {
+          setStarterServices(suggestedServices);
+        }
+      } catch (error) {
+        if (active) console.warn('تعذر تحسين الخدمات المقترحة تلقائياً:', error);
+      }
+    }, 900);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [businessType, businessName]);
+
+  const handleBusinessTypeChange = (event) => {
+    const nextType = event.target.value;
+    setBusinessType(nextType);
+    setStarterServices(BUSINESS_TEMPLATES[nextType]?.services.map((item) => ({ ...item })) || []);
+    servicesEdited.current = false;
+  };
+
+  const updateService = (index, field, value) => {
+    servicesEdited.current = true;
+    setStarterServices((current) => current.map((item, itemIndex) => (
+      itemIndex === index ? { ...item, [field]: value } : item
+    )));
+  };
+
+  const removeService = (index) => {
+    servicesEdited.current = true;
+    setStarterServices((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  const handleRegister = async (event) => {
+    event.preventDefault();
+    setLoading(true);
+    setErrorMessage('');
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanBusinessName = businessName.trim();
+    const cleanSlug = createSlug(cleanBusinessName);
+    if (!businessType || !BUSINESS_TEMPLATES[businessType]) {
+      setErrorMessage('يرجى اختيار فئة نشاط المشروع.');
+      setLoading(false);
+      return;
+    }
+    if (!starterServices.every((item) => (
+      item.title.trim() &&
+      Number.isFinite(Number(item.total_price)) && Number(item.total_price) >= 0 &&
+      Number.isFinite(Number(item.deposit_amount)) && Number(item.deposit_amount) >= 0 &&
+      Number.isInteger(Number(item.duration_minutes)) && Number(item.duration_minutes) > 0
+    ))) {
+      setErrorMessage('يرجى التحقق من أسماء الخدمات وأسعارها ومددها.');
       setLoading(false);
       return;
     }
@@ -75,412 +302,238 @@ export default function RegisterPage({ onCancel }) {
         options: { emailRedirectTo: window.location.origin }
       });
 
-      if (!signUpError && signUpData.session) {
-        userId = signUpData.user.id;
-      } else {
+      let session = !signUpError ? signUpData.session : null;
+      let user = !signUpError ? signUpData.user : null;
+      if (!session) {
         const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
           password
         });
-        if (!signInError && signInData.session) {
-          userId = signInData.user.id;
-        } else if (signUpError) {
-          throw signUpError;
-        } else {
+        if (signInError || !signInData.session) {
+          if (signUpError) throw signUpError;
           throw new Error('إذا كان الحساب جديداً، أكّد بريدك الإلكتروني ثم أعد إرسال النموذج. إذا كان لديك حساب بالفعل، تحقق من كلمة المرور.');
         }
+        session = signInData.session;
+        user = signInData.user;
       }
-
-      const cleanRib = rib.trim();
-      const defaultHours = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
 
       const { data: existingProvider, error: lookupError } = await supabase
         .from('providers')
-        .select('id,user_id')
-        .eq('user_id', userId)
+        .select('id,email')
+        .eq('email', cleanEmail)
         .maybeSingle();
       if (lookupError) throw lookupError;
-      if (existingProvider) throw new Error('يوجد مشروع مرتبط بهذا الحساب بالفعل.');
-
-      const { data: linkedProvider, error: linkError } = await supabase
-        .from('providers')
-        .update({ user_id: userId })
-        .eq('email', cleanEmail)
-        .is('user_id', null)
-        .select('*')
-        .maybeSingle();
-      if (linkError) throw linkError;
-      if (linkedProvider) {
-        alert('مرحباً بعودتك! تم ربط مشروعك الحالي بحساب الدخول الآمن.');
-        if (onCancel) onCancel(linkedProvider);
+      if (existingProvider) {
+        if (onCancel) onCancel(existingProvider);
         return;
       }
 
-      let uploadedLogoUrl = null;
-      if (logoFile) {
-        const ext = logoFile.name.split('.').pop();
-        const fileName = 'logos/reg_' + Date.now() + '.' + ext;
-        const { error: upErr } = await supabase.storage.from('public-assets').upload(fileName, logoFile);
-        if (upErr) throw upErr;
-        const { data: urlData } = supabase.storage.from('public-assets').getPublicUrl(fileName);
-        uploadedLogoUrl = urlData.publicUrl;
-      }
-
-      const { data: prov, error: pErr } = await supabase
+      const { data: provider, error: providerError } = await supabase
         .from('providers')
         .insert([{
-          user_id: userId,
+          business_name: cleanBusinessName,
+          business_type: businessType,
+          slug: cleanSlug,
           owner_name: ownerName.trim(),
           email: cleanEmail,
           phone: phone.trim(),
-          business_name: bizName.trim(),
           city: city.trim(),
-          slug: cleanSlug,
-          logo_url: uploadedLogoUrl,
-          google_maps_url: googleMapsUrl.trim() || null,
           bio: bio.trim() || null,
-          bank_name: bankName,
-          rib: cleanRib,
-          payment_methods: [{ bank: bankName, account: cleanRib }],
-          working_hours: defaultHours,
-          is_active: false
+          intake_question: intakeQuestion.trim() || null
         }])
-        .select()
+        .select('id,slug,email,business_name,business_type,bio,intake_question')
         .single();
+      if (providerError) throw providerError;
 
-      if (pErr) {
-        throw new Error('هذا الرابط المختصر أو البريد الإلكتروني مستعمل مسبقاً: ' + pErr.message);
+      if (starterServices.length > 0) {
+        const servicesToInsert = starterServices.map((item) => ({
+          provider_id: provider.id,
+          title: item.title.trim(),
+          total_price: Number(item.total_price),
+          deposit_amount: Number(item.deposit_amount),
+          duration_minutes: Number(item.duration_minutes)
+        }));
+        const { error: servicesError } = await supabase.from('services').insert(servicesToInsert);
+        if (servicesError) throw servicesError;
       }
 
-      const { error: sErr } = await supabase.from('services').insert([{
-        provider_id: prov.id,
-        title: srvTitle.trim(),
-        total_price: Number(totalPrice),
-        deposit_amount: Number(deposit)
-      }]);
-
-      if (sErr) throw sErr;
-
-      alert('مرحباً ' + ownerName + '! تم استلام طلب تسجيل مشروعك بنجاح. سيتم تفعيل حسابك من طرف الإدارة قريباً.');
-      if (onCancel) onCancel(prov);
-    } catch (err) {
-      alert(err.message);
+      if (!user || !session) throw new Error('تم إنشاء المشروع، لكن تعذر التحقق من جلسة الدخول.');
+      alert(`مرحباً ${ownerName}! تم إنشاء مشروعك وخدماتك بنجاح.`);
+      if (onCancel) onCancel(provider);
+    } catch (error) {
+      setErrorMessage(error.message || 'تعذر إكمال التسجيل. يرجى المحاولة مرة أخرى.');
     } finally {
       setLoading(false);
     }
   };
+
   const pageFont = {
     fontFamily: "'Cairo', -apple-system, BlinkMacSystemFont, sans-serif",
     direction: 'rtl',
-    color: '#111827'
+    color: 'var(--text)'
   };
-
   const sectionCard = {
     background: 'var(--surface)',
     border: '1px solid var(--border)',
     borderRadius: 18,
-    padding: 18,
-    marginBottom: 16
+    padding: 16,
+    marginBottom: 14
   };
-
   const labelStyle = {
     display: 'block',
     fontWeight: 700,
     fontSize: 12.5,
     color: 'var(--text)',
-    marginBottom: 7
+    marginBottom: 6
   };
+  const inputStyle = { marginBottom: 12 };
 
   return (
-    <div className="register-page-shell">
-      <div className="card-modern register-page bg-white dark:bg-zinc-900 dark:border-zinc-800" style={{ ...pageFont, maxWidth: 760, margin: '0 auto', overflow: 'hidden' }}>
-      <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '26px 20px 22px', textAlign: 'center' }}>
-        <div style={{ position: 'absolute', top: -40, left: -40, width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 70%)', pointerEvents: 'none' }} />
-        <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#e0e7ff', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
-          انضم إلى منصة عربون
-        </span>
-        <h2 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 900 }}>تسجيل صاحب مشروع جديد</h2>
-        <p style={{ margin: 0, color: '#e0e7ff', fontSize: 13 }}>أنشئ صفحة الحجز الخاصة بمشروعك في دقيقة واحدة</p>
-      </div>
+    <div className="register-page-shell" style={{ paddingBottom: 112 }}>
+      <div className="card-modern register-page" style={{ ...pageFont, maxWidth: 760, margin: '0 auto', overflow: 'hidden' }}>
+        <header style={{ background: 'linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #6366f1 100%)', color: '#ffffff', padding: '22px 18px', textAlign: 'center' }}>
+          <span style={{ display: 'inline-block', background: 'rgba(255,255,255,0.16)', color: '#ffffff', padding: '4px 14px', borderRadius: 999, fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
+            تسجيل سريع لأصحاب المشاريع
+          </span>
+          <h1 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 900 }}>متجرك جاهز للإطلاق</h1>
+          <p style={{ margin: 0, color: '#ffffff', fontSize: 13 }}>اختر نشاطك وسنجهز وصفك وخدماتك تلقائياً</p>
+        </header>
 
-      <div style={{ padding: 20 }}>
-        <form onSubmit={handleRegister} autoComplete="off">
-          {/* القسم 1: بيانات صاحب المشروع */}
-          <div style={sectionCard}>
-            <div style={{ fontWeight: 800, fontSize: 14.5, color: 'var(--text)', marginBottom: 14 }}>
-              1. بيانات صاحب المشروع والمدينة
-            </div>
+        <div style={{ padding: 18 }}>
+          <form onSubmit={handleRegister} autoComplete="on">
+            <section style={sectionCard}>
+              <label style={labelStyle} htmlFor="register-business-name">اسم المشروع *</label>
+              <input
+                id="register-business-name"
+                type="text"
+                placeholder="مثال: صالون أمينة"
+                className="input-modern"
+                style={inputStyle}
+                value={businessName}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setBusinessName(value);
+                  setSlug(createSlug(value));
+                }}
+                required
+              />
 
-            <label style={labelStyle}>الاسم الكامل لصاحب المشروع *</label>
-            <input
-              type="text"
-              placeholder="مثال: أحمد العلوي"
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              value={ownerName}
-              onChange={(e) => setOwnerName(e.target.value)}
-              required
-            />
-
-            <label style={labelStyle}>البريد الإلكتروني (لتسجيل الدخول) *</label>
-            <input
-              type="email"
-              placeholder="example@gmail.com"
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-
-            <label style={labelStyle}>رقم الهاتف (واتساب) *</label>
-            <input
-              type="tel"
-              placeholder="06XXXXXXXX"
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              required
-            />
-
-            <label style={labelStyle}>اسم الصالون أو المشروع *</label>
-            <input
-              type="text"
-              placeholder="مثال: صالون أمينة"
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              value={bizName}
-              onChange={(e) => setBizName(e.target.value)}
-              required
-            />
-
-            <label style={labelStyle}>المدينة *</label>
-            <input
-              type="text"
-              list="arboon-register-cities"
-              placeholder="اختر أو اكتب مدينتك (مثال: مراكش، الدار البيضاء...)"
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              required
-            />
-            <datalist id="arboon-register-cities">
-              <option value="الدار البيضاء" />
-              <option value="الرباط" />
-              <option value="مراكش" />
-              <option value="طنجة" />
-              <option value="فاس" />
-              <option value="أكادير" />
-              <option value="مكناس" />
-              <option value="وجدة" />
-              <option value="القنيطرة" />
-              <option value="تطوان" />
-              <option value="سلا" />
-              <option value="المحمدية" />
-              <option value="الجديدة" />
-              <option value="بني ملال" />
-              <option value="الناظور" />
-              <option value="العيون" />
-              <option value="خريبكة" />
-              <option value="آسفي" />
-              <option value="تازة" />
-              <option value="الحسيمة" />
-            </datalist>
-
-            <label style={labelStyle}>الرابط المختصر (بالحروف الإنجليزية بدون فراغات) *</label>
-            <input
-              type="text"
-              placeholder="مثال: amina-salon"
-              className="input-modern"
-              style={{ background: '#ffffff', direction: 'ltr', textAlign: 'left', marginBottom: 6 }}
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              required
-            />
-            {cleanSlugPreview && (
-              <div style={{ fontSize: 11.5, color: '#4f46e5', background: '#eef2ff', border: '1px solid #c7d2fe', padding: '6px 10px', borderRadius: 9, direction: 'ltr', textAlign: 'left', fontFamily: 'monospace' }}>
-                {window.location.origin}/?p=<strong>{cleanSlugPreview}</strong>
-              </div>
-            )}
-          </div>
-          {/* القسم 2: اللوجو، الموقع، والمعلومات */}
-          <div style={sectionCard}>
-            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#111827', marginBottom: 14 }}>
-              2. هوية المحل والموقع (اختياري)
-            </div>
-
-            <div className="register-page__logo-row" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, background: '#ffffff', padding: 12, borderRadius: 14, border: '1px solid #cbd5e1' }}>
-              {logoPreview ? (
-                <img src={logoPreview} alt="Logo" className="register-page__logo-preview" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', border: '2px solid #4f46e5', flexShrink: 0 }} />
-              ) : (
-                <div className="register-page__logo-placeholder" style={{ width: 56, height: 56, borderRadius: 16, background: '#eef2ff', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>
-                  شعار
-                </div>
-              )}
-              <div style={{ flex: 1 }}>
-                <label className="upload-dropzone" htmlFor="register-logo-upload">
-                  <span className="upload-dropzone__icon" aria-hidden="true">↑</span>
-                  <span className="upload-dropzone__copy">
-                    <strong>صورة شعار المشروع</strong>
-                    <span>{logoFile ? logoFile.name : 'اضغط لاختيار صورة مناسبة'}</span>
-                  </span>
-                  <input
-                    id="register-logo-upload"
-                    className="upload-dropzone__input"
-                    type="file"
-                    accept="image/*"
-                    onChange={handleSelectLogo}
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <label style={{ ...labelStyle, marginBottom: 0 }}>رابط الموقع على الخريطة:</label>
-              <button
-                type="button"
-                onClick={handleGenerateGpsLink}
-                disabled={locating}
-                className="btn-modern-accent"
-                style={{ padding: '6px 12px', borderRadius: 9, fontSize: 11.5 }}
+              <label style={labelStyle} htmlFor="register-business-type">نوع النشاط *</label>
+              <select
+                id="register-business-type"
+                className="input-modern"
+                style={inputStyle}
+                value={businessType}
+                onChange={handleBusinessTypeChange}
+                required
               >
-                {locating ? 'جاري التحديد...' : 'تحديد موقعي عبر GPS'}
+                <option value="">اختر فئة نشاطك</option>
+                {BUSINESS_CATEGORIES.map((category) => (
+                  <optgroup label={category.label} key={category.label}>
+                    {category.types.map((type) => <option value={type} key={type}>{type}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+
+              <label style={labelStyle} htmlFor="register-city">المدينة *</label>
+              <input
+                id="register-city"
+                type="text"
+                placeholder="مثال: مراكش"
+                className="input-modern"
+                style={inputStyle}
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+                required
+              />
+
+              <div style={labelStyle}>رابط متجرك</div>
+              <div dir="ltr" style={{ background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 12, padding: '9px 12px', marginBottom: 4, color: 'var(--text)', fontSize: 13, overflowWrap: 'anywhere' }}>
+                {window.location.origin}/?p=<strong>{slug || 'store-name'}</strong>
+              </div>
+            </section>
+
+            <section style={sectionCard}>
+              <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 12 }}>بيانات صاحب المشروع</div>
+              <label style={labelStyle} htmlFor="register-owner">الاسم الكامل *</label>
+              <input id="register-owner" type="text" autoComplete="name" placeholder="الاسم الكامل" className="input-modern" style={inputStyle} value={ownerName} onChange={(event) => setOwnerName(event.target.value)} required />
+              <label style={labelStyle} htmlFor="register-email">البريد الإلكتروني *</label>
+              <input id="register-email" type="email" autoComplete="email" placeholder="name@example.com" className="input-modern" style={inputStyle} value={email} onChange={(event) => setEmail(event.target.value)} required />
+              <label style={labelStyle} htmlFor="register-phone">رقم الهاتف *</label>
+              <input id="register-phone" type="tel" autoComplete="tel" placeholder="06XXXXXXXX" className="input-modern" style={inputStyle} value={phone} onChange={(event) => setPhone(event.target.value)} required />
+              <label style={labelStyle} htmlFor="register-password">كلمة المرور (6 أحرف على الأقل) *</label>
+              <input id="register-password" type="password" autoComplete="new-password" minLength={6} placeholder="6 أحرف على الأقل" className="input-modern" style={{ ...inputStyle, marginBottom: 0 }} value={password} onChange={(event) => setPassword(event.target.value)} required />
+            </section>
+
+            {businessType && (
+              <section style={{ ...sectionCard, background: 'var(--surface-soft)' }} aria-label="معاينة المتجر">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+                  <strong style={{ fontSize: 15 }}>متجرك جاهز للإطلاق</strong>
+                  <span style={{ color: 'var(--muted)', fontSize: 11 }}>معاينة مباشرة</span>
+                </div>
+                <label style={labelStyle} htmlFor="register-bio">نبذة المتجر</label>
+                <textarea id="register-bio" rows={3} className="input-modern" style={{ resize: 'vertical', marginBottom: 12 }} value={bio} onChange={(event) => setBio(event.target.value)} />
+                <div style={{ color: 'var(--muted)', fontSize: 12, marginBottom: 12 }}>
+                  سؤال قبل الحجز: <span style={{ color: 'var(--text)' }}>{intakeQuestion}</span>
+                </div>
+
+                <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 8 }}>الخدمات الجاهزة ({starterServices.length})</div>
+                {starterServices.length === 0 && (
+                  <p style={{ color: 'var(--muted)', fontSize: 12, margin: '0 0 8px' }}>أزلت جميع الخدمات. يمكنك إنشاء المتجر بدون خدمات الآن.</p>
+                )}
+                {starterServices.map((item, index) => (
+                  <div key={`${businessType}-${index}`} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 10, marginBottom: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        aria-label={`اسم الخدمة ${index + 1}`}
+                        type="text"
+                        className="input-modern"
+                        style={{ flex: 1, minWidth: 0 }}
+                        value={item.title}
+                        onChange={(event) => updateService(index, 'title', event.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        className="btn-modern-secondary"
+                        aria-label={`حذف ${item.title}`}
+                        title="حذف الخدمة"
+                        onClick={() => removeService(index)}
+                        style={{ width: 38, minWidth: 38, padding: 0, fontSize: 20, lineHeight: 1 }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 8 }}>
+                      <label style={{ ...labelStyle, margin: 0, fontSize: 11 }}>
+                        السعر
+                        <input aria-label={`سعر الخدمة ${index + 1}`} type="number" min="0" step="1" className="input-modern" value={item.total_price} onChange={(event) => updateService(index, 'total_price', event.target.value)} required />
+                      </label>
+                      <label style={{ ...labelStyle, margin: 0, fontSize: 11 }}>
+                        العربون
+                        <input aria-label={`عربون الخدمة ${index + 1}`} type="number" min="0" step="1" className="input-modern" value={item.deposit_amount} onChange={(event) => updateService(index, 'deposit_amount', event.target.value)} required />
+                      </label>
+                      <label style={{ ...labelStyle, margin: 0, fontSize: 11 }}>
+                        المدة (دقيقة)
+                        <input aria-label={`مدة الخدمة ${index + 1}`} type="number" min="1" step="1" className="input-modern" value={item.duration_minutes} onChange={(event) => updateService(index, 'duration_minutes', event.target.value)} required />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {errorMessage && <p role="alert" style={{ color: '#b91c1c', fontSize: 13, margin: '0 0 12px' }}>{errorMessage}</p>}
+            <button type="submit" disabled={loading} className="btn-modern-primary" style={{ width: '100%', padding: 12, fontSize: 14 }}>
+              {loading ? 'جاري إنشاء متجرك...' : 'إنشاء متجري الآن'}
+            </button>
+            {onCancel && (
+              <button type="button" onClick={() => onCancel()} className="btn-modern-secondary" style={{ width: '100%', padding: 10, marginTop: 8, fontSize: 13 }}>
+                العودة
               </button>
-            </div>
-            <input
-              type="text"
-              placeholder="اضغط زر تحديد الموقع أو الصق رابط خرائط جوجل"
-              className="input-modern"
-              style={{ background: '#ffffff', direction: 'ltr', textAlign: 'left', marginBottom: 12 }}
-              value={googleMapsUrl}
-              onChange={(e) => setGoogleMapsUrl(e.target.value)}
-            />
-
-            <label style={labelStyle}>معلومات عن المحل (العنوان والتخصص):</label>
-            <textarea
-              rows="2"
-              placeholder="مثال: صالون حلاقة وتجميل - حي جليز مراكش..."
-              className="input-modern"
-              style={{ background: '#ffffff', resize: 'vertical' }}
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-            />
-          </div>
-
-          {/* القسم 3: الحساب البنكي وكلمة المرور */}
-          <div style={sectionCard}>
-            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#111827', marginBottom: 14 }}>
-              3. الحساب البنكي وأمان الحساب
-            </div>
-
-            <label style={labelStyle}>اسم البنك</label>
-            <select
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              value={bankName}
-              onChange={(e) => setBankName(e.target.value)}
-            >
-              <option value="CIH Bank">CIH Bank</option>
-              <option value="التجاري وفا بنك">التجاري وفا بنك</option>
-              <option value="البنك الشعبي">البنك الشعبي</option>
-              <option value="Bank of Africa (BMCE)">Bank of Africa (BMCE)</option>
-              <option value="البريد بنك">البريد بنك</option>
-              <option value="CashPlus / Wafacash">كاش بلوس / وفاكاش</option>
-              <option value="Orange Money / inwi money">أورنج موني / إنوي موني</option>
-            </select>
-
-            <label style={labelStyle}>رقم الحساب البنكي (RIB) أو رقم الهاتف *</label>
-            <input
-              type="text"
-              placeholder="24 رقماً أو رقم الهاتف"
-              className="input-modern"
-              style={{ background: '#ffffff', direction: 'ltr', textAlign: 'left', marginBottom: 12 }}
-              value={rib}
-              onChange={(e) => setRib(e.target.value)}
-              required
-            />
-
-            <label style={labelStyle}>كلمة المرور (6 أحرف على الأقل) *</label>
-            <input
-              type="password"
-              name="arboon_new_password"
-              autoComplete="new-password"
-              minLength={6}
-              placeholder="6 أحرف على الأقل"
-              className="input-modern"
-              style={{ background: '#ffffff', direction: 'ltr', textAlign: 'left' }}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-
-          {/* القسم 4: الخدمة الأولى */}
-          <div style={sectionCard}>
-            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#111827', marginBottom: 14 }}>
-              4. أضف خدمتك الأولى
-            </div>
-
-            <label style={labelStyle}>اسم الخدمة *</label>
-            <input
-              type="text"
-              placeholder="مثال: حلاقة وتصفيف"
-              className="input-modern"
-              style={{ background: '#ffffff', marginBottom: 12 }}
-              value={srvTitle}
-              onChange={(e) => setSrvTitle(e.target.value)}
-              required
-            />
-
-            <div style={{ display: 'flex', gap: 10 }}>
-              <div style={{ flex: 1 }}>
-                <label style={labelStyle}>الثمن الكامل (درهم) *</label>
-                <input
-                  type="number"
-                  placeholder="200"
-                  className="input-modern"
-                  style={{ background: '#ffffff' }}
-                  value={totalPrice}
-                  onChange={(e) => setTotalPrice(e.target.value)}
-                  required
-                />
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={labelStyle}>مبلغ العربون (درهم) *</label>
-                <input
-                  type="number"
-                  placeholder="50"
-                  className="input-modern"
-                  style={{ background: '#ffffff' }}
-                  value={deposit}
-                  onChange={(e) => setDeposit(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-modern-primary"
-            style={{ width: '100%', padding: 15, fontSize: 15 }}
-          >
-            {loading ? 'جاري الإنشاء...' : 'إنشاء صفحتي الآن'}
-          </button>
-
-          <button
-            type="button"
-            onClick={onCancel}
-            className="btn-modern-secondary"
-            style={{ width: '100%', padding: 12, marginTop: 10, fontSize: 13.5 }}
-          >
-            إلغاء والعودة
-          </button>
-        </form>
-      </div>
+            )}
+          </form>
+        </div>
       </div>
     </div>
   );

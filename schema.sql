@@ -7,6 +7,7 @@ CREATE TABLE public.providers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid,
   business_name text,
+    business_type text DEFAULT 'صالون تجميل وحلاقة',
   slug text UNIQUE,
   owner_name text,
   email text,

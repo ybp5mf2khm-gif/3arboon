@@ -56,6 +56,35 @@ const auditPage = async (page, path, selector) => {
 };
 
 test.describe('Automated QA audit', () => {
+  test('prepares the store preview and upgrades starter services automatically', async ({ page }) => {
+    let aiRequestBody;
+    await page.route('**/functions/v1/ai-assistant*', async (route) => {
+      aiRequestBody = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          result: JSON.stringify([
+            { title: 'خدمة مقترحة بالذكاء الاصطناعي', total_price: 65, deposit_amount: 20, duration_minutes: 30 },
+            { title: 'خدمة ذكية ثانية', total_price: 90, deposit_amount: 25, duration_minutes: 45 },
+            { title: 'خدمة ذكية ثالثة', total_price: 120, deposit_amount: 35, duration_minutes: 60 }
+          ])
+        })
+      });
+    });
+
+    await page.goto('/partner/register', { waitUntil: 'domcontentloaded' });
+    await page.locator('#register-business-name').fill('صالون أمينة');
+    await page.locator('#register-business-type').selectOption({ label: 'صالون حلاقة رجالية' });
+
+    const preview = page.locator('[aria-label="معاينة المتجر"]');
+    await expect(preview).toBeVisible();
+    await expect(page.locator('#register-bio')).toHaveValue(/صالون أمينة/);
+    await expect(page.locator('input[aria-label^="اسم الخدمة"]')).toHaveCount(3);
+    await expect.poll(() => aiRequestBody?.businessCategory).toBe('صالون حلاقة رجالية - صالون أمينة');
+    await expect(page.locator('input[aria-label="اسم الخدمة 1"]')).toHaveValue('خدمة مقترحة بالذكاء الاصطناعي');
+  });
+
   for (const route of routes) {
     test(`loads ${route.path} without runtime or 404 errors`, async ({ page }) => {
       await auditPage(page, route.path, route.selector);
