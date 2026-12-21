@@ -789,7 +789,7 @@ export default function AdminPage() {
                 ),
                 React.createElement(
                   'label',
-                  null,
+                  { style: { gridColumn: '1 / -1' } },
                   'نسبة العمولة (%)',
                   React.createElement('input', {
                     type: 'number',
@@ -828,9 +828,43 @@ export default function AdminPage() {
                   referredProviders.map((provider) => React.createElement(
                     'option',
                     { key: provider.id, value: provider.id },
-                    `${provider.business_name || provider.salon_name || provider.owner_name || 'متجر'} — ${provider.referred_by_code}`
+                    `${provider.business_name || provider.salon_name || provider.owner_name || 'متجر'} — كود: ${provider.referred_by_code}`
                   ))
                 )
+              ),
+              referredProviders.length === 0 && React.createElement(
+                'p',
+                { className: 'admin-affiliate-empty' },
+                'لا توجد متاجر مسجلة بكود إحالة بعد — ستظهر هنا تلقائياً فور تسجيل أي متجر عبر رابط مسوّق.'
+              ),
+              React.createElement(
+                'div',
+                {
+                  style: {
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '8px'
+                  }
+                },
+                [
+                  { label: 'الأساسية (130 د.م)', planName: 'الباقة الأساسية شهرية', paymentAmount: '130' },
+                  { label: 'Pro (199 د.م)', planName: 'باقة Pro شهرية', paymentAmount: '199' },
+                  { label: 'الأساسية سنوي (1,248 د.م)', planName: 'الباقة الأساسية سنوية', paymentAmount: '1248' },
+                  { label: 'Pro سنوي (1,908 د.م)', planName: 'باقة Pro سنوية', paymentAmount: '1908' }
+                ].map((preset) => React.createElement(
+                  'button',
+                  {
+                    key: preset.label,
+                    type: 'button',
+                    className: 'admin-affiliate-secondary',
+                    onClick: () => setPaymentForm((current) => ({
+                      ...current,
+                      planName: preset.planName,
+                      paymentAmount: preset.paymentAmount
+                    }))
+                  },
+                  preset.label
+                ))
               ),
               React.createElement(
                 'div',
@@ -901,12 +935,32 @@ export default function AdminPage() {
                     null,
                     affiliates.map((affiliate) => {
                       const approvedBalance = Number(affiliate.approved_balance || 0);
+                      const affiliatePhone = String(affiliate.phone || '').replace(/\D/g, '');
+                      const affiliateWaPhone = affiliatePhone.startsWith('0')
+                        ? '212' + affiliatePhone.slice(1)
+                        : affiliatePhone;
                       return React.createElement(
                         'tr',
                         { key: affiliate.id },
                         React.createElement('td', null, affiliate.name || '-'),
                         React.createElement('td', null, affiliate.code || '-'),
-                        React.createElement('td', null, affiliate.phone || '-'),
+                        React.createElement(
+                          'td',
+                          null,
+                          affiliate.phone || '-',
+                          affiliateWaPhone && React.createElement(
+                            'a',
+                            {
+                              href: waBase + '/' + affiliateWaPhone,
+                              target: '_blank',
+                              rel: 'noopener noreferrer',
+                              className: 'admin-affiliate-secondary',
+                              style: { display: 'inline-flex', alignItems: 'center', marginInlineStart: '6px', textDecoration: 'none' },
+                              'aria-label': `مراسلة المسوّق ${affiliate.name || ''} عبر واتساب`
+                            },
+                            'واتساب 💬'
+                          )
+                        ),
                         React.createElement(
                           'td',
                           null,
