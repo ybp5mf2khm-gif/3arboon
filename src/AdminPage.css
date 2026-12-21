@@ -267,6 +267,34 @@
   font-weight: 800;
 }
 
+.admin-page .admin-affiliate-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-page .admin-affiliate-kpi {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 15px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.admin-page .admin-affiliate-kpi strong {
+  color: var(--text);
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.admin-page .admin-affiliate-kpi span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .admin-page .admin-affiliates__forms {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -346,6 +374,92 @@
   border-color: #6d28d9;
   background: #6d28d9;
   color: #fff;
+}
+
+.admin-page .admin-affiliate-videos {
+  gap: 12px;
+}
+
+.admin-page .admin-affiliate-upload {
+  display: grid;
+  gap: 8px;
+  justify-self: start;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-page .admin-affiliate-upload input {
+  max-width: 100%;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.admin-page .admin-affiliate-video-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-page .admin-affiliate-video-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.admin-page .admin-affiliate-video-list li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .admin-affiliate-video-list li button {
+  flex: 0 0 auto;
+}
+
+.admin-page .admin-affiliate-row-actions {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 150px;
+}
+
+.admin-page .admin-affiliate-eligible-badge {
+  display: inline-flex;
+  margin-inline-start: 6px;
+  padding: 3px 8px;
+  border: 1px solid #86efac;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.admin-page .admin-affiliate-edit-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+
+.admin-page .admin-affiliate-edit-form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .admin-page .admin-affiliate-message {
@@ -535,6 +649,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .admin-page .admin-affiliate-kpis {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
   .admin-page .admin-affiliates__heading {
     align-items: flex-start;
   }
@@ -549,6 +668,10 @@
 
   .admin-page .admin-affiliate-form-grid {
     gap: 8px;
+  }
+
+  .admin-page .admin-affiliate-edit-form {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

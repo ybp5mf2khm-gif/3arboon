@@ -345,6 +345,18 @@ export default function RegisterPage({ onCancel }) {
         }
       }
 
+      let validReferralCode;
+      if (referralCode) {
+        const { data: affiliate, error: affiliateError } = await supabase
+          .from('affiliates')
+          .select('code')
+          .eq('code', referralCode)
+          .eq('is_active', true)
+          .maybeSingle();
+        if (affiliateError) throw affiliateError;
+        if (affiliate) validReferralCode = affiliate.code;
+      }
+
       const { data: provider, error: providerError } = await supabase
         .from('providers')
         .insert([{
@@ -357,7 +369,10 @@ export default function RegisterPage({ onCancel }) {
           city: city.trim(),
           bio: bio.trim() || null,
           intake_question: intakeQuestion.trim() || null,
-          ...(referralCode ? { referred_by_code: referralCode } : {})
+          ...(validReferralCode ? {
+            referred_by_code: validReferralCode,
+            plan_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+          } : {})
         }])
         .select('id,slug,email,business_name,business_type,bio,intake_question')
         .single();

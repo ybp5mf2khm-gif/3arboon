@@ -16,6 +16,12 @@ export default function AdminPage() {
   const [affiliateSaving, setAffiliateSaving] = useState(false);
   const [affiliateActionId, setAffiliateActionId] = useState(null);
   const [affiliateMessage, setAffiliateMessage] = useState('');
+  const [affiliateEditId, setAffiliateEditId] = useState(null);
+  const [affiliateEditForm, setAffiliateEditForm] = useState({ pin: '', rate: '' });
+  const [promoVideos, setPromoVideos] = useState([]);
+  const [promoVideosLoading, setPromoVideosLoading] = useState(false);
+  const [promoVideoBusy, setPromoVideoBusy] = useState(false);
+  const [promoVideoMessage, setPromoVideoMessage] = useState('');
   const [affiliateForm, setAffiliateForm] = useState({
     name: '',
     code: '',
@@ -77,6 +83,68 @@ export default function AdminPage() {
     } finally {
       setAffiliateLoading(false);
     }
+  };
+
+  const fetchPromoVideos = async () => {
+    setPromoVideosLoading(true);
+    setPromoVideoMessage('');
+    try {
+      const { data, error } = await supabase.storage
+        .from('marketing-assets')
+        .list('', { limit: 100, sortBy: { column: 'name', order: 'asc' } });
+      if (error) throw error;
+      setPromoVideos((data || []).filter((file) => file.name.toLowerCase().endsWith('.mp4')));
+      return true;
+    } catch (err) {
+      setPromoVideoMessage('تعذر تحميل مكتبة الفيديوهات: ' + err.message);
+      return false;
+    } finally {
+      setPromoVideosLoading(false);
+    }
+  };
+
+  const uploadPromoVideo = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.mp4')) {
+      setPromoVideoMessage('يرجى اختيار ملف فيديو بامتداد MP4.');
+      return;
+    }
+
+    setPromoVideoBusy(true);
+    setPromoVideoMessage('');
+    try {
+      const fileName = `${Date.now()}-${file.name}`;
+      const { error } = await supabase.storage
+        .from('marketing-assets')
+        .upload(fileName, file, { contentType: 'video/mp4' });
+      if (error) throw error;
+      if (await fetchPromoVideos()) setPromoVideoMessage('تم رفع الفيديو بنجاح.');
+    } catch (err) {
+      setPromoVideoMessage('تعذر رفع الفيديو: ' + err.message);
+    } finally {
+      setPromoVideoBusy(false);
+    }
+  };
+
+  const deletePromoVideo = async (fileName) => {
+    if (!window.confirm(`هل تريد حذف الفيديو "${fileName}"؟`)) return;
+    setPromoVideoBusy(true);
+    setPromoVideoMessage('');
+    try {
+      const { error } = await supabase.storage.from('marketing-assets').remove([fileName]);
+      if (error) throw error;
+      if (await fetchPromoVideos()) setPromoVideoMessage('تم حذف الفيديو بنجاح.');
+    } catch (err) {
+      setPromoVideoMessage('تعذر حذف الفيديو: ' + err.message);
+    } finally {
+      setPromoVideoBusy(false);
+    }
+  };
+
+  const refreshAffiliateData = async () => {
+    await Promise.all([fetchAffiliates(), fetchPromoVideos()]);
   };
 
   const refreshAdminData = async () => {
@@ -171,6 +239,57 @@ export default function AdminPage() {
       setAffiliateMessage('تم نسخ RIB.');
     } catch (err) {
       setAffiliateMessage('تعذر نسخ RIB: ' + err.message);
+    }
+  };
+
+  const copyAffiliateWelcome = async (affiliate) => {
+    const commissionRate = Number(affiliate.commission_rate);
+    const termsRate = Number.isFinite(commissionRate) ? commissionRate : 35;
+    const message = [
+      `السلام عليكم ${affiliate.name || ''}،`,
+      'مرحباً بك في برنامج المسوّقين بمنصة عربون.',
+      `رابط بوابة المسوّق: ${window.location.origin}/affiliate`,
+      `رمز الدخول: ${affiliate.code}`,
+      `عمولتك: ${termsRate}% على المتاجر المُحالة.`
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(message);
+      setAffiliateMessage('تم نسخ رسالة الترحيب وبيانات الدخول.');
+    } catch (err) {
+      setAffiliateMessage('تعذر نسخ بيانات الدخول: ' + err.message);
+    }
+  };
+
+  const saveAffiliateChanges = async (event, affiliate) => {
+    event.preventDefault();
+    const newPin = affiliateEditForm.pin.trim();
+    const newRate = affiliateEditForm.rate;
+    if (newPin && !/^\d{4,6}$/.test(newPin)) {
+      setAffiliateMessage('يجب أن يتكون PIN من 4 إلى 6 أرقام.');
+      return;
+    }
+    if (!Number.isFinite(Number(newRate)) || Number(newRate) < 0) {
+      setAffiliateMessage('يرجى إدخال نسبة عمولة صحيحة.');
+      return;
+    }
+
+    setAffiliateActionId(affiliate.id);
+    setAffiliateMessage('');
+    try {
+      const { data, error } = await supabase.rpc('admin_update_affiliate', {
+        p_affiliate_id: affiliate.id,
+        p_new_pin: newPin || null,
+        p_new_rate: Number(newRate)
+      });
+      if (error) throw error;
+      parseAffiliateResponse(data);
+      setAffiliateEditId(null);
+      setAffiliateEditForm({ pin: '', rate: '' });
+      if (await fetchAffiliates()) setAffiliateMessage('تم تحديث بيانات المسوّق.');
+    } catch (err) {
+      setAffiliateMessage('تعذر تحديث بيانات المسوّق: ' + err.message);
+    } finally {
+      setAffiliateActionId(null);
     }
   };
 
@@ -367,6 +486,15 @@ export default function AdminPage() {
 
   const premiumCount = providers.filter(p => String(p.plan_type || '').toLowerCase() === 'premium').length;
   const expiredCount = providers.filter(p => isProviderExpired(p)).length;
+  const activeAffiliateCount = affiliates.filter((affiliate) => affiliate.is_active).length;
+  const totalAffiliateReferrals = affiliates.reduce((total, affiliate) => {
+    const count = Number(affiliate.referrals_count ?? affiliate.referral_count ?? 0);
+    return total + (Number.isFinite(count) ? count : 0);
+  }, 0);
+  const totalApprovedAffiliateBalance = affiliates.reduce((total, affiliate) => {
+    const balance = Number(affiliate.approved_balance || 0);
+    return total + (Number.isFinite(balance) ? balance : 0);
+  }, 0);
   const waBase = ['https:', '', 'wa.me'].join('/');
 
   return React.createElement(
@@ -410,7 +538,10 @@ export default function AdminPage() {
               type: 'button',
               role: 'tab',
               'aria-selected': adminTab === tab.key,
-              onClick: () => setAdminTab(tab.key),
+              onClick: () => {
+                setAdminTab(tab.key);
+                if (tab.key === 'affiliates') fetchPromoVideos();
+              },
               style: {
                 flex: 1,
                 padding: '11px 8px',
@@ -713,11 +844,25 @@ export default function AdminPage() {
               {
                 type: 'button',
                 className: 'admin-filter-button',
-                onClick: fetchAffiliates,
-                disabled: affiliateLoading
+                onClick: refreshAffiliateData,
+                disabled: affiliateLoading || promoVideosLoading
               },
-              affiliateLoading ? 'جاري التحديث...' : 'تحديث القائمة'
+              affiliateLoading || promoVideosLoading ? 'جاري التحديث...' : 'تحديث القائمة'
             )
+          ),
+          React.createElement(
+            'div',
+            { className: 'admin-affiliate-kpis', 'aria-label': 'ملخص أداء المسوّقين' },
+            [
+              { value: activeAffiliateCount, label: 'إجمالي المسوّقين النشطين' },
+              { value: totalAffiliateReferrals, label: 'إجمالي المتاجر المُحالة' },
+              { value: `${totalApprovedAffiliateBalance.toLocaleString('ar-MA')} درهم`, label: 'إجمالي الأرباح الجاهزة للتحويل الآن' }
+            ].map((item) => React.createElement(
+              'div',
+              { key: item.label, className: 'admin-affiliate-kpi' },
+              React.createElement('strong', null, item.value),
+              React.createElement('span', null, item.label)
+            ))
           ),
           affiliateMessage && React.createElement(
             'p',
@@ -908,6 +1053,47 @@ export default function AdminPage() {
               )
             )
           ),
+          React.createElement(
+            'section',
+            { className: 'admin-affiliate-card admin-affiliate-videos', 'aria-labelledby': 'admin-affiliate-videos-title' },
+            React.createElement('h3', { id: 'admin-affiliate-videos-title' }, 'مكتبة الفيديوهات الترويجية للمسوّقين'),
+            React.createElement(
+              'label',
+              { className: 'admin-affiliate-upload' },
+              promoVideoBusy ? 'جارٍ رفع الفيديو...' : 'رفع فيديو MP4 جديد',
+              React.createElement('input', {
+                type: 'file',
+                accept: '.mp4,video/mp4',
+                onChange: uploadPromoVideo,
+                disabled: promoVideoBusy,
+                'aria-label': 'اختيار فيديو ترويجي بصيغة MP4'
+              })
+            ),
+            promoVideoMessage && React.createElement('p', { className: 'admin-affiliate-message', role: 'status' }, promoVideoMessage),
+            promoVideosLoading
+              ? React.createElement('p', { className: 'admin-affiliate-empty' }, 'جاري تحميل الفيديوهات...')
+              : promoVideos.length === 0
+                ? React.createElement('p', { className: 'admin-affiliate-empty' }, 'لا توجد فيديوهات MP4 في المكتبة حالياً.')
+                : React.createElement(
+                  'ul',
+                  { className: 'admin-affiliate-video-list' },
+                  promoVideos.map((video) => React.createElement(
+                    'li',
+                    { key: video.name },
+                    React.createElement('span', null, video.name),
+                    React.createElement(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'admin-affiliate-secondary',
+                        disabled: promoVideoBusy,
+                        onClick: () => deletePromoVideo(video.name)
+                      },
+                      'حذف'
+                    )
+                  ))
+                )
+          ),
           React.createElement('h3', { className: 'admin-affiliates__table-title' }, 'نظرة عامة والتحويلات'),
           affiliateLoading
             ? React.createElement('p', { className: 'admin-affiliate-empty' }, 'جاري تحميل المسوّقين...')
@@ -940,8 +1126,11 @@ export default function AdminPage() {
                         ? '212' + affiliatePhone.slice(1)
                         : affiliatePhone;
                       return React.createElement(
-                        'tr',
+                        React.Fragment,
                         { key: affiliate.id },
+                        React.createElement(
+                        'tr',
+                        null,
                         React.createElement('td', null, affiliate.name || '-'),
                         React.createElement('td', null, affiliate.code || '-'),
                         React.createElement(
@@ -977,7 +1166,12 @@ export default function AdminPage() {
                           )
                         ),
                         React.createElement('td', null, affiliate.referrals_count ?? affiliate.referral_count ?? 0),
-                        React.createElement('td', { className: 'admin-affiliate-balance' }, `${approvedBalance.toLocaleString('ar-MA')} درهم`),
+                        React.createElement(
+                          'td',
+                          { className: 'admin-affiliate-balance' },
+                          `${approvedBalance.toLocaleString('ar-MA')} درهم`,
+                          approvedBalance >= 100 && React.createElement('span', { className: 'admin-affiliate-eligible-badge' }, 'مستحق للتحويل 💰')
+                        ),
                         React.createElement('td', null, `${Number(affiliate.paid_total ?? affiliate.total_paid ?? 0).toLocaleString('ar-MA')} درهم`),
                         React.createElement(
                           'td',
@@ -997,14 +1191,97 @@ export default function AdminPage() {
                           'td',
                           null,
                           React.createElement(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'admin-affiliate-primary admin-affiliate-payout',
-                              disabled: approvedBalance <= 0 || affiliateActionId === affiliate.id,
-                              onClick: () => markAffiliatePaid(affiliate)
-                            },
-                            'تأكيد تحويل الأرباح (Paid)'
+                            'div',
+                            { className: 'admin-affiliate-row-actions' },
+                            React.createElement(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'admin-affiliate-primary admin-affiliate-payout',
+                                disabled: approvedBalance <= 0 || affiliateActionId === affiliate.id,
+                                onClick: () => markAffiliatePaid(affiliate)
+                              },
+                              'تأكيد تحويل الأرباح (Paid)'
+                            ),
+                            React.createElement(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'admin-affiliate-secondary',
+                                onClick: () => copyAffiliateWelcome(affiliate)
+                              },
+                              'نسخ بيانات الدخول 📋'
+                            ),
+                            React.createElement(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'admin-affiliate-secondary',
+                                onClick: () => {
+                                  setAffiliateEditId(affiliateEditId === affiliate.id ? null : affiliate.id);
+                                  setAffiliateEditForm({
+                                    pin: '',
+                                    rate: String(affiliate.commission_rate ?? 35)
+                                  });
+                                  setAffiliateMessage('');
+                                }
+                              },
+                              affiliateEditId === affiliate.id ? 'إغلاق' : 'تعديل ✏️'
+                            )
+                          )
+                        )),
+                        affiliateEditId === affiliate.id && React.createElement(
+                          'tr',
+                          { key: `edit-${affiliate.id}` },
+                          React.createElement(
+                            'td',
+                            { colSpan: 9 },
+                            React.createElement(
+                              'form',
+                              {
+                                className: 'admin-affiliate-edit-form',
+                                onSubmit: (event) => saveAffiliateChanges(event, affiliate)
+                              },
+                              React.createElement(
+                                'label',
+                                null,
+                                'PIN جديد (اتركه فارغاً دون تغيير)',
+                                React.createElement('input', {
+                                  type: 'password',
+                                  inputMode: 'numeric',
+                                  pattern: '[0-9]{4,6}',
+                                  minLength: 4,
+                                  maxLength: 6,
+                                  autoComplete: 'new-password',
+                                  value: affiliateEditForm.pin,
+                                  onChange: (event) => setAffiliateEditForm({ ...affiliateEditForm, pin: event.target.value }),
+                                  className: 'admin-affiliate-input'
+                                })
+                              ),
+                              React.createElement(
+                                'label',
+                                null,
+                                'نسبة العمولة (%)',
+                                React.createElement('input', {
+                                  type: 'number',
+                                  min: '0',
+                                  step: '0.01',
+                                  required: true,
+                                  value: affiliateEditForm.rate,
+                                  onChange: (event) => setAffiliateEditForm({ ...affiliateEditForm, rate: event.target.value }),
+                                  className: 'admin-affiliate-input'
+                                })
+                              ),
+                              React.createElement(
+                                'button',
+                                {
+                                  type: 'submit',
+                                  className: 'admin-affiliate-primary',
+                                  disabled: affiliateActionId === affiliate.id
+                                },
+                                affiliateActionId === affiliate.id ? 'جارٍ الحفظ...' : 'حفظ التعديلات'
+                              )
+                            )
                           )
                         )
                       );
