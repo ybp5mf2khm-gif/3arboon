@@ -115,6 +115,12 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [timelineStatusFilter, setTimelineStatusFilter] = useState('all');
   const [timelineNow, setTimelineNow] = useState(() => new Date());
   const [selectedTimelineBooking, setSelectedTimelineBooking] = useState(null);
+  const [editingBooking, setEditingBooking] = useState(null);
+  const [editDate, setEditDate] = useState('');
+  const [editTime, setEditTime] = useState('');
+  const [editStaffId, setEditStaffId] = useState('');
+  const [editServiceId, setEditServiceId] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [archiveSubFilter, setArchiveSubFilter] = useState('confirmed');
   const [analyticsRange, setAnalyticsRange] = useState('all');
   const [showManualModal, setShowManualModal] = useState(false);
@@ -382,6 +388,55 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     const ph = formatMoroccanPhone(b.client_phone);
     const defaultMsg = 'مرحبا ' + b.client_name + '، تم تأكيد موعدك في ' + provider.business_name + ' يوم ' + b.booking_date + ' الساعة ' + b.booking_time;
     return buildWhatsAppBaseUrl(ph) + '?text=' + encodeURIComponent(customMsg || defaultMsg);
+  };
+
+  const openEditBookingModal = (booking) => {
+    setEditingBooking(booking);
+    setEditDate(booking.booking_date || '');
+    setEditTime((booking.booking_time || '').slice(0, 5));
+    setEditStaffId(booking.staff_id || '');
+    setEditServiceId(booking.service_id || '');
+    setSelectedTimelineBooking(null);
+  };
+
+  const handleSaveBookingEdit = async (event) => {
+    event.preventDefault();
+    if (!editingBooking) return;
+    if (!editDate || !editTime || (services.length > 0 && !editServiceId)) {
+      alert('يرجى اختيار التاريخ والوقت والخدمة.');
+      return;
+    }
+
+    const selectedStaff = activeStaffList.find((member) => String(member.id) === String(editStaffId));
+    setSavingEdit(true);
+    try {
+      const { data, error } = await supabase
+        .from('bookings')
+        .update({
+          booking_date: editDate,
+          booking_time: editTime,
+          staff_id: editStaffId || null,
+          staff_name: selectedStaff?.name || null,
+          service_id: editServiceId || null
+        })
+        .eq('id', editingBooking.id)
+        .eq('provider_id', provider.id)
+        .select('id')
+        .maybeSingle();
+
+      if (error || !data) {
+        alert('تعذر حفظ تعديلات الموعد' + (error ? ': ' + error.message : '، تأكد من صلاحيات التحديث.'));
+        return;
+      }
+
+      if (onRefresh) await onRefresh();
+      setScheduleDate(editDate);
+      setEditingBooking(null);
+    } catch (error) {
+      alert('تعذر حفظ تعديلات الموعد: ' + error.message);
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   const isUpcomingBooking = (b) => {
@@ -2342,15 +2397,10 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                         <div className="timeline-detail-section">
                           <h4>وصل الدفع</h4>
                           <button type="button" onClick={() => openReceiptSecure(booking.receipt_url)} style={{ ...secondaryBtn, padding: '7px 12px' }}>فتح الوصل</button>
-                          <img
-                            src={booking.receipt_url}
-                            alt="معاينة وصل الدفع"
-                            onClick={() => openReceiptSecure(booking.receipt_url)}
-                            style={{ display: 'block', maxWidth: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 10, marginTop: 9, cursor: 'pointer' }}
-                          />
                         </div>
                       )}
                       <div className="timeline-detail-actions">
+                        <button type="button" onClick={() => openEditBookingModal(booking)} className="btn-modern-accent" style={{ padding: '8px 12px' }}>تعديل الموعد</button>
                         {booking.status === 'pending' && (
                           <>
                             <button type="button" disabled={updatingId === booking.id} onClick={() => { updateStatus(booking, 'confirmed'); setSelectedTimelineBooking(null); }} className="btn-modern-accent" style={{ padding: '8px 12px' }}>تأكيد الحجز</button>
@@ -2368,6 +2418,69 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   </div>
                 );
               })()}
+              {editingBooking && (
+                <div className="timeline-detail-backdrop" role="presentation" onClick={() => !savingEdit && setEditingBooking(null)}>
+                  <section className="timeline-detail-panel" role="dialog" aria-modal="true" aria-label="تعديل الموعد" onClick={(event) => event.stopPropagation()}>
+                    <button type="button" className="timeline-detail-close" onClick={() => setEditingBooking(null)} aria-label="إغلاق" disabled={savingEdit}>×</button>
+                    <h3 style={{ marginBottom: 16 }}>تعديل الموعد</h3>
+                    <form onSubmit={handleSaveBookingEdit}>
+                      <label style={{ display: 'grid', gap: 5, marginBottom: 12, color: 'var(--text)', fontSize: 13, fontWeight: 700 }}>
+                        التاريخ
+                        <input
+                          type="date"
+                          value={editDate}
+                          onChange={(event) => setEditDate(event.target.value)}
+                          required
+                          style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box', font: 'inherit' }}
+                        />
+                      </label>
+                      <label style={{ display: 'grid', gap: 5, marginBottom: 12, color: 'var(--text)', fontSize: 13, fontWeight: 700 }}>
+                        الوقت
+                        <input
+                          type="time"
+                          value={editTime}
+                          onChange={(event) => setEditTime(event.target.value)}
+                          required
+                          style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box', font: 'inherit', direction: 'ltr' }}
+                        />
+                      </label>
+                      <label style={{ display: 'grid', gap: 5, marginBottom: 12, color: 'var(--text)', fontSize: 13, fontWeight: 700 }}>
+                        الخدمة
+                        <select
+                          value={editServiceId}
+                          onChange={(event) => setEditServiceId(event.target.value)}
+                          required={services.length > 0}
+                          style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box', font: 'inherit' }}
+                        >
+                          <option value="">اختر الخدمة</option>
+                          {services.map((serviceOption) => (
+                            <option key={serviceOption.id} value={serviceOption.id}>{serviceOption.title}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label style={{ display: 'grid', gap: 5, marginBottom: 16, color: 'var(--text)', fontSize: 13, fontWeight: 700 }}>
+                        الأخصائي
+                        <select
+                          value={editStaffId}
+                          onChange={(event) => setEditStaffId(event.target.value)}
+                          style={{ width: '100%', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box', font: 'inherit' }}
+                        >
+                          <option value="">أي أخصائي</option>
+                          {activeStaffList.filter((member) => member.is_active !== false).map((member) => (
+                            <option key={member.id} value={member.id}>{member.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <div style={{ display: 'flex', justifyContent: 'flex-start', gap: 8 }}>
+                        <button type="submit" disabled={savingEdit} className="btn-modern-accent" style={{ padding: '9px 16px', borderRadius: 999 }}>
+                          {savingEdit ? 'جارٍ الحفظ...' : 'حفظ التعديلات'}
+                        </button>
+                        <button type="button" disabled={savingEdit} onClick={() => setEditingBooking(null)} style={{ ...secondaryBtn, padding: '9px 16px' }}>إلغاء</button>
+                      </div>
+                    </form>
+                  </section>
+                </div>
+              )}
               {/* زر إضافة حجز يدوي سريع */}
               <div style={{ marginBottom: 12 }}>
                 <button
@@ -2736,6 +2849,14 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   })()}
 
                   <div className="dashboard-booking-card__actions">
+                    <button
+                      type="button"
+                      onClick={() => openEditBookingModal(b)}
+                      className="btn-modern-accent"
+                      style={{ flex: '1 1 100%', padding: '9px 12px', borderRadius: 999, fontSize: 12 }}
+                    >
+                      تعديل الموعد
+                    </button>
                     {b.status !== 'confirmed' && (
                       <button
                         type="button"
