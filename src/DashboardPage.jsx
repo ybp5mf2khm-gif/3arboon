@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabaseClient';
 import StatsTab from './StatsTab';
 import HolidaysSection from './HolidaysSection';
@@ -38,6 +38,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
   const [sessionError, setSessionError] = useState('');
   const [tab, setTab] = useState('bookings');
   const [activeSection, setActiveSection] = useState('bookings');
+  const [shouldScrollToBankDetails, setShouldScrollToBankDetails] = useState(false);
+  const bankDetailsRef = useRef(null);
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const [deposit, setDeposit] = useState('');
@@ -137,6 +139,12 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     const timer = window.setInterval(() => setTimelineNow(new Date()), 60000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!shouldScrollToBankDetails || activeSection !== 'settings') return;
+    bankDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setShouldScrollToBankDetails(false);
+  }, [activeSection, shouldScrollToBankDetails]);
 
   useEffect(() => {
     const handleManualBooking = (event) => {
@@ -1488,6 +1496,13 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
     { id: 'subscription', label: 'الاشتراك', icon: '♛' },
     { id: 'settings', label: 'الإعدادات', icon: '⚙' }
   ];
+  const isMissingRib = !provider?.rib || !String(provider.rib).trim();
+  const isMissingPhone = !provider?.phone || !String(provider.phone).trim();
+  const profileCompletionMessage = isMissingRib && isMissingPhone
+    ? 'خطوة أخيرة لتفعيل استقبال العربون: يرجى إضافة رقم الهاتف والحساب البنكي (RIB) الخاص بمتجرك.'
+    : isMissingRib
+      ? 'يرجى إضافة رقم الحساب البنكي (RIB) لتتمكن من استقبال تحويلات العربون من الزبائن.'
+      : 'يرجى إضافة رقم الهاتف (واتساب) للتواصل السريع مع زبائنك.';
 
   return (
     <div className="card-modern dashboard-page dashboard-shell" style={{ ...pageFont, display: 'flex', width: '100%', maxWidth: 'none', minHeight: '100vh', margin: 0, overflow: 'visible', borderRadius: 0, border: 'none', background: '#f8fafc' }}>
@@ -1735,6 +1750,54 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         </nav>
 
         <main className="dashboard-workspace">
+          {(isMissingRib || isMissingPhone) && (
+            <div
+              role="status"
+              aria-live="polite"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 14,
+                marginBottom: 18,
+                padding: '16px 18px',
+                border: '1px solid #c7d2fe',
+                borderInlineStart: '5px solid #f59e0b',
+                borderRadius: 16,
+                background: 'linear-gradient(110deg, #fffbeb 0%, #eef2ff 100%)',
+                color: '#312e81',
+                boxShadow: '0 8px 24px rgba(79,70,229,0.08)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 280px' }}>
+                <span aria-hidden="true" style={{ fontSize: 24, lineHeight: 1 }}>⚠</span>
+                <span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.8 }}>
+                  {profileCompletionMessage}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSection('settings');
+                  setTab('settings');
+                  setShouldScrollToBankDetails(true);
+                }}
+                style={{
+                  background: '#f59e0b',
+                  color: '#0f172a',
+                  fontWeight: 800,
+                  borderRadius: '10px',
+                  padding: '8px 16px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                إكمال البيانات الآن ←
+              </button>
+            </div>
+          )}
           {activeSection === 'bookings' && (
             <>
               <section className="dashboard-stats" aria-label="ملخص لوحة التحكم">
@@ -3643,7 +3706,7 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                   )}
                 </div>
               </div>
-              <div style={sectionCard}>
+              <div ref={bankDetailsRef} style={{ ...sectionCard, scrollMarginTop: 16 }}>
                 <strong style={{ display: 'block', marginBottom: 10, fontSize: 13.5, color: '#312e81' }}>الحسابات البنكية وطرق الدفع</strong>
                 {paymentMethods.map((pm, idx) => (
                   <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface)', padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border)', marginBottom: 8 }}>
