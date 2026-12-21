@@ -10,6 +10,23 @@ export default function AdminPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all'); // all | inactive | premium | expired
   const [updatingId, setUpdatingId] = useState(null);
+  const [affiliates, setAffiliates] = useState([]);
+  const [affiliateLoading, setAffiliateLoading] = useState(false);
+  const [affiliateSaving, setAffiliateSaving] = useState(false);
+  const [affiliateActionId, setAffiliateActionId] = useState(null);
+  const [affiliateMessage, setAffiliateMessage] = useState('');
+  const [affiliateForm, setAffiliateForm] = useState({
+    name: '',
+    code: '',
+    pin: '',
+    phone: '',
+    rate: '35'
+  });
+  const [paymentForm, setPaymentForm] = useState({
+    providerId: '',
+    planName: '',
+    paymentAmount: ''
+  });
 
   const callAdminRpc = async (action, targetId = null, payload = {}) => {
     const { data, error } = await supabase.rpc('admin_action_secure', {
@@ -22,6 +39,139 @@ export default function AdminPage() {
     return data;
   };
 
+  const parseAffiliateResponse = (data) => {
+    let result = data;
+    if (typeof result === 'string') {
+      try {
+        result = JSON.parse(result);
+      } catch {
+        throw new Error('استجابة غير صالحة من الخادم');
+      }
+    }
+
+    if (result?.success === false || result?.error ||
+      ['error', 'failed', 'fail'].includes(String(result?.status || '').toLowerCase())) {
+      throw new Error(result.message || result.error || 'تعذر تنفيذ العملية');
+    }
+    return result;
+  };
+
+  const fetchAffiliates = async () => {
+    setAffiliateLoading(true);
+    setAffiliateMessage('');
+    try {
+      const { data, error } = await supabase.rpc('admin_get_affiliates_overview');
+      if (error) throw error;
+
+      const result = parseAffiliateResponse(data);
+      const rows = Array.isArray(result)
+        ? result
+        : result?.affiliates || result?.data || [];
+      if (!Array.isArray(rows)) throw new Error('صيغة قائمة المسوّقين غير صالحة');
+      setAffiliates(rows);
+      return true;
+    } catch (err) {
+      setAffiliateMessage('تعذر تحميل قائمة المسوّقين: ' + err.message);
+      return false;
+    } finally {
+      setAffiliateLoading(false);
+    }
+  };
+
+  const refreshAdminData = async () => {
+    await fetchProviders();
+    await fetchAffiliates();
+  };
+
+  const submitAffiliate = async (event) => {
+    event.preventDefault();
+    setAffiliateSaving(true);
+    setAffiliateMessage('');
+    try {
+      const { data, error } = await supabase.rpc('create_affiliate_account', {
+        p_name: affiliateForm.name.trim(),
+        p_code: affiliateForm.code.trim(),
+        p_pin: affiliateForm.pin,
+        p_phone: affiliateForm.phone.trim(),
+        p_rate: Number(affiliateForm.rate)
+      });
+      if (error) throw error;
+      parseAffiliateResponse(data);
+
+      setAffiliateForm({ name: '', code: '', pin: '', phone: '', rate: '35' });
+      if (await fetchAffiliates()) setAffiliateMessage('تم إنشاء حساب المسوّق بنجاح.');
+    } catch (err) {
+      setAffiliateMessage('تعذر إنشاء حساب المسوّق: ' + err.message);
+    } finally {
+      setAffiliateSaving(false);
+    }
+  };
+
+  const recordAffiliatePayment = async (event) => {
+    event.preventDefault();
+    setAffiliateSaving(true);
+    setAffiliateMessage('');
+    try {
+      const { data, error } = await supabase.rpc('record_confirmed_affiliate_payment', {
+        p_provider_id: paymentForm.providerId,
+        p_plan_name: paymentForm.planName.trim(),
+        p_payment_amount: Number(paymentForm.paymentAmount)
+      });
+      if (error) throw error;
+      parseAffiliateResponse(data);
+
+      setPaymentForm({ providerId: '', planName: '', paymentAmount: '' });
+      if (await fetchAffiliates()) setAffiliateMessage('تم تأكيد الدفع واحتساب العمولة.');
+    } catch (err) {
+      setAffiliateMessage('تعذر تسجيل الدفع: ' + err.message);
+    } finally {
+      setAffiliateSaving(false);
+    }
+  };
+
+  const toggleAffiliateStatus = async (affiliate) => {
+    setAffiliateActionId(affiliate.id);
+    setAffiliateMessage('');
+    try {
+      const { data, error } = await supabase.rpc('admin_toggle_affiliate_status', {
+        p_affiliate_id: affiliate.id
+      });
+      if (error) throw error;
+      parseAffiliateResponse(data);
+      await fetchAffiliates();
+    } catch (err) {
+      setAffiliateMessage('تعذر تحديث حالة المسوّق: ' + err.message);
+    } finally {
+      setAffiliateActionId(null);
+    }
+  };
+
+  const markAffiliatePaid = async (affiliate) => {
+    setAffiliateActionId(affiliate.id);
+    setAffiliateMessage('');
+    try {
+      const { data, error } = await supabase.rpc('admin_mark_affiliate_paid', {
+        p_affiliate_id: affiliate.id
+      });
+      if (error) throw error;
+      parseAffiliateResponse(data);
+      if (await fetchAffiliates()) setAffiliateMessage('تم تأكيد تحويل الأرباح.');
+    } catch (err) {
+      setAffiliateMessage('تعذر تأكيد التحويل: ' + err.message);
+    } finally {
+      setAffiliateActionId(null);
+    }
+  };
+
+  const copyAffiliateRib = async (rib) => {
+    try {
+      await navigator.clipboard.writeText(String(rib));
+      setAffiliateMessage('تم نسخ RIB.');
+    } catch (err) {
+      setAffiliateMessage('تعذر نسخ RIB: ' + err.message);
+    }
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -32,6 +182,7 @@ export default function AdminPage() {
       } else if (res?.status === 'ok') {
         setIsAuthenticated(true);
         setProviders(Array.isArray(res.providers) ? res.providers : []);
+        await fetchAffiliates();
       } else {
         alert('الرمز السري غير صحيح!');
       }
@@ -178,6 +329,9 @@ export default function AdminPage() {
         if (filterType === 'featured') return Boolean(p.is_featured) && (!p.featured_until || new Date(p.featured_until) > now);
     return true;
   });
+  const referredProviders = providers.filter((provider) => (
+    String(provider.referred_by_code || '').trim() !== ''
+  ));
   if (!isAuthenticated) {
     return React.createElement(
       'div',
@@ -230,7 +384,7 @@ export default function AdminPage() {
         ),
         React.createElement(
           'button',
-          { onClick: fetchProviders, style: styles.refreshBtn },
+          { onClick: refreshAdminData, style: styles.refreshBtn },
           'تحديث 🔄'
         )
       ),
@@ -492,7 +646,270 @@ export default function AdminPage() {
                   )
                 );
               })
+            ),
+        React.createElement(
+          'section',
+          { className: 'admin-affiliates', 'aria-labelledby': 'admin-affiliates-title' },
+          React.createElement(
+            'div',
+            { className: 'admin-affiliates__heading' },
+            React.createElement(
+              'div',
+              null,
+              React.createElement('span', { className: 'admin-affiliates__eyebrow' }, 'AFFILIATE PROGRAM'),
+              React.createElement('h2', { id: 'admin-affiliates-title' }, 'المسوّقون بالعمولة (Affiliates)')
+            ),
+            React.createElement(
+              'button',
+              {
+                type: 'button',
+                className: 'admin-filter-button',
+                onClick: fetchAffiliates,
+                disabled: affiliateLoading
+              },
+              affiliateLoading ? 'جاري التحديث...' : 'تحديث القائمة'
             )
+          ),
+          affiliateMessage && React.createElement(
+            'p',
+            { className: 'admin-affiliate-message', role: 'status' },
+            affiliateMessage
+          ),
+          React.createElement(
+            'div',
+            { className: 'admin-affiliates__forms' },
+            React.createElement(
+              'form',
+              { className: 'admin-affiliate-card', onSubmit: submitAffiliate },
+              React.createElement('h3', null, 'إنشاء مسوّق جديد'),
+              React.createElement(
+                'div',
+                { className: 'admin-affiliate-form-grid' },
+                React.createElement(
+                  'label',
+                  null,
+                  'الاسم',
+                  React.createElement('input', {
+                    required: true,
+                    value: affiliateForm.name,
+                    onChange: (event) => setAffiliateForm({ ...affiliateForm, name: event.target.value }),
+                    className: 'admin-affiliate-input',
+                    autoComplete: 'name'
+                  })
+                ),
+                React.createElement(
+                  'label',
+                  null,
+                  'رمز الإحالة',
+                  React.createElement('input', {
+                    required: true,
+                    value: affiliateForm.code,
+                    onChange: (event) => setAffiliateForm({ ...affiliateForm, code: event.target.value }),
+                    className: 'admin-affiliate-input',
+                    autoComplete: 'off'
+                  })
+                ),
+                React.createElement(
+                  'label',
+                  null,
+                  'PIN (من 4 إلى 6 أرقام)',
+                  React.createElement('input', {
+                    required: true,
+                    type: 'password',
+                    inputMode: 'numeric',
+                    pattern: '[0-9]{4,6}',
+                    minLength: 4,
+                    maxLength: 6,
+                    value: affiliateForm.pin,
+                    onChange: (event) => setAffiliateForm({ ...affiliateForm, pin: event.target.value }),
+                    className: 'admin-affiliate-input',
+                    autoComplete: 'new-password'
+                  })
+                ),
+                React.createElement(
+                  'label',
+                  null,
+                  'الهاتف',
+                  React.createElement('input', {
+                    type: 'tel',
+                    value: affiliateForm.phone,
+                    onChange: (event) => setAffiliateForm({ ...affiliateForm, phone: event.target.value }),
+                    className: 'admin-affiliate-input',
+                    autoComplete: 'tel'
+                  })
+                ),
+                React.createElement(
+                  'label',
+                  null,
+                  'نسبة العمولة (%)',
+                  React.createElement('input', {
+                    type: 'number',
+                    min: '0',
+                    step: '0.01',
+                    required: true,
+                    value: affiliateForm.rate,
+                    onChange: (event) => setAffiliateForm({ ...affiliateForm, rate: event.target.value }),
+                    className: 'admin-affiliate-input'
+                  })
+                )
+              ),
+              React.createElement(
+                'button',
+                { type: 'submit', className: 'admin-affiliate-primary', disabled: affiliateSaving },
+                affiliateSaving ? 'جارٍ الحفظ...' : 'إنشاء حساب المسوّق'
+              )
+            ),
+            React.createElement(
+              'form',
+              { className: 'admin-affiliate-card', onSubmit: recordAffiliatePayment },
+              React.createElement('h3', null, 'تسجيل دفعة متجر مؤكدة'),
+              React.createElement(
+                'label',
+                null,
+                'المتجر المُحال',
+                React.createElement(
+                  'select',
+                  {
+                    required: true,
+                    value: paymentForm.providerId,
+                    onChange: (event) => setPaymentForm({ ...paymentForm, providerId: event.target.value }),
+                    className: 'admin-affiliate-input'
+                  },
+                  React.createElement('option', { value: '' }, 'اختر متجراً'),
+                  referredProviders.map((provider) => React.createElement(
+                    'option',
+                    { key: provider.id, value: provider.id },
+                    `${provider.business_name || provider.salon_name || provider.owner_name || 'متجر'} — ${provider.referred_by_code}`
+                  ))
+                )
+              ),
+              React.createElement(
+                'div',
+                { className: 'admin-affiliate-form-grid' },
+                React.createElement(
+                  'label',
+                  null,
+                  'اسم الباقة',
+                  React.createElement('input', {
+                    required: true,
+                    value: paymentForm.planName,
+                    onChange: (event) => setPaymentForm({ ...paymentForm, planName: event.target.value }),
+                    className: 'admin-affiliate-input',
+                    placeholder: 'باقة Pro شهرية'
+                  })
+                ),
+                React.createElement(
+                  'label',
+                  null,
+                  'مبلغ الدفع',
+                  React.createElement('input', {
+                    required: true,
+                    type: 'number',
+                    min: '0.01',
+                    step: 'any',
+                    value: paymentForm.paymentAmount,
+                    onChange: (event) => setPaymentForm({ ...paymentForm, paymentAmount: event.target.value }),
+                    className: 'admin-affiliate-input',
+                    placeholder: '199'
+                  })
+                )
+              ),
+              React.createElement(
+                'button',
+                {
+                  type: 'submit',
+                  className: 'admin-affiliate-primary',
+                  disabled: affiliateSaving || referredProviders.length === 0
+                },
+                'تأكيد الدفع واحتساب العمولة'
+              )
+            )
+          ),
+          React.createElement('h3', { className: 'admin-affiliates__table-title' }, 'نظرة عامة والتحويلات'),
+          affiliateLoading
+            ? React.createElement('p', { className: 'admin-affiliate-empty' }, 'جاري تحميل المسوّقين...')
+            : affiliates.length === 0
+            ? React.createElement('p', { className: 'admin-affiliate-empty' }, 'لا يوجد مسوّقون لعرضهم')
+            : React.createElement(
+                'div',
+                { className: 'admin-affiliate-table-wrap' },
+                React.createElement(
+                  'table',
+                  { className: 'admin-affiliate-table' },
+                  React.createElement(
+                    'thead',
+                    null,
+                    React.createElement(
+                      'tr',
+                      null,
+                      ['الاسم', 'الرمز', 'الهاتف', 'RIB', 'الإحالات', 'جاهز للتحويل', 'إجمالي المدفوع', 'الحالة', 'التحويل'].map((label) => (
+                        React.createElement('th', { key: label, scope: 'col' }, label)
+                      ))
+                    )
+                  ),
+                  React.createElement(
+                    'tbody',
+                    null,
+                    affiliates.map((affiliate) => {
+                      const approvedBalance = Number(affiliate.approved_balance || 0);
+                      return React.createElement(
+                        'tr',
+                        { key: affiliate.id },
+                        React.createElement('td', null, affiliate.name || '-'),
+                        React.createElement('td', null, affiliate.code || '-'),
+                        React.createElement('td', null, affiliate.phone || '-'),
+                        React.createElement(
+                          'td',
+                          null,
+                          React.createElement('span', { className: 'admin-affiliate-rib' }, affiliate.rib || '-'),
+                          affiliate.rib && React.createElement(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'admin-affiliate-copy',
+                              onClick: () => copyAffiliateRib(affiliate.rib),
+                              'aria-label': `نسخ RIB للمسوّق ${affiliate.name || ''}`
+                            },
+                            'نسخ'
+                          )
+                        ),
+                        React.createElement('td', null, affiliate.referrals_count ?? affiliate.referral_count ?? 0),
+                        React.createElement('td', { className: 'admin-affiliate-balance' }, `${approvedBalance.toLocaleString('ar-MA')} درهم`),
+                        React.createElement('td', null, `${Number(affiliate.total_paid || 0).toLocaleString('ar-MA')} درهم`),
+                        React.createElement(
+                          'td',
+                          null,
+                          React.createElement(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'admin-affiliate-secondary',
+                              disabled: affiliateActionId === affiliate.id,
+                              onClick: () => toggleAffiliateStatus(affiliate)
+                            },
+                            affiliate.is_active ? 'نشط — إيقاف' : 'غير نشط — تفعيل'
+                          )
+                        ),
+                        React.createElement(
+                          'td',
+                          null,
+                          React.createElement(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'admin-affiliate-primary admin-affiliate-payout',
+                              disabled: approvedBalance <= 0 || affiliateActionId === affiliate.id,
+                              onClick: () => markAffiliatePaid(affiliate)
+                            },
+                            'تأكيد تحويل الأرباح (Paid)'
+                          )
+                        )
+                      );
+                    })
+                  )
+                )
+              )
+        )
       )
     )
   );

@@ -238,6 +238,201 @@
   opacity: 0.6;
 }
 
+.admin-page .admin-affiliates {
+  display: grid;
+  gap: 16px;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-page .admin-affiliates__heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-page .admin-affiliates__eyebrow {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.admin-page .admin-affiliates__heading h2 {
+  margin: 3px 0 0;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.admin-page .admin-affiliates__forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-page .admin-affiliate-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.admin-page .admin-affiliate-card h3,
+.admin-page .admin-affiliates__table-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.admin-page .admin-affiliate-card label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-page .admin-affiliate-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-page .admin-affiliate-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  outline-color: var(--primary);
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.admin-page .admin-affiliate-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.admin-page .admin-affiliate-primary,
+.admin-page .admin-affiliate-secondary,
+.admin-page .admin-affiliate-copy {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.admin-page .admin-affiliate-primary {
+  border-color: #6d28d9;
+  background: #6d28d9;
+  color: #fff;
+}
+
+.admin-page .admin-affiliate-message {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.admin-page .admin-affiliates__table-title {
+  margin-top: 4px;
+}
+
+.admin-page .admin-affiliate-empty {
+  margin: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  text-align: center;
+}
+
+.admin-page .admin-affiliate-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.admin-page .admin-affiliate-table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: 12px;
+  text-align: right;
+}
+
+.admin-page .admin-affiliate-table th,
+.admin-page .admin-affiliate-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.admin-page .admin-affiliate-table th {
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.admin-page .admin-affiliate-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-page .admin-affiliate-table td:first-child {
+  font-weight: 800;
+}
+
+.admin-page .admin-affiliate-balance {
+  color: var(--text);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.admin-page .admin-affiliate-rib {
+  display: inline-block;
+  max-width: 150px;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .admin-affiliate-copy {
+  min-height: 28px;
+  margin-inline-start: 5px;
+  padding: 3px 9px;
+}
+
+.admin-page .admin-affiliate-payout {
+  white-space: nowrap;
+}
+
 :root[data-theme='dark'] .admin-page:not(.admin-page--login) > div > div:first-child {
   background: var(--surface) !important;
 }
@@ -334,6 +529,26 @@
 
   .admin-page .admin-card-actions .deleteBtn {
     flex: 0 0 42px;
+  }
+
+  .admin-page .admin-affiliates__forms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-page .admin-affiliates__heading {
+    align-items: flex-start;
+  }
+
+  .admin-page .admin-affiliates__heading h2 {
+    font-size: 16px;
+  }
+
+  .admin-page .admin-affiliate-card {
+    padding: 13px;
+  }
+
+  .admin-page .admin-affiliate-form-grid {
+    gap: 8px;
   }
 }
 
