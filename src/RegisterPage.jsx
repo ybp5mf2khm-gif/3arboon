@@ -328,6 +328,23 @@ export default function RegisterPage({ onCancel }) {
         return;
       }
 
+      const savedReferral = localStorage.getItem('3arboon_ref');
+      let referralCode;
+      if (savedReferral) {
+        try {
+          const parsedReferral = JSON.parse(savedReferral);
+          if (
+            typeof parsedReferral.code === 'string' &&
+            parsedReferral.code.trim() &&
+            Number(parsedReferral.expiresAt) > Date.now()
+          ) {
+            referralCode = parsedReferral.code.trim().toUpperCase();
+          }
+        } catch {
+          localStorage.removeItem('3arboon_ref');
+        }
+      }
+
       const { data: provider, error: providerError } = await supabase
         .from('providers')
         .insert([{
@@ -339,7 +356,8 @@ export default function RegisterPage({ onCancel }) {
           phone: phone.trim(),
           city: city.trim(),
           bio: bio.trim() || null,
-          intake_question: intakeQuestion.trim() || null
+          intake_question: intakeQuestion.trim() || null,
+          ...(referralCode ? { referred_by_code: referralCode } : {})
         }])
         .select('id,slug,email,business_name,business_type,bio,intake_question')
         .single();

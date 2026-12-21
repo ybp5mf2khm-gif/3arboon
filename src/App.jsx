@@ -15,6 +15,7 @@ import { getSavedLang, applyAutoTranslation, runPageAutoTranslate } from './i18n
 
 const InstallAppBanner = lazy(() => import('./InstallAppBanner'));
 const ChatBotWidget = lazy(() => import('./ChatBotWidget.jsx'));
+const AffiliatePortalPage = lazy(() => import('./AffiliatePortalPage.jsx'));
 
 const PUBLIC_PROVIDER_FIELDS = [
   'id', 'owner_name', 'business_name', 'city', 'slug', 'logo_url',
@@ -28,6 +29,9 @@ const PUBLIC_PROVIDER_FIELDS = [
 
 const getInitialRoute = () => {
   const pathname = window.location.pathname;
+  if (pathname === '/affiliate' || new URLSearchParams(window.location.search).get('portal')?.toLowerCase() === 'affiliate') {
+    return { pathname, view: 'affiliate', role: null };
+  }
   if (pathname === '/partner' || pathname.startsWith('/partner/')) {
     const view = pathname === '/partner/dashboard'
       ? 'dashboard'
@@ -79,6 +83,18 @@ export default function App() {
     setView(nextView);
     setUserRole(nextRole);
   };
+
+  useEffect(() => {
+    const refEntry = [...new URLSearchParams(window.location.search).entries()]
+      .find(([key]) => key.toLowerCase() === 'ref');
+    const code = refEntry?.[1]?.trim();
+    if (code) {
+      localStorage.setItem('3arboon_ref', JSON.stringify({
+        code: code.toUpperCase(),
+        expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000
+      }));
+    }
+  }, []);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -200,6 +216,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (initialRoute.view === 'affiliate') return;
     loadData().then(() => {
       if (lang !== 'ar') runPageAutoTranslate(lang);
     });
@@ -397,6 +414,14 @@ export default function App() {
       setAiSearching(false);
     }
   };
+  if (view === 'affiliate') {
+    return (
+      <Suspense fallback={<div role="status" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: 'var(--text)', background: 'var(--page)' }}>جارٍ تحميل بوابة المسوّقين...</div>}>
+        <AffiliatePortalPage />
+      </Suspense>
+    );
+  }
+
   if (isAdminRoute) {
     return (
       <>
