@@ -2112,8 +2112,8 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 html[data-theme="dark"] .dashboard-shell .timeline-booking-block div { color: #0f172a !important; opacity: 1 !important; }
                 html[data-theme="dark"] .dashboard-shell .timeline-booking-block .timeline-booking-time { color: #0369a1 !important; }
                 .timeline-booking-block .timeline-checkin-badge { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; margin-inline-start:5px; border-radius:50%; background:#fff; color:#047857; font-size:11px; vertical-align:middle; }
-                .timeline-current-time { position:absolute; right:0; left:0; z-index:2; height:2px; background:#ef4444; box-shadow:0 0 8px rgba(239,68,68,.55); pointer-events:none; }
-                .timeline-current-time-dot { position:absolute; top:-5px; right:3px; width:11px; height:11px; border:2px solid #fff; border-radius:50%; background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.2); animation:timeline-pulse 1.8s ease-out infinite; }
+               .timeline-current-time { position:absolute; right:0; left:0; z-index:2; height:1.5px; background:rgba(99,102,241,0.55); pointer-events:none; }
+.timeline-current-time-dot { position:absolute; top:-4px; right:3px; width:9px; height:9px; border:2px solid #fff; border-radius:50%; background:#6366f1; }
                 @keyframes timeline-pulse { 50% { box-shadow:0 0 0 7px rgba(239,68,68,0); } }
                 .timeline-booking-status { display:inline-block; padding:2px 6px; border-radius:999px; background:var(--surface); color:var(--text); font-size:9px; font-weight:850; }
                 .timeline-empty { padding:28px 14px; text-align:center; color:var(--muted); font-size:13px; }
