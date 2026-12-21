@@ -34,6 +34,8 @@ CREATE TABLE public.providers (
   happy_hour_slots jsonb,
   plan_type text,
   plan_expires_at timestamp with time zone,
+    referred_by_code text,
+  referral_expires_at timestamp with time zone,
   is_active boolean DEFAULT true,
   is_featured boolean DEFAULT false,
   featured_until timestamp with time zone,
@@ -117,3 +119,30 @@ CREATE TABLE public.translations_cache (
   translated_text text,
   created_at timestamp with time zone DEFAULT now()
 );
+-- ---------------------------------------------------------
+-- جداول نظام التسويق بالعمولة (Affiliate System - 35% لمدة سنة)
+-- ---------------------------------------------------------
+CREATE TABLE public.affiliates (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  phone text,
+  code text UNIQUE NOT NULL,
+  pin_hash text NOT NULL,
+  rib text,
+  commission_rate numeric NOT NULL DEFAULT 35,
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamp with time zone DEFAULT now()
+);
+
+CREATE TABLE public.affiliate_commissions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  affiliate_id uuid NOT NULL REFERENCES public.affiliates(id) ON DELETE CASCADE,
+  provider_id uuid NOT NULL REFERENCES public.providers(id) ON DELETE CASCADE,
+  plan_name text,
+  payment_amount numeric NOT NULL,
+  commission_amount numeric NOT NULL,
+  status text NOT NULL DEFAULT 'approved',
+  paid_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now()
+);
+

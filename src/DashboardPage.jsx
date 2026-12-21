@@ -1762,17 +1762,15 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 gap: 14,
                 marginBottom: 18,
                 padding: '16px 18px',
-                border: '1px solid #c7d2fe',
-                borderInlineStart: '5px solid #f59e0b',
-                borderRadius: 16,
-                background: 'linear-gradient(110deg, #fffbeb 0%, #eef2ff 100%)',
-                color: '#312e81',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                borderRadius: '14px',
+                background: 'rgba(245, 158, 11, 0.14)',
                 boxShadow: '0 8px 24px rgba(79,70,229,0.08)'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 280px' }}>
                 <span aria-hidden="true" style={{ fontSize: 24, lineHeight: 1 }}>⚠</span>
-                <span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.8 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.8, color: '#fde68a' }}>
                   {profileCompletionMessage}
                 </span>
               </div>
