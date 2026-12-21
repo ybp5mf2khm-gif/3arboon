@@ -1750,8 +1750,10 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
         </nav>
 
         <main className="dashboard-workspace">
-          {(isMissingRib || isMissingPhone) && (
+          {(isMissingRib || isMissingPhone) && activeSection !== 'settings' && (
+
             <div
+              className="profile-completion-banner"
               role="status"
               aria-live="polite"
               style={{
@@ -2227,6 +2229,10 @@ export default function DashboardPage({ provider, bookings, services, onRefresh 
                 .timeline-booking-block small { direction:ltr; }
                 html[data-theme="dark"] .dashboard-shell .timeline-booking-block div { color: #0f172a !important; opacity: 1 !important; }
                 html[data-theme="dark"] .dashboard-shell .timeline-booking-block .timeline-booking-time { color: #0369a1 !important; }
+              html[data-theme="dark"] .dashboard-shell .profile-completion-banner { background: rgba(245, 158, 11, 0.16) !important; border: 1px solid rgba(245, 158, 11, 0.45) !important; }
+html[data-theme="dark"] .dashboard-shell .profile-completion-banner, html[data-theme="dark"] .dashboard-shell .profile-completion-banner * { color: #fde68a !important; }
+html[data-theme="dark"] .dashboard-shell .profile-completion-banner button { background: #f59e0b !important; color: #0f172a !important; }
+
                 .timeline-booking-block .timeline-checkin-badge { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; margin-inline-start:5px; border-radius:50%; background:#fff; color:#047857; font-size:11px; vertical-align:middle; }
                .timeline-current-time { position:absolute; right:0; left:0; z-index:2; height:1.5px; background:rgba(99,102,241,0.55); pointer-events:none; }
 .timeline-current-time-dot { position:absolute; top:-4px; right:3px; width:9px; height:9px; border:2px solid #fff; border-radius:50%; background:#6366f1; }
