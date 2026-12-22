@@ -39,6 +39,16 @@ const STATS = [
   { value: 4.9, label: 'من رضا العملاء', suffix: '/5', decimals: 1 }
 ];
 
+const LANDING_CATEGORIES = [
+  { label: 'الكل', matches: [] },
+  { label: 'صالون حلاقة رجالية', matches: ['صالون حلاقة رجالية'] },
+  { label: 'صالون تجميل وحلاقة نسائية', matches: ['صالون تجميل وحلاقة نسائية'] },
+  { label: 'عيادة طب الأسنان', matches: ['عيادة طب الأسنان'] },
+  { label: 'حمام مغربي وسبا', matches: ['حمام مغربي', 'سبا'] },
+  { label: 'قاعة رياضية أو تدريب', matches: ['قاعة رياضية', 'تدريب شخصي'] },
+  { label: 'مكتب محاماة أو استشارات', matches: ['مكتب محاماة', 'استشارات'] }
+];
+
 function AnimatedCounter({ value, decimals = 0, prefix = '', suffix = '' }) {
   const elementRef = useRef(null);
   const [displayValue, setDisplayValue] = useState(0);
@@ -188,7 +198,7 @@ function ProviderCarousel({ title, description, providers, badge, getRating }) {
                       ★ {rating.count ? rating.avg : 'جديد'}
                     </span>
                   </div>
-                  <div className="provider-tile__meta">{provider.city || 'المغرب'} · خدمات ومواعيد</div>
+                  <div className="provider-tile__meta">{provider.city || 'المغرب'} · {provider.business_type || 'خدمات ومواعيد'}</div>
                 </div>
               </a>
               <button
@@ -229,18 +239,52 @@ export default function LandingPortal({
   const openClientAccount = onSelectAccount || onSelectClient;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isDesktopMenuOpen, setIsDesktopMenuOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState('الكل');
+  const [hasActiveReferral, setHasActiveReferral] = useState(false);
   const isRtl = lang === 'ar';
   const cityProviders = useMemo(
     () => providers.filter((provider) => selectedCity === 'all' || String(provider.city || '').trim() === selectedCity),
     [providers, selectedCity]
   );
-  const featuredProviders = cityProviders.filter((provider) => {
+  const categoryProviders = useMemo(() => {
+    const category = LANDING_CATEGORIES.find((item) => item.label === selectedCategory);
+    if (!category || category.matches.length === 0) return cityProviders;
+    return cityProviders.filter((provider) => {
+      const businessType = String(provider.business_type || '').trim();
+      return category.matches.some((match) => businessType.includes(match));
+    });
+  }, [cityProviders, selectedCategory]);
+  const featuredProviders = categoryProviders.filter((provider) => {
     if (!provider.is_featured) return false;
     if (!provider.featured_until) return true;
     const expiresAt = new Date(provider.featured_until).getTime();
     return Number.isFinite(expiresAt) && expiresAt > Date.now();
   });
-  const recentProviders = [...cityProviders].reverse().slice(0, 8);
+  const recentProviders = [...categoryProviders].reverse().slice(0, 8);
+
+  useEffect(() => {
+    const checkStoredReferral = () => {
+      try {
+        const savedReferral = localStorage.getItem('3arboon_ref');
+        if (!savedReferral) {
+          setHasActiveReferral(false);
+          return;
+        }
+        const referral = JSON.parse(savedReferral);
+        setHasActiveReferral(
+          typeof referral.code === 'string' &&
+          referral.code.trim().length > 0 &&
+          Number(referral.expiresAt) > Date.now()
+        );
+      } catch {
+        setHasActiveReferral(false);
+      }
+    };
+    checkStoredReferral();
+    // App records URL referrals in its own mount effect.
+    const timeoutId = window.setTimeout(checkStoredReferral, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
 
   const handleSearch = (event) => {
     event.preventDefault();
@@ -255,6 +299,12 @@ export default function LandingPortal({
 
   return (
     <main className="landing-page" dir={isRtl ? 'rtl' : 'ltr'} style={{ paddingBottom: 88 }}>
+      {hasActiveReferral && (
+        <aside className="landing-referral-banner" aria-label="دعوة تسجيل مشروع">
+          <p>🎁 دعوة خاصة: سجّل مشروعك الآن عبر رابط الدعوة واحصل على شهر كامل (30 يوماً) مجاناً!</p>
+          <button type="button" onClick={onSelectBusiness || onSelectOwner}>ابدأ متجرك مجاناً ←</button>
+        </aside>
+      )}
       <header className="landing-header">
         <ArboonLogo variant="default" />
         <div className="landing-header__controls">
@@ -386,6 +436,19 @@ export default function LandingPortal({
             <span className="landing-search__label">بحث</span>
           </button>
         </form>
+        <div className="landing-category-chips" role="group" aria-label="تصفية حسب نوع الخدمة">
+          {LANDING_CATEGORIES.map((category) => (
+            <button
+              type="button"
+              key={category.label}
+              className="landing-category-chip"
+              aria-pressed={selectedCategory === category.label}
+              onClick={() => setSelectedCategory(category.label)}
+            >
+              {category.label}
+            </button>
+          ))}
+        </div>
       </section>
 
       <ProviderCarousel
@@ -408,8 +471,25 @@ export default function LandingPortal({
           اكتشف الأماكن والخدمات التي تناسبك عند انضمامها إلى عربون.
         </section>
       )}
+      {providers.length > 0 && categoryProviders.length === 0 && (
+        <section className="landing-section landing-empty-results" role="status">
+          لا توجد أماكن متاحة ضمن هذا التصنيف في المدينة المختارة حالياً.
+        </section>
+      )}
       <Testimonials />
       <StatsSection />
+      <section className="landing-merchant-callout" aria-labelledby="merchant-callout-title">
+        <p className="landing-merchant-callout__eyebrow">لأصحاب المشاريع والصالونات والعيادات</p>
+        <h2 id="merchant-callout-title">أوقف خسارة المواعيد الملغاة ونظّم حجوزاتك بذكاء</h2>
+        <ul>
+          <li>صفحة حجز احترافية خاصة بمشروعك + رمز QR</li>
+          <li>ضمان جدية الزبائن بنظام العربون المسبق</li>
+          <li>جدول مواعيد ملون لإدارة فريقك وتذكير زبائنك</li>
+        </ul>
+        <button type="button" onClick={onSelectBusiness || onSelectOwner}>
+          سجّل مشروعك مجاناً الآن ←
+        </button>
+      </section>
       <footer className="landing-footer">
         <div>
           <ArboonLogo variant="default" />
