@@ -8,6 +8,20 @@ const service = (title, total_price, deposit_amount, duration_minutes) => ({
   duration_minutes
 });
 
+const getStoredReferralCode = () => {
+  const queryCode = new URLSearchParams(window.location.search).get('ref');
+  if (queryCode?.trim()) return queryCode.trim().toUpperCase();
+
+  const sessionCode = sessionStorage.getItem('3arboon_ref_code');
+  if (sessionCode?.trim()) return sessionCode.trim().toUpperCase();
+
+  const localCode = localStorage.getItem('3arboon_ref_code');
+  const localExpiry = Number(localStorage.getItem('3arboon_ref_exp') || 0);
+  if (localCode?.trim() && localExpiry > Date.now()) return localCode.trim().toUpperCase();
+
+  return null;
+};
+
 const BUSINESS_TEMPLATES = {
   'صالون حلاقة رجالية': {
     bio: (name) => `${name} فضاء متخصص في الحلاقة الرجالية والعناية بالمظهر، بخدمات احترافية وأجواء مريحة.`,
@@ -212,6 +226,7 @@ export default function RegisterPage({ onCancel }) {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const servicesEdited = useRef(false);
+  const refCode = getStoredReferralCode();
 
   useEffect(() => {
     const template = BUSINESS_TEMPLATES[businessType];
@@ -328,38 +343,7 @@ export default function RegisterPage({ onCancel }) {
         return;
       }
 
-      const queryReferral = new URLSearchParams(window.location.search).get('ref')?.trim().toUpperCase();
-      const savedReferral = localStorage.getItem('3arboon_ref');
-      let savedReferralCode;
-      if (savedReferral) {
-        try {
-          const parsedReferral = JSON.parse(savedReferral);
-          if (
-            typeof parsedReferral.code === 'string' &&
-            parsedReferral.code.trim() &&
-            Number(parsedReferral.expiresAt) > Date.now()
-          ) {
-            savedReferralCode = parsedReferral.code.trim().toUpperCase();
-          }
-        } catch {
-          localStorage.removeItem('3arboon_ref');
-        }
-      }
-
-      const referralCandidate = queryReferral || savedReferralCode;
-      let refCode;
-      if (referralCandidate) {
-        const { data: affiliate, error: affiliateError } = await supabase
-          .from('affiliates')
-          .select('code')
-          .eq('code', referralCandidate)
-          .eq('is_active', true)
-          .maybeSingle();
-        if (affiliateError) throw affiliateError;
-        if (affiliate) refCode = affiliate.code;
-      }
-
-      const { data: provider, error: providerError } = await supabase
+      const { data: createdProvider, error: providerError } = await supabase
         .from('providers')
         .insert([{
           business_name: cleanBusinessName,
@@ -380,9 +364,17 @@ export default function RegisterPage({ onCancel }) {
         .single();
       if (providerError) throw providerError;
 
+      if (refCode) {
+        const { error: referralError } = await supabase.rpc('attach_referral_code_to_provider', {
+          p_provider_id: createdProvider.id,
+          p_ref_code: refCode
+        });
+        if (referralError) throw referralError;
+      }
+
       if (starterServices.length > 0) {
         const servicesToInsert = starterServices.map((item) => ({
-          provider_id: provider.id,
+          provider_id: createdProvider.id,
           title: item.title.trim(),
           total_price: Number(item.total_price),
           deposit_amount: Number(item.deposit_amount),
@@ -394,7 +386,7 @@ export default function RegisterPage({ onCancel }) {
 
       if (!user || !session) throw new Error('تم إنشاء المشروع، لكن تعذر التحقق من جلسة الدخول.');
       alert(`مرحباً ${ownerName}! تم إنشاء مشروعك وخدماتك بنجاح.`);
-      if (onCancel) onCancel(provider);
+      if (onCancel) onCancel(createdProvider);
     } catch (error) {
       setErrorMessage(error.message || 'تعذر إكمال التسجيل. يرجى المحاولة مرة أخرى.');
     } finally {
@@ -436,6 +428,11 @@ export default function RegisterPage({ onCancel }) {
 
         <div style={{ padding: 18 }}>
           <form onSubmit={handleRegister} autoComplete="on">
+            {refCode && (
+              <div style={{ display: 'inline-block', background: 'var(--surface-soft)', border: '1px solid var(--border)', borderRadius: 999, color: 'var(--text)', padding: '7px 12px', marginBottom: 14, fontSize: 12, fontWeight: 700 }}>
+                🎁 كود الدعوة المفعّل: {refCode} (شهر مجاني)
+              </div>
+            )}
             <section style={sectionCard}>
               <label style={labelStyle} htmlFor="register-business-name">اسم المشروع *</label>
               <input
