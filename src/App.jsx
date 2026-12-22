@@ -85,16 +85,14 @@ export default function App() {
   };
 
   useEffect(() => {
-    const refEntry = [...new URLSearchParams(window.location.search).entries()]
-      .find(([key]) => key.toLowerCase() === 'ref');
-    const code = refEntry?.[1]?.trim();
+    const code = new URLSearchParams(window.location.search).get('ref')?.trim();
     if (code) {
       localStorage.setItem('3arboon_ref', JSON.stringify({
         code: code.toUpperCase(),
         expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000
       }));
     }
-  }, []);
+  }, [window.location.search]);
 
   useEffect(() => {
     const handlePopState = () => {

@@ -328,8 +328,9 @@ export default function RegisterPage({ onCancel }) {
         return;
       }
 
+      const queryReferral = new URLSearchParams(window.location.search).get('ref')?.trim().toUpperCase();
       const savedReferral = localStorage.getItem('3arboon_ref');
-      let referralCode;
+      let savedReferralCode;
       if (savedReferral) {
         try {
           const parsedReferral = JSON.parse(savedReferral);
@@ -338,23 +339,24 @@ export default function RegisterPage({ onCancel }) {
             parsedReferral.code.trim() &&
             Number(parsedReferral.expiresAt) > Date.now()
           ) {
-            referralCode = parsedReferral.code.trim().toUpperCase();
+            savedReferralCode = parsedReferral.code.trim().toUpperCase();
           }
         } catch {
           localStorage.removeItem('3arboon_ref');
         }
       }
 
-      let validReferralCode;
-      if (referralCode) {
+      const referralCandidate = queryReferral || savedReferralCode;
+      let refCode;
+      if (referralCandidate) {
         const { data: affiliate, error: affiliateError } = await supabase
           .from('affiliates')
           .select('code')
-          .eq('code', referralCode)
+          .eq('code', referralCandidate)
           .eq('is_active', true)
           .maybeSingle();
         if (affiliateError) throw affiliateError;
-        if (affiliate) validReferralCode = affiliate.code;
+        if (affiliate) refCode = affiliate.code;
       }
 
       const { data: provider, error: providerError } = await supabase
@@ -369,8 +371,8 @@ export default function RegisterPage({ onCancel }) {
           city: city.trim(),
           bio: bio.trim() || null,
           intake_question: intakeQuestion.trim() || null,
-          ...(validReferralCode ? {
-            referred_by_code: validReferralCode,
+          ...(refCode ? {
+            referred_by_code: refCode,
             plan_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
           } : {})
         }])
