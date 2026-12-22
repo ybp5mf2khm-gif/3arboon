@@ -41,13 +41,20 @@ const STATS = [
 
 const LANDING_CATEGORIES = [
   { label: 'الكل', matches: [] },
-  { label: 'صالون حلاقة رجالية', matches: ['صالون حلاقة رجالية'] },
-  { label: 'صالون تجميل وحلاقة نسائية', matches: ['صالون تجميل وحلاقة نسائية'] },
-  { label: 'عيادة طب الأسنان', matches: ['عيادة طب الأسنان'] },
-  { label: 'حمام مغربي وسبا', matches: ['حمام مغربي', 'سبا'] },
-  { label: 'قاعة رياضية أو تدريب', matches: ['قاعة رياضية', 'تدريب شخصي'] },
-  { label: 'مكتب محاماة أو استشارات', matches: ['مكتب محاماة', 'استشارات'] }
+  { label: 'صالون حلاقة رجالية', matches: ['حلاقة رجالية', 'حلاق', 'barber'] },
+  { label: 'صالون تجميل وحلاقة نسائية', matches: ['تجميل', 'حلاقة', 'صالون', 'salon'] },
+  { label: 'عيادة طب الأسنان', matches: ['أسنان', 'اسنان', 'عيادة', 'dental'] },
+  { label: 'حمام مغربي وسبا', matches: ['حمام', 'سبا', 'تدليك', 'spa'] },
+  { label: 'قاعة رياضية أو تدريب', matches: ['رياض', 'تدريب', 'نادي', 'gym'] },
+  { label: 'مكتب محاماة أو استشارات', matches: ['محام', 'استشار', 'مكتب'] }
 ];
+
+function normalizeCategoryText(value) {
+  return String(value || '')
+    .normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, '');
+}
 
 function AnimatedCounter({ value, decimals = 0, prefix = '', suffix = '' }) {
   const elementRef = useRef(null);
@@ -250,8 +257,11 @@ export default function LandingPortal({
     const category = LANDING_CATEGORIES.find((item) => item.label === selectedCategory);
     if (!category || category.matches.length === 0) return cityProviders;
     return cityProviders.filter((provider) => {
-      const businessType = String(provider.business_type || '').trim();
-      return category.matches.some((match) => businessType.includes(match));
+      const searchText = normalizeCategoryText(
+        `${provider.business_type || ''} ${provider.business_name || ''} ${provider.bio || ''}`
+      );
+      return provider.business_type === selectedCategory ||
+        category.matches.some((match) => searchText.includes(normalizeCategoryText(match)));
     });
   }, [cityProviders, selectedCategory]);
   const featuredProviders = categoryProviders.filter((provider) => {
@@ -436,7 +446,19 @@ export default function LandingPortal({
             <span className="landing-search__label">بحث</span>
           </button>
         </form>
-        <div className="landing-category-chips" role="group" aria-label="تصفية حسب نوع الخدمة">
+        <div
+          className="landing-category-chips"
+          role="group"
+          aria-label="تصفية حسب نوع الخدمة"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: '8px',
+            maxWidth: '860px',
+            margin: '16px auto 0'
+          }}
+        >
           {LANDING_CATEGORIES.map((category) => (
             <button
               type="button"
