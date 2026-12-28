@@ -385,6 +385,13 @@ export default function RegisterPage({ onCancel }) {
       }
 
       if (!user || !session) throw new Error('تم إنشاء المشروع، لكن تعذر التحقق من جلسة الدخول.');
+         try {
+     localStorage.removeItem('3arboon_ref_code');
+     localStorage.removeItem('3arboon_ref_exp');
+     localStorage.removeItem('3arboon_ref');
+     sessionStorage.removeItem('3arboon_ref_code');
+   } catch {}
+
       alert(`مرحباً ${ownerName}! تم إنشاء مشروعك وخدماتك بنجاح.`);
       if (onCancel) onCancel(createdProvider);
     } catch (error) {
